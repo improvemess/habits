@@ -58,7 +58,7 @@ open class ListHabitsBehavior(
         val entry = habit.computedEntries.get(date)
         if (habit.type == HabitType.NUMERICAL) {
             val oldValue = entry.value.toDouble() / 1000
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration) { newValue: Double, newNotes: String, newTime: Int? ->
                 val value = (newValue * 1000).roundToInt()
                 commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
@@ -91,7 +91,7 @@ open class ListHabitsBehavior(
         commandRunner.run(
             CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes, captureTime = prefs.saveTimeOfDay)
         )
-        screen.showIncrementUndo(newValue, habit.unit) {
+        screen.showIncrementUndo(newValue, habit.plainUnit) {
             commandRunner.run(CreateRepetitionCommand(habitList, habit, date, oldRaw, entry.notes))
         }
     }
@@ -216,6 +216,7 @@ open class ListHabitsBehavior(
             notes: String,
             allowUnknown: Boolean = true,
             timeOfDay: Int? = null,
+            isDuration: Boolean = false,
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(

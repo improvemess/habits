@@ -19,12 +19,14 @@
 package org.isoron.uhabits.acceptance
 
 import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import org.hamcrest.CoreMatchers
 import org.isoron.uhabits.BaseUserInterfaceTest
+import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.LIST_HABITS
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.SELECT_HABIT_TYPE
@@ -124,6 +126,32 @@ class HabitsTest : BaseUserInterfaceTest() {
         device.waitForIdle()
         verifyShowsScreen(LIST_HABITS)
         verifyDoesNotDisplayText("I want to build a habit")
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateDurationHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        clickText("I want to build a habit")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Reading")
+        clickText("Own unit")
+        clickText("Duration (h:mm)")
+        Espresso.onView(ViewMatchers.withId(R.id.targetHours))
+            .perform(ViewActions.replaceText("1"))
+        Espresso.onView(ViewMatchers.withId(R.id.targetMinutes))
+            .perform(ViewActions.replaceText("30"), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        // The detail view shows the target as h:mm
+        clickText("Reading")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("1:30")
     }
 
     /** Hidden (GONE) views stay in the hierarchy, so doesNotExist() does not apply. */

@@ -36,6 +36,7 @@ data class TargetCardState(
     val intervals: List<Int> = listOf(),
     /** One flag per row: the value is over the limit of a habit the user wants to quit. */
     val exceeded: List<Boolean> = listOf(),
+    val isDuration: Boolean = false,
     val theme: Theme
 )
 
@@ -169,6 +170,7 @@ class TargetCardPresenter {
                 } else {
                     emptyList()
                 },
+                isDuration = habit.isDuration,
                 theme = theme
             )
         }

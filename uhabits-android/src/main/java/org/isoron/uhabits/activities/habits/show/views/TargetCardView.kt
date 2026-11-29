@@ -32,6 +32,7 @@ class TargetCardView(context: Context, attrs: AttributeSet) : LinearLayout(conte
     private val binding = ShowHabitTargetBinding.inflate(LayoutInflater.from(context), this)
     fun setState(state: TargetCardState) {
         val androidColor = state.theme.color(state.color).toInt()
+        binding.targetChart.isDuration = state.isDuration
         binding.targetChart.setValues(state.values)
         binding.targetChart.setTargets(state.targets)
         binding.targetChart.setExceeded(state.exceeded)

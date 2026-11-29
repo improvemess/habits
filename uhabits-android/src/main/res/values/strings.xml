@@ -247,6 +247,12 @@
     <string name="value">Value</string>
     <string name="calendar">Calendar</string>
     <string name="unit">Unit</string>
+    <string name="unit_kind">Unit type</string>
+    <string name="unit_kind_own">Own unit</string>
+    <string name="unit_kind_duration">Duration (h:mm)</string>
+    <string name="step_size_minutes">Step size (minutes)</string>
+    <string name="duration_hours_hint">Hours</string>
+    <string name="duration_minutes_hint">Minutes</string>
     <string name="step_size">Step size</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="counter_now_at">Now at %1$s</string>
