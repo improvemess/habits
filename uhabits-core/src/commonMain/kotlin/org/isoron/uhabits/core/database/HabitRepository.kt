@@ -33,7 +33,9 @@ data class HabitData(
     var dueDays: String = "",
     var createdOn: Long? = null,
     var countDays: Int = 0,
-    var recordOnly: Int = 0
+    var recordOnly: Int = 0,
+    /** [PeriodUnit] id of the frequency, null when derived from the denominator (see #163). */
+    var freqUnit: Int? = null
 )
 
 class HabitRepository(private val db: Database) {
@@ -41,7 +43,7 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """SELECT id, name, description, freq_num, freq_den, color,
                position, reminder_hour, reminder_min, reminder_days, highlight,
-               archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only
+               archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, freq_unit
                FROM Habits ORDER BY position"""
         )
     }
@@ -50,8 +52,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, freq_unit)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -59,8 +61,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(id, name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, freq_unit)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -69,7 +71,7 @@ class HabitRepository(private val db: Database) {
             """UPDATE Habits SET name=?, description=?, freq_num=?,
                freq_den=?, color=?, position=?, reminder_hour=?, reminder_min=?,
                reminder_days=?, highlight=?, archived=?, type=?, target_value=?,
-               target_type=?, unit=?, uuid=?, category=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=? WHERE id=?"""
+               target_type=?, unit=?, uuid=?, category=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=?, freq_unit=? WHERE id=?"""
         )
     }
 
@@ -103,7 +105,7 @@ class HabitRepository(private val db: Database) {
     fun update(data: HabitData) {
         updateStmt.reset()
         bindForInsert(updateStmt, data)
-        updateStmt.bindLong(26, data.id!!)
+        updateStmt.bindLong(27, data.id!!)
         updateStmt.step()
     }
 
@@ -144,6 +146,7 @@ class HabitRepository(private val db: Database) {
         if (data.createdOn != null) stmt.bindLong(23 + o, data.createdOn!!) else stmt.bindNull(23 + o)
         stmt.bindInt(24 + o, data.countDays)
         stmt.bindInt(25 + o, data.recordOnly)
+        if (data.freqUnit != null) stmt.bindInt(26 + o, data.freqUnit!!) else stmt.bindNull(26 + o)
     }
 
     private fun readRow(stmt: PreparedStatement): HabitData {
@@ -173,7 +176,8 @@ class HabitRepository(private val db: Database) {
             dueDays = stmt.getTextOrNull(22) ?: "",
             createdOn = stmt.getLongOrNull(23),
             countDays = stmt.getIntOrNull(24) ?: 0,
-            recordOnly = stmt.getIntOrNull(25) ?: 0
+            recordOnly = stmt.getIntOrNull(25) ?: 0,
+            freqUnit = stmt.getIntOrNull(26)
         )
     }
 }

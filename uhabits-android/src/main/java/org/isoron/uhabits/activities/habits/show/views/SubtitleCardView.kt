@@ -54,7 +54,7 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
         binding.frequencyLabel.text = if (fixed != null) {
             DueDays.toWeekdayList(fixed).toFormattedString(context)
         } else {
-            formatFrequency(state.frequency.numerator, state.frequency.denominator, resources)
+            formatFrequency(state.frequency.numerator, state.frequency.denominator, resources, unit = state.frequency.unit)
         }
         binding.reminderLabel.text = if (reminder != null) {
             formatTime(context, reminder.hour, reminder.minute)

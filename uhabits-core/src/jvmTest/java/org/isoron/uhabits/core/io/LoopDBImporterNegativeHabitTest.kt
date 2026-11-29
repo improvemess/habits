@@ -29,6 +29,8 @@ import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
+import org.isoron.uhabits.core.models.Frequency
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
@@ -130,6 +132,18 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
     fun testBackupKeepsRecordOnly() = runTest {
         importBackup("update Habits set record_only = 1 where id = (select min(id) from Habits)")
         assertEquals(1, habitList.count { it.recordOnly })
+    }
+
+    @Test
+    fun testBackupKeepsPeriodUnit() = runTest {
+        importBackup("update Habits set freq_num = 3, freq_den = 14, freq_unit = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.frequency == Frequency(3, 14, PeriodUnit.WEEK) })
+    }
+
+    @Test
+    fun testOlderBackupDerivesTheUnit() = runTest {
+        importBackup(null)
+        habitList.forEach { assertNull(it.frequency.unit) }
     }
 
     @Test

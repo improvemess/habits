@@ -77,7 +77,8 @@ class SQLiteEntryList(val repository: EntryRepository) : EntryList() {
         originalEntries: EntryList,
         frequency: Frequency,
         isNumerical: Boolean,
-        calendarPeriod: Boolean
+        calendarPeriod: Boolean,
+        anchor: LocalDate?
     ) {
         throw UnsupportedOperationException()
     }

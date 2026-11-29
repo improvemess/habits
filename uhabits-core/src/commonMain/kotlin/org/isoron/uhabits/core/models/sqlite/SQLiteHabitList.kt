@@ -32,6 +32,7 @@ import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.WeekdayList
@@ -282,7 +283,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 dueDays = habit.dueDays.encode(),
                 createdOn = habit.createdOn?.unixTime,
                 countDays = if (habit.countDays) 1 else 0,
-                recordOnly = if (habit.recordOnly) 1 else 0
+                recordOnly = if (habit.recordOnly) 1 else 0,
+                freqUnit = habit.frequency.unit?.id
             )
         }
 
@@ -290,7 +292,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.id = data.id
             habit.name = data.name
             habit.description = data.description
-            habit.frequency = Frequency(data.freqNum, data.freqDen)
+            habit.frequency = Frequency(data.freqNum, data.freqDen, data.freqUnit?.let { PeriodUnit.fromId(it) })
             habit.color = PaletteColor(data.color)
             habit.isArchived = data.archived != 0
             habit.type = HabitType.fromInt(data.type)

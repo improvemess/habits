@@ -68,6 +68,8 @@ data class HabitSnapshot(
     val countDays: Boolean = false,
     /** Measurable habit without a target: only values are recorded. */
     val recordOnly: Boolean = false,
+    /** [PeriodUnit] id when it differs from what the denominator stands for, see [Frequency.unit]. */
+    val frequencyUnit: Int? = null,
     /** Paused periods; their titles are private and left out. */
     val pauses: List<PausePeriod> = emptyList()
 )

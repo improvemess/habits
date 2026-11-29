@@ -120,6 +120,13 @@ data class Habit(
     val countsDays: Boolean
         get() = isNumerical && !recordOnly && countDays && frequency.denominator > 1 && !dueDays.isEverFixed
 
+    /**
+     * Day from which calendar periods of several units ("2 weeks") are counted: the start of the
+     * period that contains the creation day, or the oldest entry for habits without a creation day.
+     */
+    val periodAnchor: LocalDate
+        get() = createdOn ?: originalEntries.getKnown().lastOrNull()?.date ?: getToday()
+
     /** Denominator of the period that [targetValue] refers to: one day if the target is per day. */
     val valuePeriodDays: Int
         get() = if (countsDays) 1 else effectiveFrequency.denominator
@@ -128,7 +135,7 @@ data class Habit(
         val base = entriesWithAutoChecks(entriesWithRestDays(entriesWithPauses()))
         if (isRecordOnly) {
             // Values only: no completion, score or streak
-            computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod)
+            computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod, periodAnchor)
             recomputeScoresAndStreaks(EntryList(), true)
             return
         }
@@ -139,13 +146,14 @@ data class Habit(
             originalEntries = base,
             frequency = effectiveFrequency,
             isNumerical = isNumerical,
-            calendarPeriod = calendarPeriod
+            calendarPeriod = calendarPeriod,
+            anchor = periodAnchor
         )
 
         if (countsDays) {
             val days = EntryList()
-            days.recomputeFrom(computeDayEntries(base), frequency, false, calendarPeriod)
-            days.recomputeCompletion(frequency, false, targetType, targetValue, calendarPeriod)
+            days.recomputeFrom(computeDayEntries(base), frequency, false, calendarPeriod, periodAnchor)
+            days.recomputeCompletion(frequency, false, targetType, targetValue, calendarPeriod, periodAnchor)
             for (entry in computedEntries.getKnown()) {
                 val completed = days.get(entry.date).completed
                 if (entry.completed != completed) computedEntries.add(entry.copy(completed = completed))
@@ -169,7 +177,8 @@ data class Habit(
             isNumerical = isNumerical,
             targetType = targetType,
             targetValue = targetValue,
-            calendarPeriod = calendarPeriod
+            calendarPeriod = calendarPeriod,
+            anchor = periodAnchor
         )
 
         clearCompletionBeforeCreation()
@@ -209,6 +218,7 @@ data class Habit(
             isNumerical = numerical,
             numericalHabitType = targetType,
             calendarPeriod = calendarPeriod,
+            anchor = periodAnchor,
             targetValue = targetValue,
             computedEntries = entries,
             from = from,
