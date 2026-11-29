@@ -284,7 +284,7 @@
     <string name="time_of_day_clear">Clear time</string>
     <string name="time_of_day_format">%s</string>
     <string name="pref_save_time_of_day_title">Save time of day</string>
-    <string name="pref_save_time_of_day_description">Store the current time when you check a habit, also for earlier days. You can change it in the notes dialog.</string>
+    <string name="pref_save_time_of_day_description">Store the current time when you check a habit for today. You can change it in the notes dialog.</string>
     <string name="category">Category</string>
     <string name="streak_unit">Streak unit</string>
     <string name="streak_unit_auto">Automatic (%s)</string>
