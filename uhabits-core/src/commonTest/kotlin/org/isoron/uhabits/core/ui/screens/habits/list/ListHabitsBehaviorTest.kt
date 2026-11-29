@@ -79,16 +79,16 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     fun testOnEdit() {
         val today = getToday()
         every {
-            screen.showNumberPopup(any(), any(), any(), any())
+            screen.showNumberPopup(any(), any(), any(), any(), any())
         } calls { args ->
-            capturedPicker = args.arg<NumberPickerCallback>(3)
+            capturedPicker = args.arg<NumberPickerCallback>(4)
             Unit
         }
         behavior.onEdit(habit2.id!!, today, 0f, 0f)
         verify {
-            screen.showNumberPopup(0.1, "", false, any())
+            screen.showNumberPopup(0.1, "", false, null, any())
         }
-        capturedPicker!!.onNumberPicked(100.0, "")
+        capturedPicker!!.onNumberPicked(100.0, "", Entry.TIME_UNCHANGED)
         assertEquals(100000, habit2.computedEntries.get(today).value)
     }
 

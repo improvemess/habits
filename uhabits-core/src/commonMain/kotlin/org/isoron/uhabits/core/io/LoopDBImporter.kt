@@ -107,16 +107,17 @@ class LoopDBImporter(
             val entries = habit.originalEntries
 
             db.query(
-                "SELECT timestamp, value, notes FROM Repetitions WHERE habit = ? ORDER BY timestamp DESC",
+                "SELECT timestamp, value, notes, time_of_day FROM Repetitions WHERE habit = ? ORDER BY timestamp DESC",
                 habitData.id.toString()
             ) { stmt ->
                 val timestamp = stmt.getLongOrNull(0) ?: return@query
                 val value = stmt.getIntOrNull(1) ?: return@query
                 val notes = stmt.getTextOrNull(2) ?: ""
+                val timeOfDay = stmt.getIntOrNull(3)
                 val date = LocalDate.fromUnixTime(timestamp)
-                val (_, existingValue, existingNotes) = entries.get(date)
-                if (existingValue != value || existingNotes != notes) {
-                    entries.add(Entry(date, value, notes))
+                val existing = entries.get(date)
+                if (existing.value != value || existing.notes != notes || existing.timeOfDay != timeOfDay) {
+                    entries.add(Entry(date, value, notes, timeOfDay = timeOfDay))
                 }
             }
             importPauses(db, habitData.id, habit)
