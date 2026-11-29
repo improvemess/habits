@@ -51,6 +51,7 @@ import org.isoron.uhabits.core.ui.views.Theme
 data class ShowHabitState(
     val title: String = "",
     val isNumerical: Boolean = false,
+    val hasTarget: Boolean = true,
     val color: PaletteColor = PaletteColor(1),
     val cheatDays: CheatDaysCardState,
     val subtitle: SubtitleCardState,
@@ -101,6 +102,7 @@ class ShowHabitPresenter(
                 title = habit.name,
                 color = habit.color,
                 isNumerical = habit.isNumerical,
+                hasTarget = habit.hasTarget,
                 theme = theme,
                 pauses = habit.pauses.getAll().filter { !it.end.isOlderThan(getToday()) },
                 cheatDays = CheatDaysCardPresenter.buildState(

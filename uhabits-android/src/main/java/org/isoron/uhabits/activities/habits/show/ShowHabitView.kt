@@ -74,6 +74,12 @@ class ShowHabitView(context: Context) : FrameLayout(context) {
         } else {
             binding.targetCard.visibility = GONE
         }
+        if (!data.hasTarget) {
+            // Only values: no target, score or streak (see #166)
+            binding.targetCard.visibility = GONE
+            binding.streakCard.visibility = GONE
+            binding.scoreCard.visibility = GONE
+        }
         setPauses(data.pauses)
         binding.linearLayout.applyBottomInset()
     }

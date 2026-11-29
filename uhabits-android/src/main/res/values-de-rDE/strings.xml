@@ -62,6 +62,8 @@
     <string name="goal_build_example">z.B. Sport, Lesen, Meditieren</string>
     <string name="goal_quit">Ich will mir etwas abgewöhnen</string>
     <string name="goal_quit_example">z.B. Rauchen, Süßigkeiten, Social Media</string>
+    <string name="goal_record">Ich will nur Werte erfassen</string>
+    <string name="goal_record_example">z.B. Gewicht, Schlaf, Stimmung</string>
     <string name="toast_habit_paused">Pause hinzugefügt</string>
     <string name="toast_pause_removed">Pause entfernt</string>
     <string name="pause_period">%1$s: %2$s – %3$s</string>

@@ -70,6 +70,25 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:id="@+id/buttonRecord"
+        style="@style/SelectHabitTypeButton">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            style="@style/SelectHabitTypeButtonTitle"
+            android:text="@string/goal_record" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            style="@style/SelectHabitTypeButtonBody"
+            android:text="@string/goal_record_example" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:id="@+id/buttonYesNo"
         android:visibility="gone"
         style="@style/SelectHabitTypeButton">
@@ -128,4 +147,4 @@
 <!--            android:text="@string/subjective_example" />-->
 <!--    </LinearLayout>-->
 
-</LinearLayout>
+</LinearLayout>

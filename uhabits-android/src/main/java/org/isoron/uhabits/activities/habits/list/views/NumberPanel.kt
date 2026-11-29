@@ -35,7 +35,8 @@ data class NumberPanelState(
     val notes: List<String>,
     val buttonCount: Int,
     val isNegative: Boolean = false,
-    val zz: List<ZzState> = emptyList()
+    val zz: List<ZzState> = emptyList(),
+    val recordOnly: Boolean = false
 )
 
 class NumberPanelView(
@@ -95,7 +96,8 @@ class NumberPanelView(
                         else -> ""
                     },
                     state.isNegative,
-                    state.zz.getOrElse(index + dataOffset) { ZzState.NONE }
+                    state.zz.getOrElse(index + dataOffset) { ZzState.NONE },
+                    state.recordOnly
                 )
             )
             button.onEdit = { onEdit(date) }

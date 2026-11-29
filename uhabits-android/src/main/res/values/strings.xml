@@ -47,6 +47,8 @@
     <string name="goal_build_example">e.g. exercise, read, meditate</string>
     <string name="goal_quit">I want to quit a habit</string>
     <string name="goal_quit_example">e.g. smoking, sweets, social media</string>
+    <string name="goal_record">I just want to record values</string>
+    <string name="goal_record_example">e.g. weight, sleep, mood</string>
     <string name="toast_habit_paused">Pause added</string>
     <string name="toast_pause_removed">Pause removed</string>
     <string name="pause_period">%1$s: %2$s – %3$s</string>

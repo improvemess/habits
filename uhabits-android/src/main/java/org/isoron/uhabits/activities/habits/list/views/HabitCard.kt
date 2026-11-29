@@ -95,7 +95,11 @@ class HabitCardView(
             setPercentage(r.score.toFloat())
             setPrecision(1.0f / 16)
             setColor(c)
-            visibility = if (newState.showStreak) View.GONE else View.VISIBLE
+            visibility = when {
+                !r.hasTarget -> View.INVISIBLE
+                newState.showStreak -> View.GONE
+                else -> View.VISIBLE
+            }
         }
         streakFlame.apply {
             color = c
@@ -103,7 +107,11 @@ class HabitCardView(
             streak = r.streak
             unitLabel = context.getString(r.streakUnit.shortRes)
             isActive = r.streakDoneToday
-            visibility = if (newState.showStreak) View.VISIBLE else View.GONE
+            visibility = when {
+                !r.hasTarget -> View.INVISIBLE
+                newState.showStreak -> View.VISIBLE
+                else -> View.GONE
+            }
         }
         checkmarkPanel.visibility = when (r.isNumerical) {
             true -> View.GONE
@@ -123,7 +131,8 @@ class HabitCardView(
                 r.notes,
                 newState.buttonCount,
                 r.isNegative,
-                r.zz
+                r.zz,
+                !r.hasTarget
             )
         )
         setSelected(newState.selected)

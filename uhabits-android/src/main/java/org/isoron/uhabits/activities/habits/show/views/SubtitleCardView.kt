@@ -65,7 +65,7 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
 
         binding.targetIcon.visibility = View.VISIBLE
         binding.targetText.visibility = View.VISIBLE
-        if (state.isNumerical) {
+        if (state.isNumerical && state.hasTarget) {
             binding.targetIcon.text = when (state.targetType) {
                 NumericalHabitType.AT_LEAST -> resources.getString(R.string.fa_arrow_circle_up)
                 else -> resources.getString(R.string.fa_arrow_circle_down)
@@ -74,6 +74,10 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
             binding.targetIcon.visibility = View.GONE
             binding.targetText.visibility = View.GONE
         }
+        // Without a target there is no frequency to show either (see #166)
+        val frequencyVisibility = if (state.hasTarget) View.VISIBLE else View.GONE
+        binding.frequencyIcon.visibility = frequencyVisibility
+        binding.frequencyLabel.visibility = frequencyVisibility
         binding.categoryLabel.text = state.category
         binding.categoryRow.visibility = if (state.category.isBlank()) {
             View.GONE

@@ -52,6 +52,8 @@ data class Habit(
      * the period it must be reached, instead of one sum per period (see #81).
      */
     var countDays: Boolean = false,
+    /** Measurable habit that only records values: no target, score, streak or completion (see #166). */
+    var recordOnly: Boolean = false,
     /** Unit of the streak flame; null means automatic, derived from the frequency (see #15). */
     var streakUnit: StreakUnit? = null,
     /** Fixed weekdays on which the habit is due, as a history; empty for the plain frequency (see #19). */
@@ -74,6 +76,14 @@ data class Habit(
     /** First day that belongs to the habit: the start of an avoided habit, otherwise [createdOn]. */
     val creationDay: LocalDate?
         get() = negativeSince ?: createdOn
+
+    /** Whether the habit only records values and has no target (see #166). */
+    val isRecordOnly: Boolean
+        get() = isNumerical && recordOnly
+
+    /** Whether completion, score and streak exist for this habit. */
+    val hasTarget: Boolean
+        get() = !isRecordOnly
 
     val isNumerical: Boolean
         get() = type == HabitType.NUMERICAL
@@ -108,7 +118,7 @@ data class Habit(
 
     /** Whether this measurable habit counts the days that reach its daily threshold (see #81). */
     val countsDays: Boolean
-        get() = isNumerical && countDays && frequency.denominator > 1 && !dueDays.isEverFixed
+        get() = isNumerical && !recordOnly && countDays && frequency.denominator > 1 && !dueDays.isEverFixed
 
     /** Denominator of the period that [targetValue] refers to: one day if the target is per day. */
     val valuePeriodDays: Int
@@ -116,6 +126,12 @@ data class Habit(
 
     fun recompute() {
         val base = entriesWithAutoChecks(entriesWithRestDays(entriesWithPauses()))
+        if (isRecordOnly) {
+            // Values only: no completion, score or streak
+            computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod)
+            recomputeScoresAndStreaks(EntryList(), true)
+            return
+        }
         // Days that reach the threshold count like the yes of a "X times per period" habit. The
         // values stay in the computed entries; completion, score and streaks follow the days.
 
@@ -329,6 +345,7 @@ data class Habit(
         this.createdOn = other.createdOn
         this.calendarPeriod = other.calendarPeriod
         this.countDays = other.countDays
+        this.recordOnly = other.recordOnly
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
     }
@@ -356,6 +373,7 @@ data class Habit(
         if (createdOn != other.createdOn) return false
         if (calendarPeriod != other.calendarPeriod) return false
         if (countDays != other.countDays) return false
+        if (recordOnly != other.recordOnly) return false
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
 
@@ -382,6 +400,7 @@ data class Habit(
         result = 31 * result + (createdOn?.hashCode() ?: 0)
         result = 31 * result + calendarPeriod.hashCode()
         result = 31 * result + countDays.hashCode()
+        result = 31 * result + recordOnly.hashCode()
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
         return result

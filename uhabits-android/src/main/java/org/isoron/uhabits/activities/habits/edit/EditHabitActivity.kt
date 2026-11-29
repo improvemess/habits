@@ -106,6 +106,7 @@ class EditHabitActivity : AppCompatActivity() {
     var freqDen = 1
     var calendarPeriod = false
     var countDays = false
+    var recordOnly = false
     var streakUnit: StreakUnit? = null
     var fixedWeekdays = 0
 
@@ -141,6 +142,7 @@ class EditHabitActivity : AppCompatActivity() {
             freqDen = habit.frequency.denominator
             calendarPeriod = habit.calendarPeriod
             countDays = habit.countDays
+            recordOnly = habit.recordOnly
             streakUnit = habit.streakUnit
             fixedWeekdays = habit.dueDays.current ?: 0
             targetType = habit.targetType
@@ -160,6 +162,7 @@ class EditHabitActivity : AppCompatActivity() {
         } else {
             habitType = HabitType.fromInt(intent.getIntExtra("habitType", HabitType.YES_NO.value))
             isNegative = intent.getBooleanExtra("negative", false)
+            recordOnly = intent.getBooleanExtra("recordOnly", false) && habitType == HabitType.NUMERICAL
             if (isNegative && habitType == HabitType.NUMERICAL) targetType = NumericalHabitType.AT_MOST
         }
 
@@ -171,6 +174,7 @@ class EditHabitActivity : AppCompatActivity() {
             freqDen = state.getInt("freqDen")
             calendarPeriod = state.getBoolean("calendarPeriod")
             countDays = state.getBoolean("countDays")
+            recordOnly = state.getBoolean("recordOnly")
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             fixedWeekdays = state.getInt("fixedWeekdays")
             timesPerDay = state.getInt("timesPerDay", 1)
@@ -202,6 +206,7 @@ class EditHabitActivity : AppCompatActivity() {
 
         if (isNegative) applyQuitTexts()
         updateFrequencyVisibility()
+        updateRecordOnlyVisibility()
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -377,7 +382,8 @@ class EditHabitActivity : AppCompatActivity() {
 
         habit.frequency = Frequency(freqNum, freqDen)
         habit.calendarPeriod = calendarPeriod && (freqDen == 7 || freqDen >= 30)
-        habit.countDays = countDays && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
+        habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
+        habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
         // A change of the fixed weekdays only counts from today on, a new habit has them from the start
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
@@ -388,8 +394,8 @@ class EditHabitActivity : AppCompatActivity() {
             habit.unit = ""
             habit.stepSize = 1.0
         } else if (habitType == HabitType.NUMERICAL) {
-            habit.targetValue = binding.targetInput.text.toString().toDouble()
-            habit.targetType = targetType
+            if (!habit.recordOnly) habit.targetValue = binding.targetInput.text.toString().toDouble()
+            if (!habit.recordOnly) habit.targetType = targetType
             habit.unit = binding.unitInput.text.trim().toString()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
@@ -439,6 +445,20 @@ class EditHabitActivity : AppCompatActivity() {
         }
     }
 
+    /** Without a target there is no target, no period and no streak to set (see #166). */
+    private fun updateRecordOnlyVisibility() {
+        if (habitType != HabitType.NUMERICAL) return
+        val hidden = recordOnly
+        val visibility = if (hidden) View.GONE else View.VISIBLE
+        binding.targetOuterBox.visibility = visibility
+        binding.streakUnitOuterBox.visibility = visibility
+        if (hidden) {
+            binding.targetTypeOuterBox.visibility = View.GONE
+        } else if (targetType == NumericalHabitType.AT_MOST && !isNegative) {
+            binding.targetTypeOuterBox.visibility = View.VISIBLE
+        }
+    }
+
     private fun updateFrequencyVisibility() {
         val hidden = habitType == HabitType.NUMERICAL || isNegative
         binding.frequencyOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
@@ -451,7 +471,7 @@ class EditHabitActivity : AppCompatActivity() {
             isValid = false
         }
         if (habitType == HabitType.NUMERICAL) {
-            if (binding.targetInput.text.isEmpty()) {
+            if (!recordOnly && binding.targetInput.text.isEmpty()) {
                 binding.targetInput.error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
@@ -574,6 +594,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("freqDen", freqDen)
             putBoolean("calendarPeriod", calendarPeriod)
             putBoolean("countDays", countDays)
+            putBoolean("recordOnly", recordOnly)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putInt("fixedWeekdays", fixedWeekdays)
             putInt("timesPerDay", timesPerDay)

@@ -285,7 +285,9 @@
             </FrameLayout>
 
             <!-- Streak unit -->
-            <FrameLayout style="@style/FormOuterBox">
+            <FrameLayout
+                android:id="@+id/streakUnitOuterBox"
+                style="@style/FormOuterBox">
                 <LinearLayout style="@style/FormInnerBox">
                     <TextView
                         style="@style/FormLabel"
