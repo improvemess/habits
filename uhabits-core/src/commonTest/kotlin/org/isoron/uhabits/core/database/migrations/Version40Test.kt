@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class Version39Test : BaseUnitTest() {
+class Version40Test : BaseUnitTest() {
 
     private suspend fun loadMigration(v: Int) =
         fileOpener.openResourceFile("migrations/${format("%02d.sql", v)}").lines().joinToString("\n")
@@ -18,7 +18,7 @@ class Version39Test : BaseUnitTest() {
     fun testExistingHabitsKeepTheirTarget() = runTest {
         val db = openDatabaseResource("/databases/022.db")
         db.migrateTo(37) { loadMigration(it) }
-        db.migrateTo(39) { loadMigration(it) }
+        db.migrateTo(40) { loadMigration(it) }
         var count = 0
         db.query("select record_only from Habits") { stmt ->
             count++

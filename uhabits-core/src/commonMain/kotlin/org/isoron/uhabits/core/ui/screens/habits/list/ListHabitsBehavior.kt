@@ -58,9 +58,9 @@ open class ListHabitsBehavior(
         val entry = habit.computedEntries.get(date)
         if (habit.type == HabitType.NUMERICAL) {
             val oldValue = entry.value.toDouble() / 1000
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date)) { newValue: Double, newNotes: String ->
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
                 val value = (newValue * 1000).roundToInt()
-                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes))
+                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         } else {
             screen.showCheckmarkPopup(
@@ -68,9 +68,10 @@ open class ListHabitsBehavior(
                 entry.notes,
                 habit.color,
                 habit.isNegative,
-                habit.isUnknownAllowedOn(date)
-            ) { newValue: Int, newNotes: String ->
-                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, newValue, newNotes))
+                habit.isUnknownAllowedOn(date),
+                entry.timeOfDay
+            ) { newValue: Int, newNotes: String, newTime: Int? ->
+                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, newValue, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         }
     }
@@ -88,7 +89,7 @@ open class ListHabitsBehavior(
         val step = if (habit.stepSize > 0) habit.stepSize else 1.0
         val newValue = oldValue + step
         commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes)
+            CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes, captureTime = prefs.saveTimeOfDay)
         )
         screen.showIncrementUndo(newValue, habit.unit) {
             commandRunner.run(CreateRepetitionCommand(habitList, habit, date, oldRaw, entry.notes))
@@ -179,7 +180,7 @@ open class ListHabitsBehavior(
     open fun onToggle(habitId: Long, date: LocalDate, value: Int, notes: String, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
         commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, value, notes)
+            CreateRepetitionCommand(habitList, habit, date, value, notes, captureTime = prefs.saveTimeOfDay)
         )
     }
 
@@ -214,6 +215,7 @@ open class ListHabitsBehavior(
             value: Double,
             notes: String,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(
@@ -222,6 +224,7 @@ open class ListHabitsBehavior(
             color: PaletteColor,
             isNegative: Boolean = false,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
             callback: CheckMarkDialogCallback
         )
         fun showSendBugReportToDeveloperScreen(log: String)

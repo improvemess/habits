@@ -1,1 +1,1 @@
-alter table Habits add column record_only integer not null default 0;
+alter table Repetitions add column time_of_day integer;

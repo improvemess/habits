@@ -99,15 +99,18 @@ class HistoryCardPresenter(
             entry.notes,
             habit.color,
             habit.isNegative,
-            habit.isUnknownAllowedOn(date)
-        ) { newValue, newNotes ->
+            habit.isUnknownAllowedOn(date),
+            entry.timeOfDay
+        ) { newValue, newNotes, newTime ->
             commandRunner.run(
                 CreateRepetitionCommand(
                     habitList,
                     habit,
                     date,
                     newValue,
-                    newNotes
+                    newNotes,
+                    timeOfDay = newTime,
+                    captureTime = preferences.saveTimeOfDay
                 )
             )
         }
@@ -130,7 +133,8 @@ class HistoryCardPresenter(
                 habit,
                 date,
                 nextValue,
-                entry.notes
+                entry.notes,
+                captureTime = preferences.saveTimeOfDay
             )
         )
     }
@@ -141,8 +145,9 @@ class HistoryCardPresenter(
         screen.showNumberPopup(
             value = oldValue / 1000.0,
             notes = entry.notes,
-            allowUnknown = habit.isUnknownAllowedOn(date)
-        ) { newValue: Double, newNotes: String ->
+            allowUnknown = habit.isUnknownAllowedOn(date),
+            timeOfDay = entry.timeOfDay
+        ) { newValue: Double, newNotes: String, newTime: Int? ->
             val thousands = (newValue * 1000).roundToInt()
             commandRunner.run(
                 CreateRepetitionCommand(
@@ -150,7 +155,9 @@ class HistoryCardPresenter(
                     habit,
                     date,
                     thousands,
-                    newNotes
+                    newNotes,
+                    timeOfDay = newTime,
+                    captureTime = preferences.saveTimeOfDay
                 )
             )
         }
@@ -223,6 +230,7 @@ class HistoryCardPresenter(
             value: Double,
             notes: String,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
             callback: NumberPickerCallback
         )
 
@@ -232,6 +240,7 @@ class HistoryCardPresenter(
             color: PaletteColor,
             isNegative: Boolean = false,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
             callback: CheckMarkDialogCallback
         )
     }

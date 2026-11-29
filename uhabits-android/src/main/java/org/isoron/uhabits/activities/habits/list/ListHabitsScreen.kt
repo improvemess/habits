@@ -341,6 +341,7 @@ class ListHabitsScreen(
         value: Double,
         notes: String,
         allowUnknown: Boolean,
+        timeOfDay: Int?,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
@@ -349,8 +350,9 @@ class ListHabitsScreen(
             putDouble("value", value)
             putString("notes", notes)
             putBoolean("allowUnknown", allowUnknown)
+            putInt("timeOfDay", timeOfDay ?: -1)
         }
-        dialog.onToggle = { v, n -> callback.onNumberPicked(v, n) }
+        dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")
     }
 
@@ -360,6 +362,7 @@ class ListHabitsScreen(
         color: PaletteColor,
         isNegative: Boolean,
         allowUnknown: Boolean,
+        timeOfDay: Int?,
         callback: CheckMarkDialogCallback
     ) {
         val theme = rootView.value.currentTheme()
@@ -371,8 +374,9 @@ class ListHabitsScreen(
             putString("notes", notes)
             putBoolean("negative", isNegative)
             putBoolean("allowUnknown", allowUnknown)
+            putInt("timeOfDay", timeOfDay ?: -1)
         }
-        dialog.onToggle = { v, n -> callback.onNotesSaved(v, n) }
+        dialog.onToggle = { v, n, t -> callback.onNotesSaved(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "checkmarkDialog")
     }
 

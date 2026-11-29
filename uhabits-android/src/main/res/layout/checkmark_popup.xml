@@ -43,6 +43,13 @@
         android:text=""
         android:textSize="@dimen/smallTextSize" />
 
+    <TextView
+        android:id="@+id/timeBtn"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center"
+        android:textSize="@dimen/smallTextSize" />
+
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/booleanButtons"
         android:layout_width="match_parent"

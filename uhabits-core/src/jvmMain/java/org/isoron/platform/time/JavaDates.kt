@@ -109,3 +109,8 @@ class JavaLocalDateFormatter(private val locale: Locale) : LocalDateFormatter {
         return getWeekdaySequence(firstWeekday).map { longWeekdayName(it) }.toTypedArray()
     }
 }
+
+actual fun getSystemTimeOfDay(): Int {
+    val now = java.time.LocalTime.now()
+    return now.hour * 60 + now.minute
+}

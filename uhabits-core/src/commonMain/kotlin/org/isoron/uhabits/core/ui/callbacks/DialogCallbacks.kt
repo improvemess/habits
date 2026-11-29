@@ -21,7 +21,8 @@ package org.isoron.uhabits.core.ui.callbacks
 fun interface NumberPickerCallback {
     fun onNumberPicked(
         newValue: Double,
-        notes: String
+        notes: String,
+        timeOfDay: Int?
     )
     fun onNumberPickerDismissed() {}
 }
@@ -29,7 +30,8 @@ fun interface NumberPickerCallback {
 fun interface CheckMarkDialogCallback {
     fun onNotesSaved(
         value: Int,
-        notes: String
+        notes: String,
+        timeOfDay: Int?
     )
     fun onNotesDismissed() {}
 }

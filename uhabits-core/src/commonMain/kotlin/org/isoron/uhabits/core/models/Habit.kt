@@ -185,7 +185,7 @@ data class Habit(
                 reachesThreshold(entry.value) -> Entry.YES_MANUAL
                 else -> Entry.NO
             }
-            result.add(Entry(entry.date, value, entry.notes))
+            result.add(Entry(entry.date, value, entry.notes, timeOfDay = entry.timeOfDay))
         }
         return result
     }
@@ -241,7 +241,7 @@ data class Habit(
                 val existing = originalEntries.get(day)
                 // A paused day replaces "unknown" and "no", but never a manual "yes"
                 if (existing.value == Entry.UNKNOWN || existing.value == Entry.NO) {
-                    result.add(Entry(day, Entry.SKIP, existing.notes))
+                    result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
                 }
                 day = day.plus(1)
             }
@@ -270,7 +270,7 @@ data class Habit(
             if (!dueDays.isDueOn(day)) {
                 val existing = source.get(day)
                 if (existing.value == Entry.UNKNOWN || existing.value == Entry.NO) {
-                    result.add(Entry(day, Entry.SKIP, existing.notes))
+                    result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
                 }
             }
             day = day.plus(1)
@@ -318,7 +318,7 @@ data class Habit(
         while (!day.isNewerThan(today)) {
             val existing = source.get(day)
             if (existing.value == Entry.UNKNOWN) {
-                result.add(Entry(day, autoValue, existing.notes))
+                result.add(Entry(day, autoValue, existing.notes, timeOfDay = existing.timeOfDay))
             }
             day = day.plus(1)
         }

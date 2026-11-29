@@ -25,6 +25,13 @@
             android:title="@string/interface_preferences">
 
         <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_save_time_of_day"
+                android:summary="@string/pref_save_time_of_day_description"
+                android:title="@string/pref_save_time_of_day_title"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
                 android:defaultValue="false"
                 android:key="pref_short_toggle"
                 android:summary="@string/pref_toggle_description_2"

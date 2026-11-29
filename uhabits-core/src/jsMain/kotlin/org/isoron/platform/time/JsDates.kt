@@ -80,3 +80,8 @@ class JsLocalDateFormatter(private val locale: String = "en-US") : LocalDateForm
         return Date(Date.UTC(2000, 0, 2 + dayOffset))
     }
 }
+
+actual fun getSystemTimeOfDay(): Int {
+    val now = js("new Date()")
+    return (now.getHours() as Number).toInt() * 60 + (now.getMinutes() as Number).toInt()
+}

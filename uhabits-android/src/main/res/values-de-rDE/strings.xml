@@ -264,6 +264,11 @@
     <string name="widget_opacity_description">Stellt die Durchsichtigkeit des Hintergrundes der Widgets auf dem Startbildschirm ein.</string>
     <string name="first_day_of_the_week">Erster Tag der Woche</string>
     <string name="notes">Notiz</string>
+    <string name="time_of_day_add">Uhrzeit hinzufügen</string>
+    <string name="time_of_day_clear">Uhrzeit entfernen</string>
+    <string name="time_of_day_format">%s Uhr</string>
+    <string name="pref_save_time_of_day_title">Uhrzeit speichern</string>
+    <string name="pref_save_time_of_day_description">Speichert beim Abhaken für heute die aktuelle Uhrzeit. Im Notiz-Dialog lässt sie sich ändern.</string>
     <string name="example_notes">(Optional)</string>
     <string name="yes_or_no_example">z.B. Bist du heute früh wach geworden? Hast du trainiert? Hast du Schach gespielt?</string>
     <string name="measurable">Messbar</string>

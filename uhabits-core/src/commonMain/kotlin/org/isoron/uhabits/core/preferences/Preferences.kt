@@ -95,6 +95,13 @@ open class Preferences(private val storage: Storage) {
             return if (unixTime < 0) null else LocalDate.fromUnixTime(unixTime)
         }
 
+    /** Stores the time of day when a habit is checked (issue #160). */
+    open var saveTimeOfDay: Boolean
+        get() = storage.getBoolean("pref_save_time_of_day", true)
+        set(value) {
+            storage.putBoolean("pref_save_time_of_day", value)
+        }
+
     open var showArchived: Boolean
         get() = storage.getBoolean("pref_show_archived", false)
         set(showArchived) {
