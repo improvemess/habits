@@ -92,7 +92,7 @@ class WidgetBehavior(
         source: EntrySource = EntrySource.WIDGET
     ) {
         commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, newValue, notes, source)
+            CreateRepetitionCommand(habitList, habit, date, newValue, notes, source, captureTime = preferences.saveTimeOfDay)
         )
     }
 }

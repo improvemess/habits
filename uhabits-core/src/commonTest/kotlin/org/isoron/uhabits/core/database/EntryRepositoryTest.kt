@@ -20,6 +20,19 @@ class EntryRepositoryTest {
     }
 
     @Test
+    fun testTimeOfDayRoundTrip() = runTest {
+        val db = TestDatabaseHelper.createEmptyDatabase()
+        val repo = EntryRepository(db)
+        val habitId = insertTestHabit(db)
+        repo.insert(EntryData(habitId = habitId, timestamp = 1000, value = 2, timeOfDay = 495))
+        repo.insert(EntryData(habitId = habitId, timestamp = 2000, value = 2))
+        val all = repo.findAllByHabitId(habitId)
+        assertEquals(null, all[0].timeOfDay)
+        assertEquals(495, all[1].timeOfDay)
+        db.close()
+    }
+
+    @Test
     fun testInsertAndFindAll() = runTest {
         val db = TestDatabaseHelper.createEmptyDatabase()
         val repo = EntryRepository(db)

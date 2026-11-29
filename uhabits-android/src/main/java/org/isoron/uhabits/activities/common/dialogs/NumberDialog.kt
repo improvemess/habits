@@ -26,13 +26,14 @@ import java.text.ParseException
 
 class NumberDialog : AppCompatDialogFragment() {
 
-    var onToggle: (Double, String) -> Unit = { _, _ -> }
+    var onToggle: (Double, String, Int?) -> Unit = { _, _, _ -> }
     var onDismiss: () -> Unit = {}
 
     private var dismissedViaSaveAction = false
     private var originalNotes: String = ""
     private var originalValue: Double = 0.0
     private lateinit var view: CheckmarkPopupBinding
+    private lateinit var timeRow: TimeOfDayRow
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val appComponent = (requireActivity().application as HabitsApplication).component
@@ -55,6 +56,7 @@ class NumberDialog : AppCompatDialogFragment() {
         originalNotes = requireArguments().getString("notes")!!
         originalValue = requireArguments().getDouble("value")
         view.notes.setText(originalNotes)
+        timeRow = TimeOfDayRow(requireContext(), view.timeBtn, requireArguments().getInt("timeOfDay", -1).takeIf { it >= 0 })
         view.value.setText(
             when {
                 originalValue < 0.01 -> "0"
@@ -100,8 +102,8 @@ class NumberDialog : AppCompatDialogFragment() {
 
         if (!dismissedViaSaveAction) {
             val currentNotes = view.notes.text.toString().trim()
-            if (currentNotes != originalNotes) {
-                onToggle(originalValue, currentNotes)
+            if (currentNotes != originalNotes || timeRow.result != Entry.TIME_UNCHANGED) {
+                onToggle(originalValue, currentNotes, timeRow.result)
             }
         }
         onDismiss()
@@ -138,7 +140,7 @@ class NumberDialog : AppCompatDialogFragment() {
         }
         val notes = view.notes.text.toString().trim()
         val location = view.saveBtn.getCenter()
-        onToggle(value, notes)
+        onToggle(value, notes, timeRow.result)
         requireDialog().dismiss()
     }
 }

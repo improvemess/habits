@@ -19,9 +19,12 @@
 package org.isoron.uhabits.core.commands
 
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getTimeOfDay
+import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HabitType
 
 data class CreateRepetitionCommand(
     val habitList: HabitList,
@@ -29,7 +32,14 @@ data class CreateRepetitionCommand(
     val date: LocalDate,
     val value: Int,
     val notes: String,
-    val source: EntrySource = EntrySource.APP
+    val source: EntrySource = EntrySource.APP,
+    /**
+     * Time of day (minutes since midnight) chosen by the user, null for "no time". The default
+     * [Entry.TIME_UNCHANGED] means the user did not touch it: keep the existing time or capture one.
+     */
+    val timeOfDay: Int? = Entry.TIME_UNCHANGED,
+    /** Stamp the current time on a newly performed entry of today (the "save time of day" setting). */
+    val captureTime: Boolean = false
 ) : Command {
     override fun run() {
         val entries = habit.originalEntries
@@ -39,8 +49,21 @@ data class CreateRepetitionCommand(
             // state instead of showing a cross.
             newValue = Entry.UNKNOWN
         }
-        entries.add(Entry(date, newValue, notes))
+        entries.add(Entry(date, newValue, notes, timeOfDay = resolveTimeOfDay(entries.get(date), newValue)))
         habit.recompute()
         habitList.resort()
+    }
+
+    /**
+     * A time only makes sense for a performed entry. An explicit time wins; otherwise an existing
+     * time is kept (e.g. when only the notes change); otherwise the current time is stamped, but
+     * only for today, since checking a past day later says nothing about when it was done.
+     */
+    private fun resolveTimeOfDay(existing: Entry, newValue: Int): Int? {
+        val performed = if (habit.type == HabitType.NUMERICAL) newValue > 0 else newValue == Entry.YES_MANUAL
+        if (!performed) return null
+        if (timeOfDay != Entry.TIME_UNCHANGED) return timeOfDay
+        existing.timeOfDay?.let { return it }
+        return if (captureTime && date == getToday()) getTimeOfDay() else null
     }
 }
