@@ -67,6 +67,7 @@ object HabitEventFactory {
         negativeSince = habit.negativeSince,
         calendarPeriod = habit.calendarPeriod,
         countDays = habit.countDays,
+        recordOnly = habit.recordOnly,
         pauses = habit.pauses.getAll().map { PausePeriod(it.start, it.end) }
     )
 

@@ -48,7 +48,9 @@ data class NumberButtonState(
     val units: String,
     val notes: String,
     val isNegative: Boolean = false,
-    val zz: ZzState = ZzState.NONE
+    val zz: ZzState = ZzState.NONE,
+    /** Habit without a target: a value is shown in the habit color, there is no goal to reach. */
+    val recordOnly: Boolean = false
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -160,6 +162,7 @@ class NumberButtonView(
             val activeColor = when {
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrast
                 state.isNegative && !state.completed && state.value > 0.0 -> NEGATIVE_RED
+                state.recordOnly && state.value > 0.0 -> state.color
                 state.completed -> state.color
                 // A day without entry and an entry reset to 0 look the same
                 state.value <= 0.0 -> lowContrast

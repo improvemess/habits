@@ -66,6 +66,8 @@ data class HabitSnapshot(
     val calendarPeriod: Boolean = false,
     /** Measurable goals count the days that reach the target per day instead of one sum per period. */
     val countDays: Boolean = false,
+    /** Measurable habit without a target: only values are recorded. */
+    val recordOnly: Boolean = false,
     /** Paused periods; their titles are private and left out. */
     val pauses: List<PausePeriod> = emptyList()
 )

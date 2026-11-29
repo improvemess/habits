@@ -116,6 +116,7 @@ object ListHabitsPresenter {
             color = habit.color,
             unit = habit.unit,
             isNumerical = habit.isNumerical,
+            hasTarget = habit.hasTarget,
             isNegative = habit.isNegative,
             archived = habit.isArchived,
             score = score,
@@ -143,6 +144,8 @@ data class HabitCardState(
     val color: PaletteColor,
     val unit: String,
     val isNumerical: Boolean,
+    /** False for measurable habits that only record values (see #166): no score, streak or goal color. */
+    val hasTarget: Boolean = true,
     val isNegative: Boolean = false,
     val archived: Boolean,
     val score: Double,

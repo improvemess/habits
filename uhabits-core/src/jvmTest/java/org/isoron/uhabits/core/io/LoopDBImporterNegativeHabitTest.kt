@@ -127,6 +127,18 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
     }
 
     @Test
+    fun testBackupKeepsRecordOnly() = runTest {
+        importBackup("update Habits set record_only = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.recordOnly })
+    }
+
+    @Test
+    fun testOlderBackupHasTargets() = runTest {
+        importBackup(null)
+        habitList.forEach { assertFalse(it.recordOnly) }
+    }
+
+    @Test
     fun testOlderBackupCountsNoDays() = runTest {
         importBackup(null)
         habitList.forEach { assertFalse(it.countDays) }

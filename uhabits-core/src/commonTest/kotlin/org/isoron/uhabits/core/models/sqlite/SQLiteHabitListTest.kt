@@ -312,4 +312,16 @@ class SQLiteHabitListTest : BaseUnitTest() {
         SQLiteHabitList.copyTo(data, restored)
         assertTrue(restored.countDays)
     }
+
+    @Test
+    fun testRecordOnly_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.recordOnly = true
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.recordOnly)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertTrue(restored.recordOnly)
+    }
 }
