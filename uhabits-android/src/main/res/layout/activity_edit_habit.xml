@@ -174,18 +174,6 @@
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- Record only: no target (see #166) -->
-            <FrameLayout
-                android:id="@+id/recordOnlyOuterBox"
-                style="@style/FormOuterBox">
-                <CheckBox
-                    android:id="@+id/recordOnlyCheckbox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="8dp"
-                    android:text="@string/record_only" />
-            </FrameLayout>
-
             <LinearLayout
                 android:id="@+id/targetOuterBox"
                 android:layout_width="match_parent"

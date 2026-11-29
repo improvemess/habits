@@ -47,6 +47,8 @@
     <string name="goal_build_example">e.g. exercise, read, meditate</string>
     <string name="goal_quit">I want to quit a habit</string>
     <string name="goal_quit_example">e.g. smoking, sweets, social media</string>
+    <string name="goal_record">I just want to record values</string>
+    <string name="goal_record_example">e.g. weight, sleep, mood</string>
     <string name="toast_habit_paused">Pause added</string>
     <string name="toast_pause_removed">Pause removed</string>
     <string name="pause_period">%1$s: %2$s – %3$s</string>
@@ -253,7 +255,6 @@
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
     <string name="count_days_frequency">In which period</string>
-    <string name="record_only">Just record, no target</string>
     <string name="days_per_rolling_week">days per rolling week</string>
     <string name="days_per_calendar_week">days per calendar week</string>
     <string name="days_per_rolling_month">days per rolling month</string>

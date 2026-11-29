@@ -162,6 +162,7 @@ class EditHabitActivity : AppCompatActivity() {
         } else {
             habitType = HabitType.fromInt(intent.getIntExtra("habitType", HabitType.YES_NO.value))
             isNegative = intent.getBooleanExtra("negative", false)
+            recordOnly = intent.getBooleanExtra("recordOnly", false) && habitType == HabitType.NUMERICAL
             if (isNegative && habitType == HabitType.NUMERICAL) targetType = NumericalHabitType.AT_MOST
         }
 
@@ -203,18 +204,6 @@ class EditHabitActivity : AppCompatActivity() {
             }
         }
 
-        if (habitType == HabitType.NUMERICAL) {
-            // Only habits to build can be "just record"; a limit always needs its value
-            if (isNegative) recordOnly = false
-            binding.recordOnlyOuterBox.visibility = if (isNegative) View.GONE else View.VISIBLE
-            binding.recordOnlyCheckbox.isChecked = recordOnly
-            binding.recordOnlyCheckbox.setOnCheckedChangeListener { _, checked ->
-                recordOnly = checked
-                updateRecordOnlyVisibility()
-            }
-        } else {
-            binding.recordOnlyOuterBox.visibility = View.GONE
-        }
         if (isNegative) applyQuitTexts()
         updateFrequencyVisibility()
         updateRecordOnlyVisibility()

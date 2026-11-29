@@ -66,6 +66,7 @@ class HabitTypeDialog : AppCompatDialogFragment() {
             )
             binding.buttonBuild.visibility = View.GONE
             binding.buttonQuit.visibility = View.GONE
+            binding.buttonRecord.visibility = View.GONE
             binding.buttonYesNo.visibility = View.VISIBLE
             binding.buttonMeasurable.visibility = View.VISIBLE
         }
@@ -74,12 +75,20 @@ class HabitTypeDialog : AppCompatDialogFragment() {
             inTypeStep = false
             binding.buttonBuild.visibility = View.VISIBLE
             binding.buttonQuit.visibility = View.VISIBLE
+            binding.buttonRecord.visibility = View.VISIBLE
             binding.buttonYesNo.visibility = View.GONE
             binding.buttonMeasurable.visibility = View.GONE
         }
 
         binding.buttonBuild.setOnClickListener { showTypeStep(false) }
         binding.buttonQuit.setOnClickListener { showTypeStep(true) }
+
+        // Measurable habit without a target: skips the yes/no or measurable step (see #166)
+        binding.buttonRecord.setOnClickListener {
+            editLauncher.launch(
+                IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, false, true)
+            )
+        }
 
         binding.buttonYesNo.setOnClickListener {
             editLauncher.launch(

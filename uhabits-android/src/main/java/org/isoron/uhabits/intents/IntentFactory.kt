@@ -95,10 +95,11 @@ class IntentFactory() {
         return intent
     }
 
-    fun startEditActivity(context: Context, habitType: Int, negative: Boolean = false): Intent {
+    fun startEditActivity(context: Context, habitType: Int, negative: Boolean = false, recordOnly: Boolean = false): Intent {
         val intent = startEditActivity(context)
         intent.putExtra("habitType", habitType)
         intent.putExtra("negative", negative)
+        intent.putExtra("recordOnly", recordOnly)
         return intent
     }
 }
