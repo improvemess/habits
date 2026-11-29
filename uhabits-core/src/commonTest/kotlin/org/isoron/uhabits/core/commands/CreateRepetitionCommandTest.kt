@@ -67,13 +67,13 @@ class CreateRepetitionCommandTest : BaseUnitTest() {
     }
 
     @Test
-    fun testDoesNotCaptureWhenDisabledOrForPastDays() {
+    fun testCapturesCurrentTimeAlsoForPastDaysButNotWhenDisabled() {
         setTimeOfDay(600)
         CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "").run()
         assertNull(habit.originalEntries.get(today).timeOfDay)
         val yesterday = today.minus(1)
         CreateRepetitionCommand(habitList, habit, yesterday, Entry.YES_MANUAL, "", captureTime = true).run()
-        assertNull(habit.originalEntries.get(yesterday).timeOfDay)
+        assertEquals(600, habit.originalEntries.get(yesterday).timeOfDay)
     }
 
     @Test

@@ -20,7 +20,6 @@ package org.isoron.uhabits.core.commands
 
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getTimeOfDay
-import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -56,14 +55,14 @@ data class CreateRepetitionCommand(
 
     /**
      * A time only makes sense for a performed entry. An explicit time wins; otherwise an existing
-     * time is kept (e.g. when only the notes change); otherwise the current time is stamped, but
-     * only for today, since checking a past day later says nothing about when it was done.
+     * time is kept (e.g. when only the notes change); otherwise the current time is stamped, also
+     * for past days, since the time records when the entry was made, not which day it belongs to.
      */
     private fun resolveTimeOfDay(existing: Entry, newValue: Int): Int? {
         val performed = if (habit.type == HabitType.NUMERICAL) newValue > 0 else newValue == Entry.YES_MANUAL
         if (!performed) return null
         if (timeOfDay != Entry.TIME_UNCHANGED) return timeOfDay
         existing.timeOfDay?.let { return it }
-        return if (captureTime && date == getToday()) getTimeOfDay() else null
+        return if (captureTime) getTimeOfDay() else null
     }
 }
