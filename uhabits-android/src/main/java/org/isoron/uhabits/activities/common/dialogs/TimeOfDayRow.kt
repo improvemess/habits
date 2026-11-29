@@ -60,7 +60,7 @@ class TimeOfDayRow(
                 set(Calendar.HOUR_OF_DAY, minutes / 60)
                 set(Calendar.MINUTE, minutes % 60)
             }
-            DateFormat.getTimeFormat(context).format(cal.time)
+            context.getString(R.string.time_of_day_format, DateFormat.getTimeFormat(context).format(cal.time))
         }
     }
 }
