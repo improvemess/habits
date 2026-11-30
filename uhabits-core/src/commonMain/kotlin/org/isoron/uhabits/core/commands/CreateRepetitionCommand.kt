@@ -24,7 +24,6 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
-import org.isoron.uhabits.core.models.HabitType
 
 data class CreateRepetitionCommand(
     val habitList: HabitList,
@@ -60,10 +59,11 @@ data class CreateRepetitionCommand(
      * only for today, since checking a past day later says nothing about when it was done.
      */
     private fun resolveTimeOfDay(existing: Entry, newValue: Int): Int? {
-        val performed = if (habit.type == HabitType.NUMERICAL) newValue > 0 else newValue == Entry.YES_MANUAL
+        val performed = if (habit.isNumerical) newValue > 0 else newValue == Entry.YES_MANUAL
         if (!performed) return null
         if (timeOfDay != Entry.TIME_UNCHANGED) return timeOfDay
         existing.timeOfDay?.let { return it }
-        return if (captureTime && date == getToday()) getTimeOfDay() else null
+        // The value of a time-of-day habit is the time already, so no capture time is stamped (see #165)
+        return if (captureTime && !habit.isTimeOfDay && date == getToday()) getTimeOfDay() else null
     }
 }

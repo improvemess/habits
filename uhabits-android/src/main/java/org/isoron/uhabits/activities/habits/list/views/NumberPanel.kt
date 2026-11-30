@@ -38,7 +38,8 @@ data class NumberPanelState(
     val zz: List<ZzState> = emptyList(),
     val recordOnly: Boolean = false,
     val isDuration: Boolean = false,
-    val bridged: List<Boolean> = emptyList()
+    val bridged: List<Boolean> = emptyList(),
+    val isTimeOfDay: Boolean = false
 )
 
 class NumberPanelView(
@@ -101,7 +102,8 @@ class NumberPanelView(
                     state.zz.getOrElse(index + dataOffset) { ZzState.NONE },
                     state.recordOnly,
                     state.isDuration,
-                    state.bridged.getOrElse(index + dataOffset) { false }
+                    state.bridged.getOrElse(index + dataOffset) { false },
+                    state.isTimeOfDay
                 )
             )
             button.onEdit = { onEdit(date) }

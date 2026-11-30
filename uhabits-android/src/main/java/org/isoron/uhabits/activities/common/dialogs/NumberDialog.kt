@@ -1,9 +1,11 @@
 package org.isoron.uhabits.activities.common.dialogs
 
 import android.app.Dialog
+import android.app.TimePickerDialog
 import android.content.DialogInterface
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.text.method.DigitsKeyListener
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -17,6 +19,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.databinding.CheckmarkPopupBinding
 import org.isoron.uhabits.utils.InterfaceUtils
+import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.getCenter
 import org.isoron.uhabits.utils.sres
 import java.text.DecimalFormat
@@ -36,6 +39,7 @@ class NumberDialog : AppCompatDialogFragment() {
     private lateinit var view: CheckmarkPopupBinding
     private lateinit var timeRow: TimeOfDayRow
     private var isDuration = false
+    private var isTimeOfDay = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val appComponent = (requireActivity().application as HabitsApplication).component
@@ -59,6 +63,13 @@ class NumberDialog : AppCompatDialogFragment() {
             view.value.visibility = View.GONE
             view.durationInput.visibility = View.VISIBLE
         }
+        isTimeOfDay = requireArguments().getBoolean("isTimeOfDay", false)
+        if (isTimeOfDay) {
+            // The hours and minutes fields only hold the value; the time is chosen with a time picker (see #165)
+            view.durationInput.visibility = View.GONE
+            view.timeValueBtn.visibility = View.VISIBLE
+            view.timeBtn.visibility = View.GONE
+        }
         fixDecimalSeparator(view)
         originalNotes = requireArguments().getString("notes")!!
         originalValue = requireArguments().getDouble("value")
@@ -75,6 +86,10 @@ class NumberDialog : AppCompatDialogFragment() {
             view.hours.setText((total / 60).toString())
             view.minutes.setText((total % 60).toString())
         }
+        if (isTimeOfDay) {
+            renderTime()
+            view.timeValueBtn.setOnClickListener { pickTime() }
+        }
         (if (isDuration) view.minutes else view.value).setOnKeyListener { _, keyCode, event ->
             if (event.action == MotionEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
                 save()
@@ -90,6 +105,7 @@ class NumberDialog : AppCompatDialogFragment() {
             view.value.setText(DecimalFormat("#.###").format((Entry.UNKNOWN.toDouble() / 1000)))
             view.hours.text?.clear()
             view.minutes.text?.clear()
+            if (isTimeOfDay) renderTime()
             save()
         }
 
@@ -101,13 +117,17 @@ class NumberDialog : AppCompatDialogFragment() {
         // with the dialog, instead of simulating a tap 250 ms later (#66). The delayed tap
         // made the keyboard appear late and could interfere with a fast tap by the user.
         val focused = if (isDuration) view.hours else view.value
-        focused.requestFocus()
-        focused.setSelection(focused.length())
+        if (!isTimeOfDay) {
+            focused.requestFocus()
+            focused.setSelection(focused.length())
+        }
         val dialog = Dialog(requireContext())
         dialog.setContentView(view.root)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            setSoftInputMode(
+                if (isTimeOfDay) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            )
         }
         return dialog
     }
@@ -122,6 +142,33 @@ class NumberDialog : AppCompatDialogFragment() {
             }
         }
         onDismiss()
+    }
+
+    /** Shows the chosen time on the time button, or asks for it while there is none. */
+    private fun renderTime() {
+        val h = view.hours.text.toString().toIntOrNull()
+        val m = view.minutes.text.toString().toIntOrNull()
+        view.timeValueBtn.text = if (h == null && m == null) {
+            getString(R.string.time_of_day_pick)
+        } else {
+            formatTime(requireContext(), h ?: 0, m ?: 0)
+        }
+    }
+
+    private fun pickTime() {
+        val h = view.hours.text.toString().toIntOrNull() ?: 6
+        val m = view.minutes.text.toString().toIntOrNull() ?: 0
+        TimePickerDialog(
+            requireContext(),
+            { _, hour, minute ->
+                view.hours.setText(hour.toString())
+                view.minutes.setText(minute.toString())
+                renderTime()
+            },
+            h,
+            m,
+            DateFormat.is24HourFormat(requireContext())
+        ).show()
     }
 
     private fun fixDecimalSeparator(view: CheckmarkPopupBinding) {

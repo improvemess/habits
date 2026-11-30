@@ -343,6 +343,7 @@ class ListHabitsScreen(
         allowUnknown: Boolean,
         timeOfDay: Int?,
         isDuration: Boolean,
+        isTimeOfDay: Boolean,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
@@ -353,6 +354,7 @@ class ListHabitsScreen(
             putBoolean("allowUnknown", allowUnknown)
             putInt("timeOfDay", timeOfDay ?: -1)
             putBoolean("isDuration", isDuration)
+            putBoolean("isTimeOfDay", isTimeOfDay)
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")

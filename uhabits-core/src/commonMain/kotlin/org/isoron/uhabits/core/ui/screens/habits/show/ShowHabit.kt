@@ -101,7 +101,8 @@ class ShowHabitPresenter(
             return ShowHabitState(
                 title = habit.name,
                 color = habit.color,
-                isNumerical = habit.isNumerical,
+                // The target card sums values per period, which a time of day cannot do (see #165)
+                isNumerical = habit.isNumerical && !habit.isTimeOfDay,
                 hasTarget = habit.hasTarget,
                 theme = theme,
                 pauses = habit.pauses.getAll().filter { !it.end.isOlderThan(getToday()) },

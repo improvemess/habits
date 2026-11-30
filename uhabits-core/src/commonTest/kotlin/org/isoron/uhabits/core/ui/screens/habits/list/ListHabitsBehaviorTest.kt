@@ -29,10 +29,13 @@ import dev.mokkery.verify
 import kotlinx.coroutines.test.runTest
 import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.getToday
+import org.isoron.platform.time.setTimeOfDay
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import kotlin.test.BeforeTest
@@ -79,14 +82,14 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     fun testOnEdit() {
         val today = getToday()
         every {
-            screen.showNumberPopup(any(), any(), any(), any(), any(), any())
+            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any())
         } calls { args ->
-            capturedPicker = args.arg<NumberPickerCallback>(5)
+            capturedPicker = args.arg<NumberPickerCallback>(6)
             Unit
         }
         behavior.onEdit(habit2.id!!, today, 0f, 0f)
         verify {
-            screen.showNumberPopup(0.1, "", false, null, false, any())
+            screen.showNumberPopup(0.1, "", false, null, false, false, any())
         }
         capturedPicker!!.onNumberPicked(100.0, "", Entry.TIME_UNCHANGED)
         assertEquals(100000, habit2.computedEntries.get(today).value)
@@ -289,5 +292,48 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
             y = 0f
         )
         assertFalse(habit1.isCompletedToday())
+    }
+
+    private fun timeHabit(): Habit {
+        val habit = fixtures.createEmptyHabit()
+        habit.type = HabitType.TIME_OF_DAY
+        habit.targetType = NumericalHabitType.AT_MOST
+        habit.targetValue = 7 * 60.0
+        habitList.add(habit)
+        return habit
+    }
+
+    @Test
+    fun testDoubleTapEntersTheCurrentTimeOfDay() {
+        val habit = timeHabit()
+        setTimeOfDay(6 * 60 + 40)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        assertEquals(400_000, habit.computedEntries.get(getToday()).value)
+        assertTrue(habit.isCompletedToday())
+    }
+
+    @Test
+    fun testDoubleTapOnADayWithATimeOpensThePicker() {
+        val habit = timeHabit()
+        habit.originalEntries.add(Entry(getToday(), 400_000))
+        habit.recompute()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        verify { screen.showNumberPopup(400.0, "", false, null, true, true, any()) }
+        // The entered time stays
+        assertEquals(400_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testDoubleTapOnAPastDayOpensThePicker() {
+        val habit = timeHabit()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onIncrement(habit.id!!, getToday().minus(1), 0f, 0f)
+        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any()) }
+        assertEquals(Entry.UNKNOWN, habit.computedEntries.get(getToday().minus(1)).value)
     }
 }

@@ -145,7 +145,8 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Break")
         verifyDisplaysText("Yes or No")
         verifyDisplaysText("Measurable")
-        verifyDoesNotDisplayText("Time of day")
+        // A habit to break has no time of day (the card is hidden, not removed)
+        verifyNotShown("Time of day")
         Espresso.onView(ViewMatchers.withId(R.id.pill))
             .check(ViewAssertions.matches(ViewMatchers.withText("Break")))
         Espresso.onView(ViewMatchers.withId(R.id.buttonBack)).perform(ViewActions.click())
@@ -185,6 +186,34 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Reading")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplaysText("1:30")
+    }
+
+    /** Third kind next to yes/no and measurable, for habits to build only (#165). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateTimeOfDayHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        clickText("Build")
+        clickText("Time of day")
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.headerPill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Build · Time of day")))
+        typeName("Get up")
+        // New habits start as "at the latest"
+        verifyDisplaysText("At the latest")
+        // The time is chosen with a time picker, which starts at 6:00
+        clickText("Set time")
+        clickText("Done")
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        // The detail view shows the target time as h:mm
+        clickText("Get up")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("6:00")
     }
 
     /** Hidden (GONE) views stay in the hierarchy, so doesNotExist() does not apply. */

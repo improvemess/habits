@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
@@ -28,6 +29,7 @@ import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
@@ -56,10 +58,12 @@ open class ListHabitsBehavior(
     open fun onEdit(habitId: Long, date: LocalDate, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
         val entry = habit.computedEntries.get(date)
-        if (habit.type == HabitType.NUMERICAL) {
+        if (habit.isNumerical) {
             val oldValue = entry.value.toDouble() / 1000
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration) { newValue: Double, newNotes: String, newTime: Int? ->
-                val value = (newValue * 1000).roundToInt()
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
+                var value = (newValue * 1000).roundToInt()
+                // Midnight would read as "no time"; store one minute past it instead
+                if (habit.isTimeOfDay && value == 0) value = 1000
                 commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         } else {
@@ -82,6 +86,10 @@ open class ListHabitsBehavior(
      */
     open fun onIncrement(habitId: Long, date: LocalDate, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
+        if (habit.isTimeOfDay) {
+            incrementTimeOfDay(habit, date, x, y)
+            return
+        }
         if (habit.type != HabitType.NUMERICAL) return
         val entry = habit.computedEntries.get(date)
         val oldRaw = entry.value
@@ -94,6 +102,22 @@ open class ListHabitsBehavior(
         screen.showIncrementUndo(newValue, habit.plainUnit) {
             commandRunner.run(CreateRepetitionCommand(habitList, habit, date, oldRaw, entry.notes))
         }
+    }
+
+    /**
+     * Double tap on a time-of-day habit: enters the current time for today. A day that already has a
+     * time, and any other day (the current time says nothing about it), opens the time picker instead,
+     * so a time is never replaced by accident and can always be changed afterwards (see #165).
+     */
+    private fun incrementTimeOfDay(habit: Habit, date: LocalDate, x: Float, y: Float) {
+        val entry = habit.computedEntries.get(date)
+        if (date != getToday() || entry.value > 0) {
+            onEdit(habit.id!!, date, x, y)
+            return
+        }
+        // Midnight would read as "no time"; store one minute past it instead
+        val minutes = getTimeOfDay().coerceAtLeast(1)
+        commandRunner.run(CreateRepetitionCommand(habitList, habit, date, minutes * 1000, entry.notes))
     }
 
     open fun onExportCSV() {
@@ -217,6 +241,7 @@ open class ListHabitsBehavior(
             allowUnknown: Boolean = true,
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
+            isTimeOfDay: Boolean = false,
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(
