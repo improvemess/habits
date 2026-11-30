@@ -216,6 +216,31 @@
                         android:text="@string/create_measurable_example_build" />
                 </LinearLayout>
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/buttonTimeOfDay"
+                style="@style/CreateCard"
+                android:visibility="gone">
+                <FrameLayout
+                    android:id="@+id/timeOfDayIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_time_of_day" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/time_of_day_kind" />
+                    <TextView
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_time_of_day_body" />
+                    <TextView
+                        android:id="@+id/timeOfDayExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/create_time_of_day_example" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

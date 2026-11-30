@@ -203,6 +203,10 @@
                             android:hint="@string/example_target"
                             android:inputType="numberDecimal"
                             android:maxLines="1" />
+                        <TextView
+                            android:id="@+id/targetTimePicker"
+                            style="@style/EditorValue"
+                            android:visibility="gone" />
                         <LinearLayout
                             android:id="@+id/targetDurationBox"
                             android:layout_width="match_parent"

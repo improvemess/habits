@@ -117,6 +117,7 @@ object ListHabitsPresenter {
             isNumerical = habit.isNumerical,
             hasTarget = habit.hasTarget,
             isDuration = habit.isDuration,
+            isTimeOfDay = habit.isTimeOfDay,
             isNegative = habit.isNegative,
             archived = habit.isArchived,
             score = score,
@@ -154,6 +155,7 @@ data class HabitCardState(
     val hasTarget: Boolean = true,
     /** Values are minutes and shown as h:mm (see #167). */
     val isDuration: Boolean = false,
+    val isTimeOfDay: Boolean = false,
     val isNegative: Boolean = false,
     val archived: Boolean,
     val score: Double,

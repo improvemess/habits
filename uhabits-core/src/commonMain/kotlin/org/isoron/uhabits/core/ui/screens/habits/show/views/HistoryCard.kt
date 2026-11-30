@@ -150,7 +150,8 @@ class HistoryCardPresenter(
             notes = entry.notes,
             allowUnknown = habit.isUnknownAllowedOn(date),
             timeOfDay = entry.timeOfDay,
-            isDuration = habit.isDuration
+            isDuration = habit.isDuration,
+            isTimeOfDay = habit.isTimeOfDay
         ) { newValue: Double, newNotes: String, newTime: Int? ->
             val thousands = (newValue * 1000).roundToInt()
             commandRunner.run(
@@ -245,6 +246,7 @@ class HistoryCardPresenter(
             allowUnknown: Boolean = true,
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
+            isTimeOfDay: Boolean = false,
             callback: NumberPickerCallback
         )
 

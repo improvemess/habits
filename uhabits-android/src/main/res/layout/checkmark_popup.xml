@@ -136,6 +136,15 @@
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <TextView
+            android:id="@+id/timeValueBtn"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="2"
+            android:gravity="center"
+            android:textSize="@dimen/smallTextSize"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/saveBtn"
             style="@style/NumericalPopupBtn"
             android:text="@string/save" />

@@ -121,11 +121,14 @@ class HabitTypeDialog : AppCompatDialogFragment() {
             )
             tone(binding.yesNoIcon, binding.yesNoExample, tone)
             tone(binding.measurableIcon, binding.measurableExample, tone)
+            tone(binding.timeOfDayIcon, binding.timeOfDayExample, tone)
             binding.buttonBuild.visibility = View.GONE
             binding.buttonQuit.visibility = View.GONE
             binding.buttonRecord.visibility = View.GONE
             binding.buttonYesNo.visibility = View.VISIBLE
             binding.buttonMeasurable.visibility = View.VISIBLE
+            // A habit to break assumes "no entry = done", which a time cannot (see #165)
+            binding.buttonTimeOfDay.visibility = if (isNegative) View.GONE else View.VISIBLE
         }
 
         fun showGoalStep() {
@@ -141,6 +144,7 @@ class HabitTypeDialog : AppCompatDialogFragment() {
             binding.buttonRecord.visibility = View.VISIBLE
             binding.buttonYesNo.visibility = View.GONE
             binding.buttonMeasurable.visibility = View.GONE
+            binding.buttonTimeOfDay.visibility = View.GONE
         }
 
         binding.buttonBuild.setOnClickListener { showTypeStep(false) }
@@ -162,6 +166,12 @@ class HabitTypeDialog : AppCompatDialogFragment() {
         binding.buttonMeasurable.setOnClickListener {
             editLauncher.launch(
                 IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, negative)
+            )
+        }
+
+        binding.buttonTimeOfDay.setOnClickListener {
+            editLauncher.launch(
+                IntentFactory().startEditActivity(requireActivity(), HabitType.TIME_OF_DAY.value, false)
             )
         }
 

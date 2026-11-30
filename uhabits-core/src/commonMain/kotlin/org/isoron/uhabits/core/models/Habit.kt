@@ -89,16 +89,25 @@ data class Habit(
     val hasTarget: Boolean
         get() = !isRecordOnly
 
-    /** Whether the values are durations in minutes, shown as h:mm. */
+    /** Whether the values are minutes shown as h:mm: durations, and the times of a time-of-day habit. */
     val isDuration: Boolean
-        get() = isNumerical && unitKind == UnitKind.DURATION
+        get() = isTimeOfDay || (isNumerical && unitKind == UnitKind.DURATION)
 
     /** Unit as plain text for exports and sharing: "min" for durations. */
     val plainUnit: String
         get() = if (isDuration) DurationFormat.UNIT_TEXT else unit
 
+    /** Whether entries are values (numbers or times) instead of a yes or no. */
     val isNumerical: Boolean
-        get() = type == HabitType.NUMERICAL
+        get() = type != HabitType.YES_NO
+
+    /**
+     * Whether the entry of a day is a time of day, in minutes since the start of the day (see #165).
+     * [targetType] says whether it must be at the latest (at most) or at the earliest (at least)
+     * [targetValue]. No entry counts as not done, and the target is judged per day, never summed.
+     */
+    val isTimeOfDay: Boolean
+        get() = type == HabitType.TIME_OF_DAY
 
     val uriString: String
         get() = "content://org.isoron.uhabits/habit/$id"
@@ -133,7 +142,7 @@ data class Habit(
      * or habits with fixed weekdays, which keep their own rules.
      */
     val isInterval: Boolean
-        get() = intervalMode != IntervalMode.NONE && !isNegative && !isRecordOnly && !dueDays.isEverFixed
+        get() = intervalMode != IntervalMode.NONE && !isTimeOfDay && !isNegative && !isRecordOnly && !dueDays.isEverFixed
 
     /** The due days of an interval habit, or null for the plain frequency. */
     val intervalSchedule: IntervalSchedule?
@@ -159,9 +168,14 @@ data class Habit(
     /** Whether an interval habit is past its due day. */
     fun isOverdue(): Boolean = nextDueDate()?.isOlderThan(getToday()) == true
 
-    /** Whether this measurable habit counts the days that reach its daily threshold (see #81). */
+    /**
+     * Whether the days that reach the daily threshold are counted instead of summing values (see #81).
+     * A time-of-day habit always works like this: a time is never summed, and a day without time
+     * does not reach the target.
+     */
     val countsDays: Boolean
-        get() = isNumerical && !recordOnly && countDays && frequency.denominator > 1 && !dueDays.isEverFixed && !isInterval
+        get() = isNumerical && !recordOnly && !isInterval &&
+            (isTimeOfDay || (countDays && frequency.denominator > 1 && !dueDays.isEverFixed))
 
     /**
      * Day from which calendar periods of several units ("2 weeks") are counted: the start of the
@@ -195,8 +209,8 @@ data class Habit(
 
         if (countsDays) {
             val days = EntryList()
-            days.recomputeFrom(computeDayEntries(base), frequency, false, calendarPeriod, periodAnchor)
-            days.recomputeCompletion(frequency, false, targetType, targetValue, calendarPeriod, periodAnchor)
+            days.recomputeFrom(computeDayEntries(base), effectiveFrequency, false, calendarPeriod, periodAnchor)
+            days.recomputeCompletion(effectiveFrequency, false, targetType, targetValue, calendarPeriod, periodAnchor)
             for (entry in computedEntries.getKnown()) {
                 val completed = days.get(entry.date).completed
                 if (entry.completed != completed) computedEntries.add(entry.copy(completed = completed))
@@ -243,6 +257,8 @@ data class Habit(
     }
 
     private fun reachesThreshold(rawValue: Int): Boolean {
+        // A time of day of 0 is "no time": it must not count as being at the latest
+        if (isTimeOfDay && rawValue <= 0) return false
         val value = max(0, rawValue) / 1000.0
         return when (targetType) {
             NumericalHabitType.AT_LEAST -> value >= targetValue

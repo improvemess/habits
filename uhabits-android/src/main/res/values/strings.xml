@@ -116,6 +116,14 @@
     <string name="create_measurable_body">A count, amount or duration</string>
     <string name="create_measurable_example_build">e.g. run 5 km, pills 3 times, read 30 min</string>
     <string name="create_measurable_example_quit">e.g. at most 5 cigarettes, 2 coffees, 1:30 h social media</string>
+    <string name="time_of_day_kind">Time of day</string>
+    <string name="time_of_day_short_example">e.g. Get up</string>
+    <string name="time_of_day_target">Time</string>
+    <string name="time_at_latest">At the latest</string>
+    <string name="time_at_earliest">At the earliest</string>
+    <string name="time_of_day_pick">Set time</string>
+    <string name="create_time_of_day_body">The time something happens</string>
+    <string name="create_time_of_day_example">e.g. get up by 6:45, last meal before 20:00</string>
     <string name="edit_habit">Edit habit</string>
     <string name="check">Check</string>
     <string name="snooze">Later</string>
@@ -184,6 +192,7 @@
     <string name="every_day">Every day</string>
     <string name="every_week">Every week</string>
     <string name="times">times</string>
+    <string name="days">days</string>
     <string name="times_per_day">times per day</string>
     <string name="x_times_per_day">%d times per day</string>
     <string name="per_rolling_week">per rolling week</string>

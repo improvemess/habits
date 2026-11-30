@@ -225,6 +225,8 @@ class EditHabitActivity : AppCompatActivity() {
             isNegative = intent.getBooleanExtra("negative", false)
             recordOnly = intent.getBooleanExtra("recordOnly", false) && habitType == HabitType.NUMERICAL
             if (isNegative && habitType == HabitType.NUMERICAL) targetType = NumericalHabitType.AT_MOST
+            // "Get up by 6:45" is the usual wish, so a new time-of-day habit starts as "at the latest"
+            if (habitType == HabitType.TIME_OF_DAY) targetType = NumericalHabitType.AT_MOST
         }
 
         if (state != null) {
@@ -247,6 +249,13 @@ class EditHabitActivity : AppCompatActivity() {
             isNegative = state.getBoolean("isNegative")
         }
 
+        // The time of a time-of-day habit is entered like a duration: hours and minutes (see #165)
+        if (habitType == HabitType.TIME_OF_DAY) {
+            unitKind = UnitKind.DURATION
+            // A time is never summed: "2 per week" means on 2 days
+            countDays = true
+        }
+
         updateColors()
         updatePill()
 
@@ -266,11 +275,43 @@ class EditHabitActivity : AppCompatActivity() {
                     binding.targetTypeOuterBox.visibility = View.GONE
                 }
             }
+            HabitType.TIME_OF_DAY -> {
+                binding.nameInput.hint = getString(R.string.time_of_day_short_example)
+                binding.unitOuterBox.visibility = View.GONE
+                binding.stepOuterBox.visibility = View.GONE
+                binding.targetLabel.text = getString(R.string.time_of_day_target)
+            }
         }
 
         if (isNegative) applyQuitTexts()
         updateFrequencyVisibility()
         updateRecordOnlyVisibility()
+        populateTargetTime()
+        binding.targetTimePicker.setOnClickListener {
+            val hours = binding.targetHours.text.toString().toIntOrNull()
+            val minutes = binding.targetMinutes.text.toString().toIntOrNull()
+            val dialog = TimePickerDialog.newInstance(
+                object : TimePickerDialog.OnTimeSetListener {
+                    override fun onTimeSet(view: RadialPickerLayout?, hourOfDay: Int, minute: Int) {
+                        binding.targetHours.setText(hourOfDay.toString())
+                        binding.targetMinutes.setText(minute.toString())
+                        binding.targetTimePicker.error = null
+                        populateTargetTime()
+                    }
+
+                    override fun onTimeCleared(view: RadialPickerLayout?) {
+                        binding.targetHours.text?.clear()
+                        binding.targetMinutes.text?.clear()
+                        populateTargetTime()
+                    }
+                },
+                hours ?: 6,
+                minutes ?: 0,
+                DateFormat.is24HourFormat(this),
+                androidColor
+            )
+            dialog.dismissCurrentAndShow(supportFragmentManager, "targetTimePicker")
+        }
         updateUnitKind()
         binding.unitKindPicker.setOnClickListener {
             val builder = AlertDialog.Builder(this)
@@ -349,8 +390,9 @@ class EditHabitActivity : AppCompatActivity() {
         binding.targetTypePicker.setOnClickListener {
             val builder = AlertDialog.Builder(this)
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
-            arrayAdapter.add(getString(R.string.target_type_at_least))
-            arrayAdapter.add(getString(R.string.target_type_at_most))
+            val timeOfDay = habitType == HabitType.TIME_OF_DAY
+            arrayAdapter.add(getString(if (timeOfDay) R.string.time_at_earliest else R.string.target_type_at_least))
+            arrayAdapter.add(getString(if (timeOfDay) R.string.time_at_latest else R.string.target_type_at_most))
             builder.setAdapter(arrayAdapter) { dialog, which ->
                 targetType = when (which) {
                     0 -> NumericalHabitType.AT_LEAST
@@ -364,6 +406,31 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         binding.numericalFrequencyPicker.setOnClickListener {
+            if (habitType == HabitType.TIME_OF_DAY) {
+                // Every day, days per week or month, or specific weekdays: the options that fit a time
+                val timePicker = FrequencyPickerDialog(
+                    freqNum,
+                    freqDen,
+                    calendarPeriod,
+                    fixedWeekdays = fixedWeekdays,
+                    timesPerDayEditable = false,
+                    freqUnit = freqUnit,
+                    timeOfDay = true
+                )
+                timePicker.onUnitPicked = { freqUnit = it }
+                timePicker.onFixedDaysPicked = { days ->
+                    fixedWeekdays = days
+                    populateFrequency()
+                }
+                timePicker.onFrequencyPicked = { num, den, period ->
+                    freqNum = num
+                    freqDen = den
+                    calendarPeriod = period
+                    populateFrequency()
+                }
+                timePicker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
+                return@setOnClickListener
+            }
             val picker = FrequencyPickerDialog(
                 freqNum,
                 freqDen,
@@ -478,6 +545,14 @@ class EditHabitActivity : AppCompatActivity() {
             habit.unit = ""
             habit.unitKind = UnitKind.OWN
             habit.stepSize = 1.0
+        } else if (habitType == HabitType.TIME_OF_DAY) {
+            // A time is judged per day against hours and minutes; there is no unit or step
+            habit.unitKind = UnitKind.OWN
+            habit.unit = ""
+            habit.stepSize = 1.0
+            habit.targetValue = durationTarget()
+            habit.targetType = targetType
+            habit.recordOnly = false
         } else if (habitType == HabitType.NUMERICAL) {
             habit.unitKind = unitKind
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
@@ -546,7 +621,7 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     private fun updateFrequencyVisibility() {
-        val hidden = habitType == HabitType.NUMERICAL || isNegative
+        val hidden = habitType != HabitType.YES_NO || isNegative
         binding.frequencyOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
@@ -556,14 +631,14 @@ class EditHabitActivity : AppCompatActivity() {
             binding.nameInput.error = getFormattedValidationError(R.string.validation_cannot_be_blank)
             isValid = false
         }
-        if (habitType == HabitType.NUMERICAL) {
+        if (habitType != HabitType.YES_NO) {
             val targetMissing = if (unitKind == UnitKind.DURATION) {
                 binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()
             } else {
                 binding.targetInput.text.isEmpty()
             }
             if (!recordOnly && targetMissing) {
-                (if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
+                (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
@@ -659,6 +734,17 @@ class EditHabitActivity : AppCompatActivity() {
         )
     }
 
+    /** Shows the target time of a time-of-day habit, or asks for it while it is not set yet (see #165). */
+    private fun populateTargetTime() {
+        val hours = binding.targetHours.text.toString().toIntOrNull()
+        val minutes = binding.targetMinutes.text.toString().toIntOrNull()
+        binding.targetTimePicker.text = if (hours == null && minutes == null) {
+            getString(R.string.time_of_day_pick)
+        } else {
+            formatTime(this, hours ?: 0, minutes ?: 0)
+        }
+    }
+
     /** Target of a duration habit in minutes, from the hours and minutes fields. */
     private fun durationTarget(): Double {
         val hours = binding.targetHours.text.toString().toIntOrNull() ?: 0
@@ -668,6 +754,14 @@ class EditHabitActivity : AppCompatActivity() {
 
     /** Shows the fields that fit the unit type: free text unit and number, or hours and minutes (see #167). */
     private fun updateUnitKind() {
+        if (habitType == HabitType.TIME_OF_DAY) {
+            binding.unitKindOuterBox.visibility = View.GONE
+            binding.unitOuterBox.visibility = View.GONE
+            binding.targetInput.visibility = View.GONE
+            binding.targetDurationBox.visibility = View.GONE
+            binding.targetTimePicker.visibility = View.VISIBLE
+            return
+        }
         if (habitType != HabitType.NUMERICAL) {
             binding.unitKindOuterBox.visibility = View.GONE
             return
@@ -682,15 +776,21 @@ class EditHabitActivity : AppCompatActivity() {
 
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
-            NumericalHabitType.AT_MOST -> getString(R.string.target_type_at_most)
-            else -> getString(R.string.target_type_at_least)
+            NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
+            else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
         }
     }
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
     private fun updatePill() {
         val direction = getString(if (isNegative) R.string.editor_direction_quit else R.string.editor_direction_build)
-        val kind = getString(if (habitType == HabitType.NUMERICAL) R.string.measurable else R.string.yes_or_no)
+        val kind = getString(
+            when (habitType) {
+                HabitType.NUMERICAL -> R.string.measurable
+                HabitType.TIME_OF_DAY -> R.string.time_of_day_kind
+                HabitType.YES_NO -> R.string.yes_or_no
+            }
+        )
         binding.headerPill.text = getString(R.string.editor_kind_pill, direction, kind)
     }
 

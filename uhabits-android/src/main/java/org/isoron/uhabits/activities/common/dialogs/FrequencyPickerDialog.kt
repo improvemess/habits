@@ -59,7 +59,9 @@ class FrequencyPickerDialog(
     /** Measurable habits: the target is a threshold per day that must be reached on the chosen days (see #81). */
     private val countDays: Boolean = false,
     /** Unit of the period when it is not what the denominator stands for, e.g. weeks for 14 (see #163). */
-    private val freqUnit: PeriodUnit? = null
+    private val freqUnit: PeriodUnit? = null,
+    /** A time-of-day habit: days per week or month, or specific weekdays; no times per day, no intervals (see #165). */
+    private val timeOfDay: Boolean = false
 ) : AppCompatDialogFragment() {
     private val initialFrequency = Frequency(freqNumerator, freqDenominator, freqUnit)
 
@@ -128,17 +130,17 @@ class FrequencyPickerDialog(
             )
 
             addBeforeAfterText(
-                "%d " + getString(R.string.times),
+                "%d " + getString(if (timeOfDay) R.string.days else R.string.times),
                 binding.xTimesPerWeekContainer
             )
 
             addBeforeAfterText(
-                "%d " + getString(R.string.times),
+                "%d " + getString(if (timeOfDay) R.string.days else R.string.times),
                 binding.xTimesPerMonthContainer
             )
 
             addBeforeAfterText(
-                "%d " + getString(R.string.times),
+                "%d " + getString(if (timeOfDay) R.string.days else R.string.times),
                 binding.xTimesPerYearContainer
             )
 
@@ -154,6 +156,7 @@ class FrequencyPickerDialog(
         setUpModePicker(binding.monthModePicker, binding.xTimesPerMonthRadioButton, Period.MONTH)
         setUpModePicker(binding.yearModePicker, binding.xTimesPerYearRadioButton, Period.YEAR)
         setUpFreeRow()
+        if (timeOfDay) setUpTimeOfDayRows()
 
         binding.everyDayRadioButton.setOnClickListener {
             check(binding.everyDayRadioButton)
@@ -218,6 +221,17 @@ class FrequencyPickerDialog(
             .setView(binding.root)
             .setPositiveButton(R.string.save) { _, _ -> onSaveClicked() }
             .create()
+    }
+
+    /** A time is judged per day, so only days per week or month and fixed weekdays make sense (see #165). */
+    private fun setUpTimeOfDayRows() {
+        binding.everyDayText.setText(R.string.every_day)
+        binding.timesPerDayTextView.visibility = View.GONE
+        binding.everyXDaysContainer.visibility = View.GONE
+        binding.xTimesPerYearContainer.visibility = View.GONE
+        binding.yearModePicker.visibility = View.GONE
+        binding.xTimesPerYDaysContainer.visibility = View.GONE
+        binding.yModePicker.visibility = View.GONE
     }
 
     /** Row "specific days": a dropdown with the chosen weekdays, picked in a multi-choice dialog. */
@@ -373,7 +387,7 @@ class FrequencyPickerDialog(
 
     /** More than one repetition per day, only if that row is chosen of a yes/no habit. */
     private fun pickedTimesPerDay(): Int {
-        if (measurable || !binding.everyDayRadioButton.isChecked || !timesPerDayEditable) return 1
+        if (measurable || timeOfDay || !binding.everyDayRadioButton.isChecked || !timesPerDayEditable) return 1
         return binding.timesPerDayTextView.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 1
     }
 

@@ -55,7 +55,9 @@ data class NumberButtonState(
     val recordOnly: Boolean = false,
     val isDuration: Boolean = false,
     /** An empty day that a cheat day bridged: shown with the outlined check instead of the value (see #180). */
-    val bridged: Boolean = false
+    val bridged: Boolean = false,
+    /** A time of day: an empty day shows a dash instead of 0 (see #165). */
+    val isTimeOfDay: Boolean = false
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -223,14 +225,14 @@ class NumberButtonView(
                     typeface = getFontAwesome()
                 }
 
-                state.value >= 0 -> {
+                state.value > 0 || (state.value == 0.0 && !state.isTimeOfDay) -> {
                     label = if (state.isDuration) DurationFormat.format(state.value) else state.value.toShortString()
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
 
                 else -> {
-                    label = "0"
+                    label = if (state.isTimeOfDay) "–" else "0"
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
