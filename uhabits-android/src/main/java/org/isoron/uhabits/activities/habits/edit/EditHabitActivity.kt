@@ -25,6 +25,7 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.text.Html
 import android.text.Spanned
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
 import android.widget.ArrayAdapter
