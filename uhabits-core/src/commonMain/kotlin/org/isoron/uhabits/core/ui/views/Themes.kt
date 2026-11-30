@@ -62,6 +62,9 @@ abstract class Theme {
             17 -> Color(0x424242)
             18 -> Color(0x757575)
             19 -> Color(0x9E9E9E)
+            20 -> Color(0x09594F)
+            21 -> Color(0x3E3382)
+            22 -> Color(0x5C657B)
             else -> Color(0x000000)
         }
     }
@@ -109,6 +112,9 @@ open class DarkTheme : Theme() {
             17 -> Color(0xF5F5F5)
             18 -> Color(0xE0E0E0)
             19 -> Color(0x9E9E9E)
+            20 -> Color(0x7FD4C4)
+            21 -> Color(0xB8B0F0)
+            22 -> Color(0xB0B6C3)
             else -> Color(0xFFFFFF)
         }
     }
@@ -148,6 +154,9 @@ class WidgetTheme : LightTheme() {
             17 -> Color(0x757575)
             18 -> Color(0x757575)
             19 -> Color(0x9E9E9E)
+            20 -> Color(0x09594F)
+            21 -> Color(0x3E3382)
+            22 -> Color(0x5C657B)
             else -> Color(0x000000)
         }
     }

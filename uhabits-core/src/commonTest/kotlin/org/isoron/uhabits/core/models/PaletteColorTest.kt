@@ -18,8 +18,12 @@
  */
 package org.isoron.uhabits.core.models
 
+import org.isoron.uhabits.core.ui.views.DarkTheme
+import org.isoron.uhabits.core.ui.views.LightTheme
+import org.isoron.uhabits.core.ui.views.WidgetTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class PaletteColorTest {
     @Test
@@ -29,5 +33,17 @@ class PaletteColorTest {
         assertEquals("#3E3382", PaletteColor(21).toCsvColor())
         assertEquals("#5C657B", PaletteColor(22).toCsvColor())
         assertEquals("#aaaaaa", PaletteColor(19).toCsvColor())
+    }
+
+    @Test
+    fun testEveryThemeKnowsTheCreateMenuColors() {
+        for (theme in listOf(LightTheme(), DarkTheme(), WidgetTheme())) {
+            for (index in 20..22) {
+                val c = theme.color(index)
+                // Unknown indices fall back to pure black (light) or white (dark)
+                assertNotEquals(0.0, c.red + c.green + c.blue, "$theme $index")
+                assertNotEquals(3.0, c.red + c.green + c.blue, "$theme $index")
+            }
+        }
     }
 }
