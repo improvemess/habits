@@ -88,6 +88,7 @@ class LoopDBImporter(
             fileOpener.openResourceFile("migrations/$filename").lines().joinToString("\n")
         }
 
+        importCategoryList(db)
         val habitDataList = loadHabits(db)
         for (habitData in habitDataList) {
             var habit = habitList.getByUUID(habitData.uuid)
@@ -147,6 +148,21 @@ class LoopDBImporter(
             if (end < start) return@query
             val pause = Pause(LocalDate.fromUnixTime(start), LocalDate.fromUnixTime(end), title)
             if (!habit.pauses.overlaps(pause.start, pause.end)) habit.pauses.add(pause)
+        }
+    }
+
+    /**
+     * Creates the categories of the backup that do not exist yet, in the order of the backup, with
+     * their collapsed state. Categories that exist already (matched by name) keep their position
+     * and collapsed state, so importing into a used app never rearranges its list.
+     */
+    private fun importCategoryList(db: Database) {
+        db.query("SELECT name, collapsed FROM categories ORDER BY position, id") { stmt ->
+            val name = stmt.getText(0)
+            if (habitList.categories.getByName(name) != null) return@query
+            val category = habitList.categories.getOrCreate(name) ?: return@query
+            category.collapsed = stmt.getInt(1) != 0
+            habitList.categories.update(category)
         }
     }
 
