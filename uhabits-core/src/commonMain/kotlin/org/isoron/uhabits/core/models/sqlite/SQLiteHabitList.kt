@@ -35,6 +35,7 @@ import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.memory.MemoryHabitList
 
@@ -274,6 +275,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 targetValue = habit.targetValue,
                 targetType = habit.targetType.value,
                 unit = habit.unit,
+                unitKind = habit.unitKind.id,
                 uuid = habit.uuid,
                 category = habit.category,
                 stepSize = habit.stepSize,
@@ -299,6 +301,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.targetType = NumericalHabitType.fromInt(data.targetType)
             habit.targetValue = data.targetValue
             habit.unit = data.unit
+            habit.unitKind = UnitKind.fromId(data.unitKind)
             habit.position = data.position
             habit.uuid = data.uuid
             habit.category = data.category

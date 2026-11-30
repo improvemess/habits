@@ -59,6 +59,7 @@ class TargetWidget(
         chart.setTargets(data.targets)
         chart.setExceeded(data.exceeded)
         chart.setLabels(data.intervals.map { intervalToLabel(context.resources, it) })
+        chart.isDuration = data.isDuration
         chart.setValues(data.values)
     }
 

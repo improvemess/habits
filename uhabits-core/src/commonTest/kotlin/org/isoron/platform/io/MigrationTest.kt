@@ -8,7 +8,7 @@ class MigrationTest {
     @Test
     fun testMigrateFromScratch() = runTest {
         val db = TestDatabaseHelper.createEmptyDatabase()
-        assertEquals(41, db.getVersion())
+        assertEquals(42, db.getVersion())
 
         db.run(
             """

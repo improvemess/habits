@@ -1,1 +1,1 @@
-alter table Habits add column freq_unit integer;
+alter table Habits add column unit_kind integer not null default 0;

@@ -45,7 +45,8 @@ data class BarCardState(
     val redParts: List<Double> = emptyList(),
     /** Per entry: numbers above the bar, in the bar color and in red. Empty means the value. */
     val labels: List<String> = emptyList(),
-    val redLabels: List<String> = emptyList()
+    val redLabels: List<String> = emptyList(),
+    val isDuration: Boolean = false
 )
 
 class BarCardPresenter(
@@ -105,7 +106,8 @@ class BarCardPresenter(
                 boolSpinnerPosition = boolSpinnerPosition,
                 redParts = redParts,
                 labels = labels,
-                redLabels = redLabels
+                redLabels = redLabels,
+                isDuration = habit.isDuration
             )
         }
 

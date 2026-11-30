@@ -45,6 +45,9 @@ class BarChart(
     /** Optional numbers above each column of the first series: in the bar color, and in red. */
     var labels = listOf<String>()
     var redLabels = listOf<String>()
+
+    /** Text above the bars when there are no [labels]; durations show h:mm. */
+    var valueFormatter: (Double) -> String = { it.toShortString() }
     override var dataOffset = 0
 
     // Style
@@ -120,7 +123,7 @@ class BarChart(
             val bad = if (s == 0) redLabels.getOrNull(dataColumn) else null
             if (good == null) {
                 canvas.setColor(if (hasRed) FAILED_RED else colors[s])
-                canvas.drawText(value.toShortString(), x + barWidth / 2, labelY)
+                canvas.drawText(valueFormatter(value), x + barWidth / 2, labelY)
             } else if (bad.isNullOrEmpty()) {
                 canvas.setColor(colors[s])
                 canvas.drawText(good, x + barWidth / 2, labelY)

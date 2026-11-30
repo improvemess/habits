@@ -6,7 +6,7 @@ import org.isoron.platform.io.migrateTo
 import org.isoron.platform.io.query
 import org.isoron.uhabits.core.BaseUnitTest
 import kotlin.test.Test
-import kotlin.test.assertNull
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class Version41Test : BaseUnitTest() {
@@ -15,14 +15,14 @@ class Version41Test : BaseUnitTest() {
         fileOpener.openResourceFile("migrations/${format("%02d.sql", v)}").lines().joinToString("\n")
 
     @Test
-    fun testExistingHabitsDeriveTheirUnit() = runTest {
+    fun testExistingHabitsKeepTheirTarget() = runTest {
         val db = openDatabaseResource("/databases/022.db")
         db.migrateTo(37) { loadMigration(it) }
         db.migrateTo(41) { loadMigration(it) }
         var count = 0
-        db.query("select freq_unit from Habits") { stmt ->
+        db.query("select unit_kind from Habits") { stmt ->
             count++
-            assertNull(stmt.getIntOrNull(0))
+            assertEquals(0, stmt.getInt(0))
         }
         assertTrue(count > 0)
     }

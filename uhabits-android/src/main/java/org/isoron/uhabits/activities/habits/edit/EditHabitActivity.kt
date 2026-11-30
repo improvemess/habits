@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.utils.applyBottomInset
@@ -64,6 +65,7 @@ import org.isoron.uhabits.utils.applyToolbarInsets
 import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.toFormattedString
+import kotlin.math.roundToInt
 
 /** "3 times in 2 weeks" or "Every 2 weeks" for a period of several weeks, months or years (see #163). */
 fun formatNPeriods(freqNum: Int, frequency: Frequency, resources: Resources, calendarPeriod: Boolean, countDays: Boolean = false): String {
@@ -153,6 +155,7 @@ class EditHabitActivity : AppCompatActivity() {
     var calendarPeriod = false
     var countDays = false
     var recordOnly = false
+    var unitKind = UnitKind.OWN
     var streakUnit: StreakUnit? = null
     var fixedWeekdays = 0
 
@@ -190,6 +193,7 @@ class EditHabitActivity : AppCompatActivity() {
             calendarPeriod = habit.calendarPeriod
             countDays = habit.countDays
             recordOnly = habit.recordOnly
+            unitKind = habit.unitKind
             streakUnit = habit.streakUnit
             fixedWeekdays = habit.dueDays.current ?: 0
             targetType = habit.targetType
@@ -206,6 +210,9 @@ class EditHabitActivity : AppCompatActivity() {
             binding.unitInput.setText(habit.unit)
             binding.stepInput.setText(habit.stepSize.toString())
             binding.targetInput.setText(habit.targetValue.toString())
+            val targetMinutes = habit.targetValue.roundToInt()
+            binding.targetHours.setText((targetMinutes / 60).toString())
+            binding.targetMinutes.setText((targetMinutes % 60).toString())
         } else {
             habitType = HabitType.fromInt(intent.getIntExtra("habitType", HabitType.YES_NO.value))
             isNegative = intent.getBooleanExtra("negative", false)
@@ -223,6 +230,7 @@ class EditHabitActivity : AppCompatActivity() {
             calendarPeriod = state.getBoolean("calendarPeriod")
             countDays = state.getBoolean("countDays")
             recordOnly = state.getBoolean("recordOnly")
+            unitKind = UnitKind.fromId(state.getInt("unitKind"))
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             fixedWeekdays = state.getInt("fixedWeekdays")
             timesPerDay = state.getInt("timesPerDay", 1)
@@ -255,6 +263,19 @@ class EditHabitActivity : AppCompatActivity() {
         if (isNegative) applyQuitTexts()
         updateFrequencyVisibility()
         updateRecordOnlyVisibility()
+        updateUnitKind()
+        binding.unitKindPicker.setOnClickListener {
+            val builder = AlertDialog.Builder(this)
+            val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
+            arrayAdapter.add(getString(R.string.unit_kind_own))
+            arrayAdapter.add(getString(R.string.unit_kind_duration))
+            builder.setAdapter(arrayAdapter) { dialog, which ->
+                unitKind = UnitKind.fromId(which)
+                updateUnitKind()
+                dialog.dismiss()
+            }
+            builder.create().dismissCurrentAndShow()
+        }
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -444,11 +465,13 @@ class EditHabitActivity : AppCompatActivity() {
             habit.targetValue = timesPerDay.toDouble()
             habit.targetType = NumericalHabitType.AT_LEAST
             habit.unit = ""
+            habit.unitKind = UnitKind.OWN
             habit.stepSize = 1.0
         } else if (habitType == HabitType.NUMERICAL) {
-            if (!habit.recordOnly) habit.targetValue = binding.targetInput.text.toString().toDouble()
+            habit.unitKind = unitKind
+            if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
             if (!habit.recordOnly) habit.targetType = targetType
-            habit.unit = binding.unitInput.text.trim().toString()
+            habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.trim().toString()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
         habit.type = habitType
@@ -523,8 +546,13 @@ class EditHabitActivity : AppCompatActivity() {
             isValid = false
         }
         if (habitType == HabitType.NUMERICAL) {
-            if (!recordOnly && binding.targetInput.text.isEmpty()) {
-                binding.targetInput.error = getString(R.string.validation_cannot_be_blank)
+            val targetMissing = if (unitKind == UnitKind.DURATION) {
+                binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()
+            } else {
+                binding.targetInput.text.isEmpty()
+            }
+            if (!recordOnly && targetMissing) {
+                (if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
@@ -622,6 +650,27 @@ class EditHabitActivity : AppCompatActivity() {
         )
     }
 
+    /** Target of a duration habit in minutes, from the hours and minutes fields. */
+    private fun durationTarget(): Double {
+        val hours = binding.targetHours.text.toString().toIntOrNull() ?: 0
+        val minutes = binding.targetMinutes.text.toString().toIntOrNull() ?: 0
+        return hours * 60.0 + minutes
+    }
+
+    /** Shows the fields that fit the unit type: free text unit and number, or hours and minutes (see #167). */
+    private fun updateUnitKind() {
+        if (habitType != HabitType.NUMERICAL) {
+            binding.unitKindOuterBox.visibility = View.GONE
+            return
+        }
+        val duration = unitKind == UnitKind.DURATION
+        binding.unitKindPicker.text = getString(if (duration) R.string.unit_kind_duration else R.string.unit_kind_own)
+        binding.unitOuterBox.visibility = if (duration) View.GONE else View.VISIBLE
+        binding.targetInput.visibility = if (duration) View.GONE else View.VISIBLE
+        binding.targetDurationBox.visibility = if (duration) View.VISIBLE else View.GONE
+        binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
+    }
+
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(R.string.target_type_at_most)
@@ -656,6 +705,7 @@ class EditHabitActivity : AppCompatActivity() {
             putBoolean("calendarPeriod", calendarPeriod)
             putBoolean("countDays", countDays)
             putBoolean("recordOnly", recordOnly)
+            putInt("unitKind", unitKind.id)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putInt("fixedWeekdays", fixedWeekdays)
             putInt("timesPerDay", timesPerDay)

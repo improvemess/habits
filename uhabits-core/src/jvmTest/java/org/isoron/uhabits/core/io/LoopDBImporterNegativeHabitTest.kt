@@ -32,6 +32,7 @@ import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -132,6 +133,18 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
     fun testBackupKeepsRecordOnly() = runTest {
         importBackup("update Habits set record_only = 1 where id = (select min(id) from Habits)")
         assertEquals(1, habitList.count { it.recordOnly })
+    }
+
+    @Test
+    fun testBackupKeepsDurationUnit() = runTest {
+        importBackup("update Habits set unit_kind = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.unitKind == UnitKind.DURATION })
+    }
+
+    @Test
+    fun testOlderBackupKeepsOwnUnit() = runTest {
+        importBackup(null)
+        habitList.forEach { assertEquals(UnitKind.OWN, it.unitKind) }
     }
 
     @Test

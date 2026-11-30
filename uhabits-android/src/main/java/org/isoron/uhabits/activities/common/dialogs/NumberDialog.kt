@@ -23,6 +23,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.text.ParseException
+import kotlin.math.roundToInt
 
 class NumberDialog : AppCompatDialogFragment() {
 
@@ -34,6 +35,7 @@ class NumberDialog : AppCompatDialogFragment() {
     private var originalValue: Double = 0.0
     private lateinit var view: CheckmarkPopupBinding
     private lateinit var timeRow: TimeOfDayRow
+    private var isDuration = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val appComponent = (requireActivity().application as HabitsApplication).component
@@ -52,6 +54,11 @@ class NumberDialog : AppCompatDialogFragment() {
             view.unknownBtnNumber.visibility = View.GONE
         }
         view.numberButtons.visibility = View.VISIBLE
+        isDuration = requireArguments().getBoolean("isDuration", false)
+        if (isDuration) {
+            view.value.visibility = View.GONE
+            view.durationInput.visibility = View.VISIBLE
+        }
         fixDecimalSeparator(view)
         originalNotes = requireArguments().getString("notes")!!
         originalValue = requireArguments().getDouble("value")
@@ -63,7 +70,12 @@ class NumberDialog : AppCompatDialogFragment() {
                 else -> DecimalFormat("#.##").format(originalValue)
             }
         )
-        view.value.setOnKeyListener { _, keyCode, event ->
+        if (isDuration && originalValue >= 0.5) {
+            val total = originalValue.roundToInt()
+            view.hours.setText((total / 60).toString())
+            view.minutes.setText((total % 60).toString())
+        }
+        (if (isDuration) view.minutes else view.value).setOnKeyListener { _, keyCode, event ->
             if (event.action == MotionEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
                 save()
                 return@setOnKeyListener true
@@ -76,6 +88,8 @@ class NumberDialog : AppCompatDialogFragment() {
 
         view.unknownBtnNumber.setOnClickListener {
             view.value.setText(DecimalFormat("#.###").format((Entry.UNKNOWN.toDouble() / 1000)))
+            view.hours.text?.clear()
+            view.minutes.text?.clear()
             save()
         }
 
@@ -86,8 +100,9 @@ class NumberDialog : AppCompatDialogFragment() {
         // Focus the value right away and let the dialog window open the keyboard together
         // with the dialog, instead of simulating a tap 250 ms later (#66). The delayed tap
         // made the keyboard appear late and could interfere with a fast tap by the user.
-        view.value.requestFocus()
-        view.value.setSelection(view.value.length())
+        val focused = if (isDuration) view.hours else view.value
+        focused.requestFocus()
+        focused.setSelection(focused.length())
         val dialog = Dialog(requireContext())
         dialog.setContentView(view.root)
         dialog.window?.apply {
@@ -128,12 +143,18 @@ class NumberDialog : AppCompatDialogFragment() {
         dismissedViaSaveAction = true
         var value = originalValue
         try {
-            val numberFormat = NumberFormat.getInstance()
-            val valueStr = view.value.text.toString()
-            value = if (valueStr.isNotEmpty()) {
-                numberFormat.parse(valueStr)!!.toDouble()
+            if (isDuration) {
+                val h = view.hours.text.toString().toIntOrNull()
+                val m = view.minutes.text.toString().toIntOrNull()
+                value = if (h == null && m == null) Entry.UNKNOWN.toDouble() / 1000 else (h ?: 0) * 60.0 + (m ?: 0)
             } else {
-                Entry.UNKNOWN.toDouble() / 1000
+                val numberFormat = NumberFormat.getInstance()
+                val valueStr = view.value.text.toString()
+                value = if (valueStr.isNotEmpty()) {
+                    numberFormat.parse(valueStr)!!.toDouble()
+                } else {
+                    Entry.UNKNOWN.toDouble() / 1000
+                }
             }
         } catch (e: ParseException) {
             // NOP
