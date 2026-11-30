@@ -52,6 +52,7 @@ data class SharedHabitMetadata(
     val countDays: Boolean = false,
     val recordOnly: Boolean = false,
     val frequencyUnit: Int? = null,
+    val intervalMode: Int = 0,
     /** Paused periods (without their private titles). */
     val pauses: List<PausePeriod> = emptyList()
 ) {
@@ -64,6 +65,7 @@ data class SharedHabitMetadata(
             frequencyNumerator = snapshot.frequencyNumerator,
             frequencyDenominator = snapshot.frequencyDenominator,
             frequencyUnit = snapshot.frequencyUnit,
+            intervalMode = snapshot.intervalMode,
             habitType = snapshot.habitType,
             unit = snapshot.unit,
             target = snapshot.target,
@@ -161,6 +163,7 @@ object SharePayloads {
             freqNum = metadata.frequencyNumerator,
             freqDen = metadata.frequencyDenominator,
             freqUnit = metadata.frequencyUnit,
+            intervalMode = metadata.intervalMode.takeIf { it != 0 },
             type = metadata.habitType.name,
             unit = metadata.unit,
             target = metadata.target,
@@ -189,6 +192,7 @@ object SharePayloads {
             frequencyNumerator = m.freqNum,
             frequencyDenominator = m.freqDen,
             frequencyUnit = m.freqUnit,
+            intervalMode = m.intervalMode ?: 0,
             habitType = HabitEvent.Type.valueOf(m.type),
             unit = m.unit,
             target = m.target,
@@ -275,6 +279,7 @@ object SharePayloads {
         val countDays: Boolean? = null,
         val recordOnly: Boolean? = null,
         val freqUnit: Int? = null,
+        val intervalMode: Int? = null,
         val pauses: List<PauseV1>? = null
     )
 

@@ -70,6 +70,8 @@ data class HabitSnapshot(
     val recordOnly: Boolean = false,
     /** [PeriodUnit] id when it differs from what the denominator stands for, see [Frequency.unit]. */
     val frequencyUnit: Int? = null,
+    /** [IntervalMode] id: 0 for the plain frequency, see [Habit.intervalMode]. */
+    val intervalMode: Int = 0,
     /** Paused periods; their titles are private and left out. */
     val pauses: List<PausePeriod> = emptyList()
 )

@@ -30,6 +30,7 @@ import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
@@ -151,6 +152,19 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
     fun testBackupKeepsPeriodUnit() = runTest {
         importBackup("update Habits set freq_num = 3, freq_den = 14, freq_unit = 1 where id = (select min(id) from Habits)")
         assertEquals(1, habitList.count { it.frequency == Frequency(3, 14, PeriodUnit.WEEK) })
+    }
+
+    @Test
+    fun testBackupKeepsIntervalMode() = runTest {
+        importBackup("update Habits set freq_num = 1, freq_den = 14, freq_unit = 0, interval_mode = 2 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.intervalMode == IntervalMode.FROM_LAST })
+        assertEquals(habitList.size() - 1, habitList.count { it.intervalMode == IntervalMode.NONE })
+    }
+
+    @Test
+    fun testOlderBackupHasNoIntervals() = runTest {
+        importBackup(null)
+        habitList.forEach { assertEquals(IntervalMode.NONE, it.intervalMode) }
     }
 
     @Test
