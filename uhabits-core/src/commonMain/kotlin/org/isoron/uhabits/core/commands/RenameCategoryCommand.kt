@@ -1,35 +1,43 @@
-/*
- * Copyright (C) 2016-2025 Álinson Santos Xavier <git@axavier.org>
- *
- * This file is part of Loop Habit Tracker.
- *
- * Loop Habit Tracker is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by the
- * Free Software Foundation, either version 3 of the License, or (at your
- * option) any later version.
- *
- * Loop Habit Tracker is distributed in the hope that it will be useful, but
- * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
- * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
- */
 package org.isoron.uhabits.core.commands
 
+import org.isoron.uhabits.core.models.Category
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 
+/**
+ * Renames [category]. When another category already has the new name, the two are merged: the
+ * habits of [category] move to the existing one. A blank name deletes the category; its habits
+ * stay and just lose it.
+ */
 data class RenameCategoryCommand(
     val habitList: HabitList,
-    val oldCategory: String,
-    val newCategory: String
+    val category: Category,
+    val newName: String
 ) : Command {
+    /** The habits that were filed under [category] before the command ran. */
+    var affectedHabits: List<Habit> = emptyList()
+        private set
+
     override fun run() {
-        val updated = habitList.filter { it.category == oldCategory }
-        if (updated.isEmpty()) return
-        updated.forEach { it.category = newCategory }
-        habitList.update(updated)
+        affectedHabits = habitList.filter { h -> category in h.categories }
+        val name = newName.trim()
+        val other = if (name.isEmpty()) null else habitList.categories.getByName(name)
+        when {
+            name.isEmpty() -> replaceBy(null)
+            other != null && other != category -> replaceBy(other)
+            else -> {
+                category.name = name
+                habitList.categories.update(category)
+            }
+        }
         habitList.resort()
+    }
+
+    private fun replaceBy(target: Category?) {
+        for (h in affectedHabits) {
+            h.categories = h.categories.mapNotNull { if (it == category) target else it }.distinct()
+        }
+        habitList.update(affectedHabits)
+        habitList.categories.remove(category)
     }
 }

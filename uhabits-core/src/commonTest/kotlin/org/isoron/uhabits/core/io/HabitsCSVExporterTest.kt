@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.isoron.platform.io.ZipReader
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
+import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
@@ -52,7 +53,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         reading.frequency = Frequency.DAILY
         reading.color = PaletteColor(6)
         reading.position = 3
-        reading.category = "Books"
+        reading.categories = listOf(Category(name = "Books"))
 
         val stretch = modelFactory.buildHabit()
         stretch.name = "Stretch"
@@ -60,7 +61,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         stretch.frequency = Frequency.DAILY
         stretch.color = PaletteColor(10)
         stretch.position = 4
-        stretch.category = "Health, Wellness"
+        stretch.categories = listOf(Category(name = "Health, Wellness"))
 
         val commaName = modelFactory.buildHabit()
         commaName.name = "Foo, Bar"

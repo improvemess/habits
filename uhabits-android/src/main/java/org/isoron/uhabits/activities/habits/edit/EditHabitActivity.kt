@@ -146,7 +146,7 @@ class EditHabitActivity : AppCompatActivity() {
             }
             binding.nameInput.setText(habit.name)
             binding.notesInput.setText(habit.description)
-            binding.categoryInput.setText(habit.category)
+            binding.categoryInput.setText(habit.primaryCategoryName)
             binding.unitInput.setText(habit.unit)
             binding.stepInput.setText(habit.stepSize.toString())
             binding.targetInput.setText(habit.targetValue.toString())
@@ -452,7 +452,13 @@ class EditHabitActivity : AppCompatActivity() {
 
         habit.name = binding.nameInput.text.trim().toString()
         habit.description = binding.notesInput.text.trim().toString()
-        habit.category = binding.categoryInput.text.trim().toString()
+        // Until the category picker (#197) this is a single text field for the first category; further
+        // categories of the habit are kept as they are.
+        val typedCategory = binding.categoryInput.text.trim().toString()
+        if (typedCategory != habit.primaryCategoryName) {
+            val first = component.habitList.categories.getOrCreate(typedCategory)
+            habit.categories = (listOfNotNull(first) + habit.categories.drop(1)).distinct()
+        }
         habit.color = color
         if (reminderHour >= 0) {
             habit.reminder = Reminder(reminderHour, reminderMin, reminderDays)

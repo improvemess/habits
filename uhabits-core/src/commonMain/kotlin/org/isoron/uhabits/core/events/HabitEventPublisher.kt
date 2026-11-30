@@ -26,6 +26,7 @@ import org.isoron.uhabits.core.commands.ChangePauseEndCommand
 import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
+import org.isoron.uhabits.core.commands.DeleteCategoryCommand
 import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.commands.RemovePauseCommand
@@ -72,8 +73,8 @@ class HabitEventPublisher(
                 publishUpdates(listOfNotNull(command.habitList.getById(command.habitId)))
             is ChangeHabitColorCommand -> publishUpdates(command.selected)
             is ChangeHabitCategoryCommand -> publishUpdates(command.selected)
-            is RenameCategoryCommand ->
-                publishUpdates(command.habitList.filter { it.category == command.newCategory })
+            is RenameCategoryCommand -> publishUpdates(command.affectedHabits)
+            is DeleteCategoryCommand -> publishUpdates(command.affectedHabits)
             is ReorderHabitCommand -> publishUpdates(listOf(command.habit))
             is AddPauseCommand -> publishUpdates(listOf(command.habit))
             is ChangePauseEndCommand -> publishUpdates(listOf(command.habit))

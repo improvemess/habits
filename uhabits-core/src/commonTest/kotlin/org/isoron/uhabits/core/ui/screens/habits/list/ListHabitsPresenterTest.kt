@@ -20,6 +20,7 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
+import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
@@ -180,7 +181,7 @@ class ListHabitsPresenterTest : BaseUnitTest() {
         habit.name = name
         habit.color = color
         habit.position = position
-        habit.category = category
+        habit.categories = listOfNotNull(category.takeIf { it.isNotBlank() }?.let { Category(name = it) })
         habit.isArchived = archived
         val today = getToday()
         for (offset in completedOffsets) {

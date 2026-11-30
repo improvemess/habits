@@ -166,13 +166,13 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testReorderHabit_crossCategory() {
         habitList.primaryOrder = HabitList.Order.BY_POSITION
-        habit1.category = "A"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("A"))
         habit1.position = 0
-        habit2.category = "B"
+        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("B"))
         habit2.position = 1
         habitList.update(listOf(habit1, habit2))
         behavior.reorderHabit(habit2.id!!, habit1.id!!, true, "A")
-        assertEquals("A", habit2.category)
+        assertEquals("A", habit2.primaryCategoryName)
         assertEquals(habit2, habitList.getByPosition(0))
         assertEquals(habit1, habitList.getByPosition(1))
     }
@@ -180,20 +180,20 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testReorderHabit_refIdNull_categoryOnly() {
         habitList.primaryOrder = HabitList.Order.BY_POSITION
-        habit1.category = "A"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("A"))
         habit1.position = 0
-        habit2.category = "B"
+        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("B"))
         habit2.position = 1
         habitList.update(listOf(habit1, habit2))
         behavior.reorderHabit(habit2.id!!, null, false, "A")
-        assertEquals("A", habit2.category)
+        assertEquals("A", habit2.primaryCategoryName)
         assertEquals(habit1, habitList.getByPosition(0))
         assertEquals(habit2, habitList.getByPosition(1))
     }
 
     @Test
     fun testOnRenameCategory() {
-        habit1.category = "Old"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Old"))
         var callback: ((String) -> Unit)? = null
         every {
             screen.showCategoryInput(any(), any())
@@ -204,7 +204,7 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         }
         behavior.onRenameCategory("Old")
         callback!!.invoke("New")
-        assertEquals("New", habit1.category)
+        assertEquals("New", habit1.primaryCategoryName)
     }
 
     @Test

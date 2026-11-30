@@ -131,7 +131,7 @@ object ListHabitsPresenter {
             } else {
                 entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
             },
-            category = habit.category,
+            category = habit.primaryCategoryName,
             streak = streak,
             streakUnit = streakUnit,
             streakDoneToday = streakDoneToday,

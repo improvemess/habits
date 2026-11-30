@@ -140,15 +140,15 @@ class HabitLifecycleEventPublisherTest : BaseUnitTest() {
     @Test
     fun testChangeCategoryPublishesUpdate() {
         publisher()
-        commandRunner.run(ChangeHabitCategoryCommand(habitList, listOf(habit), "Sport"))
+        commandRunner.run(ChangeHabitCategoryCommand(habitList, listOf(habit), listOf(habitList.categories.getOrCreate("Sport")!!)))
         assertEquals("Sport", updates().single().snapshot.category)
     }
 
     @Test
     fun testRenameCategoryPublishesUpdatesForAffectedHabits() {
-        commandRunner.run(ChangeHabitCategoryCommand(habitList, listOf(habit), "Sport"))
+        commandRunner.run(ChangeHabitCategoryCommand(habitList, listOf(habit), listOf(habitList.categories.getOrCreate("Sport")!!)))
         publisher()
-        commandRunner.run(RenameCategoryCommand(habitList, "Sport", "Fitness"))
+        commandRunner.run(RenameCategoryCommand(habitList, habitList.categories.getByName("Sport")!!, "Fitness"))
         val update = updates().single()
         assertEquals(habit.uuid, update.habitUuid)
         assertEquals("Fitness", update.snapshot.category)
@@ -160,7 +160,7 @@ class HabitLifecycleEventPublisherTest : BaseUnitTest() {
         commandRunner.run(ChangeHabitColorCommand(habitList, listOf(habit), PaletteColor(5)))
         events.clear()
         commandRunner.run(
-            ReorderHabitCommand(habitList, habit, ReorderTarget.After(other), habit.category)
+            ReorderHabitCommand(habitList, habit, ReorderTarget.After(other), habit.categories.firstOrNull())
         )
         assertTrue(events.isEmpty())
     }

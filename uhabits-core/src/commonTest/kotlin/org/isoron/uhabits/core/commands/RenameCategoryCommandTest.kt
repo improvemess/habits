@@ -35,14 +35,15 @@ class RenameCategoryCommandTest : BaseUnitTest() {
         habitList.add(b)
         habitList.add(c)
         habitList.add(d)
+        val categories = habitList.categories
 
-        RenameCategoryCommand(habitList, "Work", "Play").run()
-        RenameCategoryCommand(habitList, "Home", "").run()
+        RenameCategoryCommand(habitList, categories.getByName("Work")!!, "Play").run()
+        RenameCategoryCommand(habitList, categories.getByName("Home")!!, "").run()
 
-        assertEquals("Play", a.category)
-        assertEquals("Play", b.category)
-        assertEquals("Play", c.category)
-        assertEquals("", d.category)
+        assertEquals(listOf("Play").filter { it.isNotEmpty() }, a.categories.map { it.name })
+        assertEquals(listOf("Play").filter { it.isNotEmpty() }, b.categories.map { it.name })
+        assertEquals(listOf("Play").filter { it.isNotEmpty() }, c.categories.map { it.name })
+        assertEquals(listOf("").filter { it.isNotEmpty() }, d.categories.map { it.name })
 
         assertEquals(d, habitList.getByPosition(0))
         assertEquals(a, habitList.getByPosition(1))

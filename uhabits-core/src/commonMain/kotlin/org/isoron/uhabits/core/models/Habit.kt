@@ -26,7 +26,7 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalUuidApi::class)
 data class Habit(
-    var category: String = "",
+    var categories: List<Category> = emptyList(),
     var color: PaletteColor = PaletteColor(8),
     var description: String = "",
     var frequency: Frequency = Frequency.DAILY,
@@ -98,6 +98,10 @@ data class Habit(
         get() = if (isDuration) DurationFormat.UNIT_TEXT else unit
 
     /** Whether entries are values (numbers or times) instead of a yes or no. */
+    /** Name of the first category or "" – the single `category` of the external wire formats (Home Assistant, sharing). */
+    val primaryCategoryName: String
+        get() = categories.firstOrNull()?.name ?: ""
+
     val isNumerical: Boolean
         get() = type != HabitType.YES_NO
 
@@ -421,7 +425,7 @@ data class Habit(
     }
 
     fun copyFrom(other: Habit) {
-        this.category = other.category
+        this.categories = other.categories
         this.color = other.color
         this.description = other.description
         this.frequency = other.frequency
@@ -451,7 +455,7 @@ data class Habit(
         if (this === other) return true
         if (other !is Habit) return false
 
-        if (category != other.category) return false
+        if (categories != other.categories) return false
         if (color != other.color) return false
         if (description != other.description) return false
         if (frequency != other.frequency) return false
@@ -480,7 +484,7 @@ data class Habit(
     }
 
     override fun hashCode(): Int {
-        var result = category.hashCode()
+        var result = categories.hashCode()
         result = 31 * result + color.hashCode()
         result = 31 * result + description.hashCode()
         result = 31 * result + frequency.hashCode()

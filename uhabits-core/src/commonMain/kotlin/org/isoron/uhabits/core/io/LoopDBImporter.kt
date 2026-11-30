@@ -121,6 +121,7 @@ class LoopDBImporter(
                 }
             }
             importPauses(db, habitData.id, habit)
+            importCategories(db, habitData.id, habit)
             habit.recompute()
         }
         habitList.resort()
@@ -147,6 +148,25 @@ class LoopDBImporter(
             val pause = Pause(LocalDate.fromUnixTime(start), LocalDate.fromUnixTime(end), title)
             if (!habit.pauses.overlaps(pause.start, pause.end)) habit.pauses.add(pause)
         }
+    }
+
+    /**
+     * Files [habit] under the categories of the backup, in the order of the backup. Categories
+     * are matched by name and created when they do not exist yet. Backups from before categories
+     * were entities carry their old single category as a link too, because the migration of the
+     * backup file turns it into one.
+     */
+    private fun importCategories(db: Database, backupHabitId: Long?, habit: Habit) {
+        if (backupHabitId == null) return
+        val names = mutableListOf<String>()
+        db.query(
+            "SELECT c.name FROM habit_categories hc JOIN categories c ON c.id = hc.category " +
+                "WHERE hc.habit = ? ORDER BY hc.position",
+            backupHabitId.toString()
+        ) { stmt -> names.add(stmt.getText(0)) }
+        val imported = names.mapNotNull { habitList.categories.getOrCreate(it) }
+        habit.categories = imported
+        habitList.update(listOf(habit))
     }
 
     /**
@@ -177,7 +197,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, category, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -199,18 +219,17 @@ class LoopDBImporter(
                     targetType = stmt.getIntOrNull(14) ?: 0,
                     unit = stmt.getTextOrNull(15) ?: "",
                     uuid = stmt.getTextOrNull(16),
-                    category = stmt.getText(17),
-                    stepSize = stmt.getRealOrNull(18) ?: 1.0,
-                    negativeSince = stmt.getLongOrNull(19),
-                    calendarPeriod = stmt.getIntOrNull(20) ?: 0,
-                    streakUnit = stmt.getIntOrNull(21) ?: StreakUnit.AUTO_ID,
-                    dueDays = stmt.getTextOrNull(22) ?: "",
-                    createdOn = stmt.getLongOrNull(23),
-                    countDays = stmt.getIntOrNull(24) ?: 0,
-                    recordOnly = stmt.getIntOrNull(25) ?: 0,
-                    unitKind = stmt.getIntOrNull(26) ?: 0,
-                    freqUnit = stmt.getIntOrNull(27),
-                    intervalMode = stmt.getIntOrNull(28) ?: 0
+                    stepSize = stmt.getRealOrNull(17) ?: 1.0,
+                    negativeSince = stmt.getLongOrNull(18),
+                    calendarPeriod = stmt.getIntOrNull(19) ?: 0,
+                    streakUnit = stmt.getIntOrNull(20) ?: StreakUnit.AUTO_ID,
+                    dueDays = stmt.getTextOrNull(21) ?: "",
+                    createdOn = stmt.getLongOrNull(22),
+                    countDays = stmt.getIntOrNull(23) ?: 0,
+                    recordOnly = stmt.getIntOrNull(24) ?: 0,
+                    unitKind = stmt.getIntOrNull(25) ?: 0,
+                    freqUnit = stmt.getIntOrNull(26),
+                    intervalMode = stmt.getIntOrNull(27) ?: 0
                 )
             )
         }
