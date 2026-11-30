@@ -158,6 +158,8 @@ class EditHabitActivity : AppCompatActivity() {
             isNegative = intent.getBooleanExtra("negative", false)
             recordOnly = intent.getBooleanExtra("recordOnly", false) && habitType == HabitType.NUMERICAL
             if (isNegative && habitType == HabitType.NUMERICAL) targetType = NumericalHabitType.AT_MOST
+            // Start with the color of the kind from the create menu; the user may change it (see #193)
+            color = defaultColorOfKind(isNegative, recordOnly)
             // "Get up by 6:45" is the usual wish, so a new time-of-day habit starts as "at the latest"
             if (habitType == HabitType.TIME_OF_DAY) targetType = NumericalHabitType.AT_MOST
         }
@@ -697,6 +699,15 @@ class EditHabitActivity : AppCompatActivity() {
         theme.resolveAttribute(attr, value, true)
         return value.data
     }
+
+    /** Palette colors closest to the create menu: turquoise (build), purple (quit), grey (track only). */
+    private fun defaultColorOfKind(quit: Boolean, track: Boolean) = PaletteColor(
+        when {
+            track -> 18
+            quit -> 13
+            else -> 8
+        }
+    )
 
     /**
      * The habit color drives the accents: the fill of the save button and the color dot, the tint of the pill and
