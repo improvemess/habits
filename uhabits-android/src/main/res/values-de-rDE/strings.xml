@@ -90,6 +90,11 @@
     <string name="long_press_to_toggle">Tippe und halte um aus- bzw. abzuwählen</string>
     <string name="reminder_off">Aus</string>
     <string name="create_habit">Gewohnheit erstellen</string>
+    <string name="editor_direction_build">Aneignen</string>
+    <string name="editor_direction_quit">Abgewöhnen</string>
+    <string name="editor_kind_pill">%1$s · %2$s</string>
+    <string name="editor_more">Mehr</string>
+    <string name="editor_close">Schließen</string>
     <string name="edit_habit">Gewohnheit bearbeiten</string>
     <string name="check">Abhaken</string>
     <string name="snooze">Später</string>

@@ -26,11 +26,13 @@ import android.os.Bundle
 import android.text.Html
 import android.text.Spanned
 import android.text.format.DateFormat
+import android.util.TypedValue
 import android.view.View
 import android.widget.ArrayAdapter
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
@@ -58,6 +60,7 @@ import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -177,12 +180,16 @@ class EditHabitActivity : AppCompatActivity() {
 
         binding = ActivityEditHabitBinding.inflate(layoutInflater)
         binding.root.applyRootViewInsets()
-        binding.root.applyBottomInset()
+        // With the keyboard open there is little room left: the save button gives way to the fields
+        binding.root.applyBottomInset { imeVisible ->
+            binding.buttonSave.visibility = if (imeVisible) View.GONE else View.VISIBLE
+        }
         binding.toolbar.applyToolbarInsets()
         setContentView(binding.root)
 
+        binding.headerTitle.text = getString(R.string.create_habit)
         if (intent.hasExtra("habitId")) {
-            binding.toolbar.title = getString(R.string.edit_habit)
+            binding.headerTitle.text = getString(R.string.edit_habit)
             habitId = intent.getLongExtra("habitId", -1)
             val habit = component.habitList.getById(habitId)!!
             habitType = habit.type
@@ -241,6 +248,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         updateColors()
+        updatePill()
 
         when (habitType) {
             HabitType.YES_NO -> {
@@ -280,7 +288,10 @@ class EditHabitActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setDisplayShowHomeEnabled(true)
-        supportActionBar?.elevation = 10.0f
+        supportActionBar?.elevation = 0f
+        supportActionBar?.setDisplayShowTitleEnabled(false)
+        binding.toolbar.setNavigationIcon(R.drawable.ic_editor_close)
+        binding.toolbar.setNavigationContentDescription(R.string.editor_close)
 
         val colorPickerDialogFactory = ColorPickerDialogFactory(this)
         binding.colorButton.setOnClickListener {
@@ -505,7 +516,7 @@ class EditHabitActivity : AppCompatActivity() {
 
     /** Wording and options for habits the user wants to quit. */
     private fun applyQuitTexts() {
-        if (habitId < 0) binding.toolbar.title = getString(R.string.quit_habit)
+        if (habitId < 0) binding.headerTitle.text = getString(R.string.quit_habit)
         if (habitType == HabitType.YES_NO) {
             binding.nameInput.hint = getString(R.string.quit_short_example)
         } else {
@@ -562,13 +573,11 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateReminder() {
         if (reminderHour < 0) {
             binding.reminderTimePicker.text = getString(R.string.reminder_off)
-            binding.reminderDatePicker.visibility = View.GONE
-            binding.reminderDivider.visibility = View.GONE
+            binding.reminderDaysBox.visibility = View.GONE
         } else {
             val time = formatTime(this, reminderHour, reminderMin)
             binding.reminderTimePicker.text = time
-            binding.reminderDatePicker.visibility = View.VISIBLE
-            binding.reminderDivider.visibility = View.VISIBLE
+            binding.reminderDaysBox.visibility = View.VISIBLE
             binding.reminderDatePicker.text = reminderDays.toFormattedString(this)
         }
     }
@@ -678,13 +687,36 @@ class EditHabitActivity : AppCompatActivity() {
         }
     }
 
+    /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
+    private fun updatePill() {
+        val direction = getString(if (isNegative) R.string.editor_direction_quit else R.string.editor_direction_build)
+        val kind = getString(if (habitType == HabitType.NUMERICAL) R.string.measurable else R.string.yes_or_no)
+        binding.headerPill.text = getString(R.string.editor_kind_pill, direction, kind)
+    }
+
+    private fun themeColor(attr: Int): Int {
+        val value = TypedValue()
+        theme.resolveAttribute(attr, value, true)
+        return value.data
+    }
+
+    /**
+     * The habit color drives the accents: the fill of the save button and the color dot, the tint of the pill and
+     * the text of the pill. Text on them is black or white and the accent text always reaches a contrast of
+     * 4.5:1 (see [HabitColorScheme]). The meaning of a control never depends on the color.
+     */
     private fun updateColors() {
         androidColor = themeSwitcher.currentTheme.color(color).toInt()
+        val background = themeColor(R.attr.editorBackground)
+        val scheme = HabitColorScheme.of(androidColor, themeColor(R.attr.editorCard), themeSwitcher.isNightMode)
+        val opaque = 0xFF000000.toInt()
         binding.colorButton.backgroundTintList = ColorStateList.valueOf(androidColor)
-        if (!themeSwitcher.isNightMode) {
-            window.statusBarColor = androidColor
-            binding.toolbar.setBackgroundColor(androidColor)
-        }
+        binding.buttonSave.backgroundTintList = ColorStateList.valueOf(opaque or scheme.main)
+        binding.buttonSave.setTextColor(opaque or scheme.onMain)
+        binding.headerPill.backgroundTintList = ColorStateList.valueOf(opaque or scheme.soft)
+        binding.headerPill.setTextColor(opaque or scheme.ink)
+        window.statusBarColor = background
+        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !themeSwitcher.isNightMode
     }
 
     private fun getFormattedValidationError(@StringRes resId: Int): Spanned {

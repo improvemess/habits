@@ -278,11 +278,13 @@ fun View.applyRootViewInsets() {
     }
 }
 
-fun View.applyBottomInset() {
+/** @param onImeVisibleChanged called with the visibility of the keyboard whenever the insets change */
+fun View.applyBottomInset(onImeVisibleChanged: ((Boolean) -> Unit)? = null) {
     ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
         val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
         val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
         view.setPadding(0, 0, 0, maxOf(systemBarsInsets.bottom, imeInsets.bottom))
+        onImeVisibleChanged?.invoke(insets.isVisible(WindowInsetsCompat.Type.ime()))
         insets
     }
 }
