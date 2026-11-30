@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 
 /** Result of [FriendsService.accept]. */
@@ -163,7 +164,7 @@ class FriendsService(
         habit.name = meta.name
         habit.description = meta.description
         habit.color = PaletteColor(meta.color)
-        habit.frequency = Frequency(meta.frequencyNumerator, meta.frequencyDenominator)
+        habit.frequency = Frequency(meta.frequencyNumerator, meta.frequencyDenominator, meta.frequencyUnit?.let { PeriodUnit.fromId(it) })
         habit.type = if (meta.habitType == HabitEvent.Type.NUMERICAL) HabitType.NUMERICAL else HabitType.YES_NO
         habit.unit = meta.unit
         meta.target?.let { habit.targetValue = it }

@@ -25,7 +25,6 @@ import org.isoron.uhabits.core.models.CheatDayEvaluator
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.EntryList
-import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitList.Order
@@ -237,8 +236,7 @@ internal fun countPerformedDays(habit: Habit, from: LocalDate, to: LocalDate): I
 internal fun countStreak(habit: Habit, from: LocalDate, to: LocalDate, unit: StreakUnit): Int {
     if (unit == StreakUnit.DAYS) return countPerformedDays(habit, from, to)
     val calendar = EntryList.isCalendarPeriod(habit.effectiveFrequency, habit.calendarPeriod)
-    val den = habit.effectiveFrequency.denominator
-    val matchesGoal = (unit == StreakUnit.WEEKS && den == 7) || (unit == StreakUnit.MONTHS && (den == 30 || den == 31)) || (unit == StreakUnit.YEARS && den == Frequency.YEAR_DAYS)
+    val matchesGoal = StreakUnit.matchesGoal(habit.effectiveFrequency, unit)
     if (matchesGoal && !calendar) {
         // Only full weeks or months count, also with the days the goal filled in: 6 check marks in a
         // row of a "3 times per week" goal span about 10 days, which is one week, not two. The one

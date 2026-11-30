@@ -213,8 +213,7 @@ object CheatDayEvaluator {
             }
             return result
         }
-        val den = habit.effectiveFrequency.denominator
-        val matchesGoal = (unit == StreakUnit.WEEKS && den == 7) || (unit == StreakUnit.MONTHS && (den == 30 || den == 31)) || (unit == StreakUnit.YEARS && den == Frequency.YEAR_DAYS)
+        val matchesGoal = StreakUnit.matchesGoal(habit.effectiveFrequency, unit)
         val goal = maxOf(1, habit.effectiveFrequency.numerator)
         for ((start, end) in periodsOf(habit, unit, first, today, firstWeekday, matchesGoal)) {
             val last = if (end.isNewerThan(today)) today else end

@@ -53,6 +53,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
@@ -66,7 +67,49 @@ import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.toFormattedString
 import kotlin.math.roundToInt
 
-fun formatFrequency(freqNum: Int, freqDen: Int, resources: Resources, calendarPeriod: Boolean = false) = when {
+/** "3 times in 2 weeks" or "Every 2 weeks" for a period of several weeks, months or years (see #163). */
+fun formatNPeriods(freqNum: Int, frequency: Frequency, resources: Resources, calendarPeriod: Boolean, countDays: Boolean = false): String {
+    val n = frequency.periodCount
+    val text = when {
+        countDays -> resources.getString(
+            when (frequency.period) {
+                PeriodUnit.MONTH -> R.string.days_in_n_months
+                PeriodUnit.YEAR -> R.string.days_in_n_years
+                else -> R.string.days_in_n_weeks
+            },
+            freqNum,
+            n
+        )
+        freqNum == 1 -> resources.getString(
+            when (frequency.period) {
+                PeriodUnit.MONTH -> R.string.every_n_months
+                PeriodUnit.YEAR -> R.string.every_n_years
+                else -> R.string.every_n_weeks
+            },
+            n
+        )
+        else -> resources.getString(
+            when (frequency.period) {
+                PeriodUnit.MONTH -> R.string.x_times_in_n_months
+                PeriodUnit.YEAR -> R.string.x_times_in_n_years
+                else -> R.string.x_times_in_n_weeks
+            },
+            freqNum,
+            n
+        )
+    }
+    return if (calendarPeriod) resources.getString(R.string.with_calendar_periods, text) else text
+}
+
+fun formatFrequency(
+    freqNum: Int,
+    freqDen: Int,
+    resources: Resources,
+    calendarPeriod: Boolean = false,
+    unit: PeriodUnit? = null
+): String = when {
+    unit != null && Frequency(freqNum, freqDen, unit).unit != null && freqDen > 1 ->
+        formatNPeriods(freqNum, Frequency(freqNum, freqDen, unit), resources, calendarPeriod)
     freqNum == 1 && freqDen == Frequency.YEAR_DAYS ->
         resources.getString(if (calendarPeriod) R.string.every_calendar_year else R.string.every_year)
     freqDen == Frequency.YEAR_DAYS ->
@@ -106,6 +149,9 @@ class EditHabitActivity : AppCompatActivity() {
     var androidColor = 0
     var freqNum = 1
     var freqDen = 1
+
+    /** Unit of the period when it is not what the denominator stands for, see [Frequency.unit]. */
+    var freqUnit: PeriodUnit? = null
     var calendarPeriod = false
     var countDays = false
     var recordOnly = false
@@ -143,6 +189,7 @@ class EditHabitActivity : AppCompatActivity() {
             color = habit.color
             freqNum = habit.frequency.numerator
             freqDen = habit.frequency.denominator
+            freqUnit = habit.frequency.unit
             calendarPeriod = habit.calendarPeriod
             countDays = habit.countDays
             recordOnly = habit.recordOnly
@@ -179,6 +226,7 @@ class EditHabitActivity : AppCompatActivity() {
             color = PaletteColor(state.getInt("paletteColor"))
             freqNum = state.getInt("freqNum")
             freqDen = state.getInt("freqDen")
+            freqUnit = PeriodUnit.fromId(state.getInt("freqUnit", -1))
             calendarPeriod = state.getBoolean("calendarPeriod")
             countDays = state.getBoolean("countDays")
             recordOnly = state.getBoolean("recordOnly")
@@ -252,8 +300,10 @@ class EditHabitActivity : AppCompatActivity() {
                 calendarPeriod,
                 fixedWeekdays = fixedWeekdays,
                 timesPerDay = timesPerDay,
-                timesPerDayEditable = habitId < 0
+                timesPerDayEditable = habitId < 0,
+                freqUnit = freqUnit
             )
+            picker.onUnitPicked = { freqUnit = it }
             picker.onFixedDaysPicked = { days ->
                 fixedWeekdays = days
                 populateFrequency()
@@ -310,8 +360,10 @@ class EditHabitActivity : AppCompatActivity() {
                 measurable = true,
                 quit = isNegative,
                 fixedWeekdays = fixedWeekdays,
-                countDays = countDays
+                countDays = countDays,
+                freqUnit = freqUnit
             )
+            picker.onUnitPicked = { freqUnit = it }
             picker.onFixedDaysPicked = { days ->
                 fixedWeekdays = days
                 populateFrequency()
@@ -401,8 +453,8 @@ class EditHabitActivity : AppCompatActivity() {
         val counted = habitId < 0 && habitType == HabitType.YES_NO && timesPerDay > 1 && fixedWeekdays == 0 && freqDen == 1
         if (counted) habitType = HabitType.NUMERICAL
 
-        habit.frequency = Frequency(freqNum, freqDen)
-        habit.calendarPeriod = calendarPeriod && (freqDen == 7 || freqDen >= 30)
+        habit.frequency = Frequency(freqNum, freqDen, freqUnit)
+        habit.calendarPeriod = calendarPeriod && habit.frequency.hasCalendarChoice
         habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
@@ -522,7 +574,7 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     @SuppressLint("StringFormatMatches")
-    private fun defaultStreakUnit() = StreakUnit.defaultFor(if (fixedWeekdays != 0) Frequency.DAILY else Frequency(freqNum, freqDen))
+    private fun defaultStreakUnit() = StreakUnit.defaultFor(if (fixedWeekdays != 0) Frequency.DAILY else Frequency(freqNum, freqDen, freqUnit))
 
     private fun populateStreakUnit() {
         val unit = streakUnit
@@ -538,8 +590,9 @@ class EditHabitActivity : AppCompatActivity() {
         populateStreakUnit()
         val fixedText = fixedWeekdays.takeIf { it != 0 && !isNegative }?.let { DueDays.toWeekdayList(it).toFormattedString(this) }
         val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
-        binding.booleanFrequencyPicker.text = fixedText ?: timesText ?: formatFrequency(freqNum, freqDen, resources, calendarPeriod)
+        binding.booleanFrequencyPicker.text = fixedText ?: timesText ?: formatFrequency(freqNum, freqDen, resources, calendarPeriod, freqUnit)
         binding.numericalFrequencyPicker.text = fixedText
+            ?: nPeriodsText()
             ?: daysText()
             ?: periodText(freqDen) ?: "$freqNum/$freqDen"
     }
@@ -566,6 +619,13 @@ class EditHabitActivity : AppCompatActivity() {
             }
         )
         else -> null
+    }
+
+    /** Measurable habit with a period of several units or of other days than a week, month or year (see #163). */
+    private fun nPeriodsText(): String? {
+        val frequency = Frequency(freqNum, freqDen, freqUnit)
+        if (frequency.unit == null || freqDen <= 1) return null
+        return formatNPeriods(freqNum, frequency, resources, calendarPeriod, countDays)
     }
 
     /** "3 days per rolling week" for a measurable habit that counts the days that reach its target (see #81). */
@@ -641,6 +701,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("androidColor", androidColor)
             putInt("freqNum", freqNum)
             putInt("freqDen", freqDen)
+            putInt("freqUnit", freqUnit?.id ?: -1)
             putBoolean("calendarPeriod", calendarPeriod)
             putBoolean("countDays", countDays)
             putBoolean("recordOnly", recordOnly)

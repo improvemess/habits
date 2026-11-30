@@ -36,6 +36,7 @@ import org.isoron.platform.time.JavaLocalDateFormatter
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.databinding.FrequencyPickerDialogBinding
 import org.isoron.uhabits.utils.toFormattedString
@@ -56,19 +57,29 @@ class FrequencyPickerDialog(
     /** Existing yes/no habits keep one repetition per day, as their entries cannot become counts. */
     private val timesPerDayEditable: Boolean = true,
     /** Measurable habits: the target is a threshold per day that must be reached on the chosen days (see #81). */
-    private val countDays: Boolean = false
+    private val countDays: Boolean = false,
+    /** Unit of the period when it is not what the denominator stands for, e.g. weeks for 14 (see #163). */
+    private val freqUnit: PeriodUnit? = null
 ) : AppCompatDialogFragment() {
+    private val initialFrequency = Frequency(freqNumerator, freqDenominator, freqUnit)
+
+    // The row "x times in n days, weeks, months or years": its own unit and mode, independent of the rows above
+    private var freeUnit: PeriodUnit = if (freqUnit != null) initialFrequency.period else PeriodUnit.DAY
+    private var freeCalendar = calendarPeriod && freqUnit != null
+    private var freeDays = countDays && freqUnit != null
+    private var freeLabel: TextView? = null
+
     // The rolling or calendar choice of the week row and of the month row are independent; only the
     // choice of the selected row is kept.
-    private var weekCalendar = calendarPeriod && freqDenominator == 7
-    private var monthCalendar = calendarPeriod && (freqDenominator == 30 || freqDenominator == 31)
-    private var yearCalendar = calendarPeriod && freqDenominator == Frequency.YEAR_DAYS
+    private var weekCalendar = calendarPeriod && freqUnit == null && freqDenominator == 7
+    private var monthCalendar = calendarPeriod && freqUnit == null && (freqDenominator == 30 || freqDenominator == 31)
+    private var yearCalendar = calendarPeriod && freqUnit == null && freqDenominator == Frequency.YEAR_DAYS
 
     // Measurable habits: per row, whether "X days per ..." (days that reach the target) is chosen
     // instead of "every ..." (one total per period).
-    private var weekDays = countDays && freqDenominator == 7
-    private var monthDays = countDays && (freqDenominator == 30 || freqDenominator == 31)
-    private var yearDays = countDays && freqDenominator == Frequency.YEAR_DAYS
+    private var weekDays = countDays && freqUnit == null && freqDenominator == 7
+    private var monthDays = countDays && freqUnit == null && (freqDenominator == 30 || freqDenominator == 31)
+    private var yearDays = countDays && freqUnit == null && freqDenominator == Frequency.YEAR_DAYS
     private var _binding: FrequencyPickerDialogBinding? = null
     private val binding get() = _binding!!
 
@@ -76,6 +87,9 @@ class FrequencyPickerDialog(
     private var weekdayDialog: AlertDialog? = null
 
     var onFrequencyPicked: (num: Int, den: Int, calendarPeriod: Boolean) -> Unit = { _, _, _ -> }
+
+    /** Called on save before [onFrequencyPicked]: the unit of the period, null if the denominator tells it. */
+    var onUnitPicked: (unit: PeriodUnit?) -> Unit = {}
 
     /** Called on save by measurable habits: whether the days that reach the target are counted. */
     var onCountDaysPicked: (countDays: Boolean) -> Unit = {}
@@ -129,7 +143,7 @@ class FrequencyPickerDialog(
             )
 
             addBeforeAfterText(
-                this.getString(R.string.x_times_per_y_days),
+                this.getString(R.string.x_times_in_y),
                 binding.xTimesPerYDaysContainer
             )
         }
@@ -139,6 +153,7 @@ class FrequencyPickerDialog(
         setUpModePicker(binding.weekModePicker, binding.xTimesPerWeekRadioButton, Period.WEEK)
         setUpModePicker(binding.monthModePicker, binding.xTimesPerMonthRadioButton, Period.MONTH)
         setUpModePicker(binding.yearModePicker, binding.xTimesPerYearRadioButton, Period.YEAR)
+        setUpFreeRow()
 
         binding.everyDayRadioButton.setOnClickListener {
             check(binding.everyDayRadioButton)
@@ -248,7 +263,8 @@ class FrequencyPickerDialog(
     /** Measurable habits: the rows every day, week, month and year; a number only for "X days per ...". */
     private fun setUpMeasurableRows() {
         binding.everyXDaysContainer.visibility = View.GONE
-        binding.xTimesPerYDaysContainer.visibility = View.GONE
+        // The free row reads "every n weeks" or, for the days that reach the target, "x days in n weeks"
+        freeLabel = TextView(activity).also { binding.xTimesPerYDaysContainer.addView(it, 2) }
         binding.timesPerDayTextView.visibility = View.GONE
         // The number of days only shows if "X days per ..." is chosen, see updateModeTexts
         binding.everyDayText.setText(if (quit) R.string.quit_per_day else R.string.every_day)
@@ -256,6 +272,67 @@ class FrequencyPickerDialog(
         moveIntoRow(binding.weekModePicker, binding.xTimesPerWeekContainer)
         moveIntoRow(binding.monthModePicker, binding.xTimesPerMonthContainer)
         moveIntoRow(binding.yearModePicker, binding.xTimesPerYearContainer)
+    }
+
+    private fun setUpFreeRow() {
+        binding.xTimesPerYDaysRadioButton.setOnClickListener {
+            check(binding.xTimesPerYDaysRadioButton)
+            selectInputField(binding.xTimesPerYDaysYTextView)
+        }
+        binding.yUnitPicker.setOnClickListener {
+            check(binding.xTimesPerYDaysRadioButton)
+            val menu = PopupMenu(requireActivity(), binding.yUnitPicker)
+            PeriodUnit.entries.forEach { menu.menu.add(0, it.id, it.id, unitText(it)) }
+            menu.setOnMenuItemClickListener {
+                freeUnit = PeriodUnit.fromId(it.itemId) ?: PeriodUnit.DAY
+                updateFreeTexts()
+                true
+            }
+            menu.show()
+        }
+        binding.yModePicker.setOnClickListener {
+            check(binding.xTimesPerYDaysRadioButton)
+            val menu = PopupMenu(requireActivity(), binding.yModePicker)
+            menu.menu.add(0, 0, 0, R.string.free_rolling)
+            menu.menu.add(0, 1, 1, R.string.free_calendar)
+            if (measurable) {
+                menu.menu.add(0, 2, 2, R.string.free_days_rolling)
+                menu.menu.add(0, 3, 3, R.string.free_days_calendar)
+            }
+            menu.setOnMenuItemClickListener {
+                freeCalendar = it.itemId % 2 == 1
+                freeDays = it.itemId >= 2
+                updateFreeTexts()
+                true
+            }
+            menu.show()
+        }
+        updateFreeTexts()
+    }
+
+    private fun unitText(unit: PeriodUnit): Int = when (unit) {
+        PeriodUnit.DAY -> R.string.unit_days
+        PeriodUnit.WEEK -> R.string.unit_weeks
+        PeriodUnit.MONTH -> R.string.unit_months
+        PeriodUnit.YEAR -> R.string.unit_years
+    }
+
+    private fun updateFreeTexts() {
+        binding.yUnitPicker.setText(unitText(freeUnit))
+        // Calendar periods only exist for weeks, months and years; days always roll
+        if (freeUnit == PeriodUnit.DAY) freeCalendar = false
+        binding.yModePicker.visibility = if (freeUnit == PeriodUnit.DAY && !measurable) View.GONE else View.VISIBLE
+        binding.yModePicker.setText(
+            when {
+                measurable && freeDays -> if (freeCalendar) R.string.free_days_calendar else R.string.free_days_rolling
+                freeCalendar -> R.string.free_calendar
+                else -> R.string.free_rolling
+            }
+        )
+        if (measurable) {
+            binding.xTimesPerYDaysXTextView.visibility = if (freeDays) View.VISIBLE else View.GONE
+            freeLabel?.setText(if (freeDays) R.string.free_days_in else R.string.free_every)
+        }
     }
 
     private fun moveIntoRow(picker: TextView, row: LinearLayout) {
@@ -303,7 +380,12 @@ class FrequencyPickerDialog(
     private fun saveFrequency() {
         var numerator = 1
         var denominator = 1
+        if (measurable && binding.xTimesPerYDaysRadioButton.isChecked) {
+            saveFreeMeasurable()
+            return
+        }
         if (measurable) {
+            onUnitPicked(null)
             denominator = when {
                 binding.xTimesPerWeekRadioButton.isChecked -> 7
                 binding.xTimesPerMonthRadioButton.isChecked -> 30
@@ -325,6 +407,7 @@ class FrequencyPickerDialog(
             dismiss()
             return
         }
+        var pickedUnit: PeriodUnit? = null
         when {
             binding.everyDayRadioButton.isChecked -> {
                 // NOP
@@ -348,7 +431,8 @@ class FrequencyPickerDialog(
                     numerator =
                         Integer.parseInt(binding.xTimesPerYDaysXTextView.text.toString())
                     denominator =
-                        Integer.parseInt(binding.xTimesPerYDaysYTextView.text.toString())
+                        Integer.parseInt(binding.xTimesPerYDaysYTextView.text.toString()) * freeUnit.days
+                    pickedUnit = freeUnit.takeIf { it != PeriodUnit.DAY }
                 }
             }
 
@@ -370,11 +454,28 @@ class FrequencyPickerDialog(
             numerator = 1
             denominator = 1
         }
-        onFrequencyPicked(
-            numerator,
-            denominator,
-            selectedCalendar(denominator)
-        )
+        // The unit is only kept if the period was valid, i.e. not turned into "every day" below
+        val unit = pickedUnit.takeIf { denominator > 1 }
+        val calendar = if (unit != null) freeCalendar else selectedCalendar(denominator)
+        onUnitPicked(unit)
+        onFrequencyPicked(numerator, denominator, calendar)
+        dismiss()
+    }
+
+    /** Measurable habits, row "every n weeks" or "x days in n weeks" (see #163). */
+    private fun saveFreeMeasurable() {
+        val periods = (binding.xTimesPerYDaysYTextView.text.toString().toIntOrNull() ?: 1).coerceAtLeast(1)
+        val denominator = periods * freeUnit.days
+        val days = freeDays && denominator > 1
+        // At least one day, and fewer than the period has: all of them is "every day"
+        val numerator = if (days) {
+            (binding.xTimesPerYDaysXTextView.text.toString().toIntOrNull() ?: 1).coerceIn(1, maxOf(1, denominator - 1))
+        } else {
+            1
+        }
+        onUnitPicked(freeUnit.takeIf { it != PeriodUnit.DAY && denominator > 1 })
+        onCountDaysPicked(days)
+        onFrequencyPicked(numerator, denominator, freeCalendar && freeUnit != PeriodUnit.DAY)
         dismiss()
     }
 
@@ -481,6 +582,12 @@ class FrequencyPickerDialog(
             binding.fixedDaysRadioButton.isChecked = true
             return
         }
+        if (measurable && isFreeFrequency()) {
+            binding.xTimesPerYDaysRadioButton.isChecked = true
+            binding.xTimesPerYDaysYTextView.setText(initialFrequency.periodCount.toString())
+            if (countDays) binding.xTimesPerYDaysXTextView.setText(freqNumerator.toString())
+            return
+        }
         if (measurable) {
             val shown = if (countDays) freqNumerator.toString() else null
             when (freqDenominator) {
@@ -500,7 +607,11 @@ class FrequencyPickerDialog(
             }
             return
         }
-        if (freqDenominator == Frequency.YEAR_DAYS) {
+        if (freqUnit != null) {
+            binding.xTimesPerYDaysRadioButton.isChecked = true
+            binding.xTimesPerYDaysXTextView.setText(freqNumerator.toString())
+            binding.xTimesPerYDaysYTextView.setText(initialFrequency.periodCount.toString())
+        } else if (freqDenominator == Frequency.YEAR_DAYS) {
             binding.xTimesPerYearRadioButton.isChecked = true
             binding.xTimesPerYearTextView.setText(freqNumerator.toString())
             selectInputField(binding.xTimesPerYearTextView)
@@ -531,6 +642,10 @@ class FrequencyPickerDialog(
             }
         }
     }
+
+    /** Measurable: a period of several units, or of days other than a day, week, month or year. */
+    private fun isFreeFrequency() = freqUnit != null ||
+        (freqDenominator > 1 && freqDenominator !in listOf(7, 30, 31, Frequency.YEAR_DAYS))
 
     private fun selectInputField(view: EditText) {
         view.setSelection(view.text.length)

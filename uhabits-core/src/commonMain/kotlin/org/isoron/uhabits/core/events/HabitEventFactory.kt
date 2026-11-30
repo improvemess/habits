@@ -60,6 +60,7 @@ object HabitEventFactory {
         color = habit.color.paletteIndex,
         frequencyNumerator = habit.frequency.numerator,
         frequencyDenominator = habit.frequency.denominator,
+        frequencyUnit = habit.frequency.unit?.id,
         habitType = if (habit.isNumerical) HabitEvent.Type.NUMERICAL else HabitEvent.Type.YES_NO,
         unit = habit.plainUnit,
         target = if (habit.isNumerical) habit.targetValue else null,

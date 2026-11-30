@@ -36,12 +36,16 @@ enum class StreakUnit(val id: Int, val days: Int) {
         fun fromId(id: Int): StreakUnit? = entries.firstOrNull { it.id == id }
 
         /** Default unit for a frequency: x per week -> weeks, per month -> months, per year -> years, else days. */
-        fun defaultFor(frequency: Frequency): StreakUnit = when {
-            frequency.denominator == 7 -> WEEKS
-            frequency.denominator == 30 || frequency.denominator == 31 -> MONTHS
-            frequency.isYearly -> YEARS
-            else -> DAYS
+        fun defaultFor(frequency: Frequency): StreakUnit = when (frequency.period) {
+            PeriodUnit.WEEK -> WEEKS
+            PeriodUnit.MONTH -> MONTHS
+            PeriodUnit.YEAR -> YEARS
+            PeriodUnit.DAY -> DAYS
         }
+
+        /** Whether reaching the goal once is exactly one [unit]: x times per week for [WEEKS] and so on. */
+        fun matchesGoal(frequency: Frequency, unit: StreakUnit): Boolean =
+            unit != DAYS && frequency.periodCount == 1 && frequency.period.days == unit.days
 
         /**
          * Converts a streak spanning [from]..[to] (both included) into [unit]. A streak of 30 days

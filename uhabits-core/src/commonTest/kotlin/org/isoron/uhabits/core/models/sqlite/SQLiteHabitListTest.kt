@@ -25,10 +25,12 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.DueDays
+import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
@@ -336,5 +338,26 @@ class SQLiteHabitListTest : BaseUnitTest() {
         val restored = modelFactory.buildHabit()
         SQLiteHabitList.copyTo(data, restored)
         assertEquals(UnitKind.DURATION, restored.unitKind)
+    }
+
+    @Test
+    fun testPeriodUnit_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.frequency = Frequency(3, 14, PeriodUnit.WEEK)
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(PeriodUnit.WEEK.id, data.freqUnit)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertEquals(Frequency(3, 14, PeriodUnit.WEEK), restored.frequency)
+        assertEquals(2, restored.frequency.periodCount)
+    }
+
+    @Test
+    fun testPlainFrequency_storesNoUnit() = dbTest {
+        val habit = habitsArray[2]
+        habit.frequency = Frequency(3, 7)
+        habitList.update(habit)
+        assertNull(repository.findAll().first { it.id == habit.id }.freqUnit)
     }
 }
