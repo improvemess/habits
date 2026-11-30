@@ -375,11 +375,11 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         binding.streakUnitPicker.setOnClickListener {
-            val names = mutableListOf(getString(R.string.streak_unit_auto, getString(defaultStreakUnit().nameRes)))
-            StreakUnit.entries.forEach { names.add(getString(it.nameRes)) }
+            val names = StreakUnit.entries.map { streakUnitLabel(it) }
             AlertDialog.Builder(this)
                 .setItems(names.toTypedArray()) { dialog, which ->
-                    streakUnit = if (which == 0) null else StreakUnit.entries[which - 1]
+                    val picked = StreakUnit.entries[which]
+                    streakUnit = if (picked == defaultStreakUnit()) null else picked
                     populateStreakUnit()
                     dialog.dismiss()
                 }
@@ -661,13 +661,15 @@ class EditHabitActivity : AppCompatActivity() {
     @SuppressLint("StringFormatMatches")
     private fun defaultStreakUnit() = StreakUnit.defaultFor(if (fixedWeekdays != 0) Frequency.DAILY else Frequency(freqNum, freqDen, freqUnit))
 
-    private fun populateStreakUnit() {
-        val unit = streakUnit
-        binding.streakUnitPicker.text = if (unit == null) {
-            getString(R.string.streak_unit_auto, getString(defaultStreakUnit().nameRes))
+    private fun streakUnitLabel(unit: StreakUnit): String =
+        if (unit == defaultStreakUnit()) {
+            getString(R.string.streak_unit_default, getString(unit.nameRes))
         } else {
             getString(unit.nameRes)
         }
+
+    private fun populateStreakUnit() {
+        binding.streakUnitPicker.text = streakUnitLabel(streakUnit ?: defaultStreakUnit())
     }
 
     private fun populateFrequency() {
