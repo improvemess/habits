@@ -24,6 +24,8 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
+import org.isoron.uhabits.core.models.CheatDayEvaluator
+import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Entry.Companion.SKIP
 import org.isoron.uhabits.core.models.Entry.Companion.YES_AUTO
@@ -37,6 +39,7 @@ import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.core.ui.screens.habits.list.zzStates
 import org.isoron.uhabits.core.ui.views.HistoryChart
+import org.isoron.uhabits.core.ui.views.HistoryChart.Square.BRIDGED
 import org.isoron.uhabits.core.ui.views.HistoryChart.Square.DIMMED
 import org.isoron.uhabits.core.ui.views.HistoryChart.Square.FAILED
 import org.isoron.uhabits.core.ui.views.HistoryChart.Square.GREY
@@ -172,7 +175,8 @@ class HistoryCardPresenter(
         fun buildState(
             habit: Habit,
             firstWeekday: DayOfWeek,
-            theme: Theme
+            theme: Theme,
+            cheatDayHistory: CheatDayHistory = CheatDayHistory()
         ): HistoryCardState {
             val today = getToday()
             val oldest = habit.computedEntries.getKnown().lastOrNull()?.date ?: today
@@ -183,6 +187,13 @@ class HistoryCardPresenter(
                 null, ZzState.NONE -> null
                 ZzState.STREAK -> HATCHED
                 ZzState.GRAY -> HATCHED_GRAY
+            }
+            // Days a cheat day bridged (see #180): display only, the day stays a miss
+            // A relapse of a habit to quit stays visible in red, so only regular habits are marked
+            val bridged = if (habit.isNegative) emptyList() else CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, firstWeekday).bridged
+            fun isBridged(index: Int): Boolean {
+                val entry = entries[index]
+                return entry.value != SKIP && !entry.completed && bridged.any { entry.date in it }
             }
             val series = if (habit.isNumerical) {
                 entries.mapIndexed { index, it ->
@@ -205,6 +216,7 @@ class HistoryCardPresenter(
                     }
                 }
             }
+            val markedSeries = if (bridged.isEmpty()) series else series.mapIndexed { index, square -> if (isBridged(index)) BRIDGED else square }
             val notesIndicators = entries.map {
                 when (it.notes) {
                     "" -> false
@@ -217,7 +229,7 @@ class HistoryCardPresenter(
                 firstWeekday = firstWeekday,
                 today = today,
                 theme = theme,
-                series = series,
+                series = markedSeries,
                 defaultSquare = OFF,
                 notesIndicators = notesIndicators
             )

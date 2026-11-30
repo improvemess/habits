@@ -65,6 +65,9 @@ class HistoryChart(
         /** Like [HATCHED], but without a running streak: gray. */
         HATCHED_GRAY,
 
+        /** A missed day (or unit) that a cheat day bridged: shown with an outlined check (see #180). */
+        BRIDGED,
+
         /** A relapse or an exceeded limit of a habit the user wants to quit. */
         FAILED
     }
@@ -264,7 +267,7 @@ class HistoryChart(
             Square.HATCHED_GRAY -> {
                 theme.mediumContrastTextColor.blendWith(theme.cardBackgroundColor, 0.5)
             }
-            Square.DIMMED, Square.HATCHED -> {
+            Square.DIMMED, Square.HATCHED, Square.BRIDGED -> {
                 color.blendWith(theme.cardBackgroundColor, 0.5)
             }
         }
@@ -286,6 +289,16 @@ class HistoryChart(
                 )
                 k += width / 5
             }
+        }
+
+        if (value == Square.BRIDGED) {
+            // Outlined check in the lower right corner, clear of the day number and the notes dot
+            canvas.setStrokeWidth(1.0)
+            canvas.setColor(theme.cardBackgroundColor)
+            val x0 = x + width * 0.55
+            val y0 = y + height * 0.8
+            canvas.drawLine(x0, y0, x0 + width * 0.12, y0 + height * 0.12)
+            canvas.drawLine(x0 + width * 0.12, y0 + height * 0.12, x0 + width * 0.38, y0 - height * 0.14)
         }
 
         val textColor = if (theme.cardBackgroundColor == Color.TRANSPARENT) {

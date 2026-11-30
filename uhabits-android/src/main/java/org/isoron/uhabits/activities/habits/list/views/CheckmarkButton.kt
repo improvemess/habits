@@ -54,7 +54,9 @@ data class CheckmarkButtonState(
     val isNegative: Boolean = false,
     val zz: ZzState = ZzState.NONE,
     /** The day lies before the habit was created; only there a tap can reset the day (see #70). */
-    val beforeCreation: Boolean = false
+    val beforeCreation: Boolean = false,
+    /** A missed day that a cheat day bridged: shown with the outlined check, like a covered day (see #180). */
+    val bridged: Boolean = false
 )
 
 /**
@@ -153,9 +155,12 @@ class CheckmarkButtonView(
 
         fun draw(canvas: Canvas) {
             val isZz = state.isResting
+            val isBridged = state.bridged && !isZz && (state.value == NO || state.value == UNKNOWN)
+            val isOutlined = isBridged || (state.value == YES_AUTO && !isZz)
             paint.color = when {
                 // "zz" is the habit color if it continues a streak, otherwise gray
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrastColor
+                isBridged -> state.color
                 else -> when (state.value) {
                     YES_MANUAL, YES_AUTO, SKIP -> state.color
                     NO -> {
@@ -170,18 +175,18 @@ class CheckmarkButtonView(
                     else -> lowContrastColor
                 }
             }
-            val id = when (state.value) {
-                SKIP -> R.string.fa_skipped
-                NO -> R.string.fa_times
-                UNKNOWN -> R.string.fa_times
+            val id = when {
+                isBridged -> R.string.fa_check
+                state.value == SKIP -> R.string.fa_skipped
+                state.value == NO || state.value == UNKNOWN -> R.string.fa_times
                 else -> R.string.fa_check
             }
             paint.typeface = if (isZz) Typeface.DEFAULT_BOLD else getFontAwesome()
             paint.textSize = when {
-                state.value == YES_AUTO && !isZz -> sp(13.0f)
+                isOutlined -> sp(13.0f)
                 else -> sp(14.0f)
             }
-            if (state.value == YES_AUTO && !isZz) {
+            if (isOutlined) {
                 paint.strokeWidth = 5f
                 paint.style = Paint.Style.STROKE
             } else {
@@ -209,7 +214,7 @@ class CheckmarkButtonView(
                 canvas.drawText(label, rect.centerX(), rect.centerY(), paint)
             }
 
-            if (state.value == YES_AUTO && !isZz) {
+            if (isOutlined) {
                 paint.color = bgColor
                 paint.style = Paint.Style.FILL
                 canvas.drawText(label, rect.centerX(), rect.centerY(), paint)

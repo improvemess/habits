@@ -39,6 +39,7 @@ import org.isoron.uhabits.utils.InterfaceUtils.getDimension
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.drawNotesIndicator
 import org.isoron.uhabits.utils.getFontAwesome
+import org.isoron.uhabits.utils.sp
 import org.isoron.uhabits.utils.sres
 import java.text.DecimalFormat
 
@@ -52,7 +53,9 @@ data class NumberButtonState(
     val zz: ZzState = ZzState.NONE,
     /** Habit without a target: a value is shown in the habit color, there is no goal to reach. */
     val recordOnly: Boolean = false,
-    val isDuration: Boolean = false
+    val isDuration: Boolean = false,
+    /** An empty day that a cheat day bridged: shown with the outlined check instead of the value (see #180). */
+    val bridged: Boolean = false
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -159,7 +162,38 @@ class NumberButtonView(
             mediumContrast = sres.getColor(R.attr.contrast60)
         }
 
+        /** The outlined check of a day that a cheat day bridged, like in the checkmark button (see #180). */
+        private fun drawBridged(canvas: Canvas) {
+            val check = resources.getString(R.string.fa_check)
+            val paint = TextPaint().apply {
+                typeface = getFontAwesome()
+                isAntiAlias = true
+                textAlign = Paint.Align.CENTER
+                textSize = sp(13.0f)
+                color = state.color
+                strokeWidth = 5f
+                style = Paint.Style.STROKE
+            }
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            rect.offset(0f, 0.5f * em)
+            canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
+            paint.color = sres.getColor(R.attr.cardBgColor)
+            paint.style = Paint.Style.FILL
+            canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
+            drawNotesIndicator(
+                pNotesIndicator = pNotesIndicator,
+                canvas = canvas,
+                color = state.color,
+                size = em,
+                notes = state.notes
+            )
+        }
+
         fun draw(canvas: Canvas) {
+            if (state.bridged && state.value <= 0.0 && state.value != Entry.SKIP.toDouble() / 1000) {
+                drawBridged(canvas)
+                return
+            }
             val isZz = state.zz != ZzState.NONE && state.value == Entry.SKIP.toDouble() / 1000
             val activeColor = when {
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrast

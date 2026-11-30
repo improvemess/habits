@@ -124,6 +124,12 @@ object ListHabitsPresenter {
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
             zz = zzStates(habit, dateFrom, today),
+            // A relapse of a habit to quit stays visible in red, so only regular habits are marked
+            bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
+                emptyList()
+            } else {
+                entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
+            },
             category = habit.category,
             streak = streak,
             streakUnit = streakUnit,
@@ -156,6 +162,8 @@ data class HabitCardState(
     val notes: List<String>,
     /** Per day: whether it is shown as "zz" (see [ZzState]); empty if no day is. */
     val zz: List<ZzState> = emptyList(),
+    /** Per day: a missed day (or unit) that a cheat day bridged, shown with an outlined check (see #180); empty if none is. */
+    val bridged: List<Boolean> = emptyList(),
     /** Per day: lies before the creation day of the habit; empty when it has none (see #70). */
     val beforeCreation: List<Boolean> = emptyList(),
     val category: String,
