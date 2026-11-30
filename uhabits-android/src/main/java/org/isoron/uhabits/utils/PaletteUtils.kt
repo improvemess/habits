@@ -49,7 +49,10 @@ fun PaletteColor.toFixedAndroidColor(): Int {
         Color.parseColor("#5D4037"), // 16 brown
         Color.parseColor("#303030"), // 17 dark grey
         Color.parseColor("#757575"), // 18 grey
-        Color.parseColor("#aaaaaa") // 19 light grey
+        Color.parseColor("#aaaaaa"), // 19 light grey
+        Color.parseColor("#09594F"), // 20 turquoise (build)
+        Color.parseColor("#3E3382"), // 21 purple (break)
+        Color.parseColor("#5C657B") // 22 slate grey (track only)
     )[paletteIndex]
 }
 
