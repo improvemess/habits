@@ -37,7 +37,7 @@ object HabitEventFactory {
         return HabitEvent(
             habitUuid = habit.uuid!!,
             habitName = habit.name,
-            category = habit.category,
+            category = habit.primaryCategoryName,
             date = date,
             state = stateOf(habit, raw),
             value = valueOf(habit, raw),
@@ -56,7 +56,7 @@ object HabitEventFactory {
         habitUuid = habit.uuid!!,
         name = habit.name,
         description = habit.description,
-        category = habit.category,
+        category = habit.primaryCategoryName,
         color = habit.color.paletteIndex,
         frequencyNumerator = habit.frequency.numerator,
         frequencyDenominator = habit.frequency.denominator,

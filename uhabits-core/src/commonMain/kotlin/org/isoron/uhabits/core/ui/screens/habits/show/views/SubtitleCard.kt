@@ -63,7 +63,7 @@ class SubtitleCardPresenter {
             targetType = habit.targetType,
             unit = habit.unit,
             isDuration = habit.isDuration,
-            category = habit.category,
+            category = habit.categories.joinToString(", ") { it.name },
             theme = theme
         )
     }

@@ -46,11 +46,12 @@ class HabitFixtures(
         name: String = "Meditate",
         color: PaletteColor = PaletteColor(3),
         position: Int = 0,
-        category: String = ""
+        category: String = "",
+        categories: List<String> = listOfNotNull(category.takeIf { it.isNotBlank() })
     ): Habit {
         val habit = modelFactory.buildHabit()
         habit.name = name
-        habit.category = category
+        habit.categories = categories.mapNotNull { habitList.categories.getOrCreate(it) }
         habit.color = color
         habit.position = position
         habit.frequency = Frequency.DAILY

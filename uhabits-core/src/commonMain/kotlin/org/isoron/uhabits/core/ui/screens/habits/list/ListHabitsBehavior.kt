@@ -148,12 +148,13 @@ open class ListHabitsBehavior(
         } else {
             null
         }
-        commandRunner.run(ReorderHabitCommand(habitList, habit, target, targetCategory))
+        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory)))
     }
 
     open fun onRenameCategory(category: String) {
-        screen.showCategoryInput(category) { newCategory ->
-            commandRunner.run(RenameCategoryCommand(habitList, category, newCategory))
+        val existing = habitList.categories.getByName(category) ?: return
+        screen.showCategoryInput(existing.name) { newCategory ->
+            commandRunner.run(RenameCategoryCommand(habitList, existing, newCategory))
         }
     }
 
