@@ -25,7 +25,6 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.text.Html
 import android.text.Spanned
-import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
 import android.widget.ArrayAdapter
@@ -67,6 +66,7 @@ import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.applyToolbarInsets
 import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
+import org.isoron.uhabits.utils.is24HourTimeFormat
 import org.isoron.uhabits.utils.toFormattedString
 import kotlin.math.roundToInt
 
@@ -462,7 +462,7 @@ class EditHabitActivity : AppCompatActivity() {
         binding.reminderTimePicker.setOnClickListener {
             val currentHour = if (reminderHour >= 0) reminderHour else 8
             val currentMin = if (reminderMin >= 0) reminderMin else 0
-            val is24HourMode = DateFormat.is24HourFormat(this)
+            val is24HourMode = is24HourTimeFormat(this)
             val dialog = TimePickerDialog.newInstance(
                 object : TimePickerDialog.OnTimeSetListener {
                     override fun onTimeSet(view: RadialPickerLayout?, hourOfDay: Int, minute: Int) {

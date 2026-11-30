@@ -3,10 +3,11 @@ package org.isoron.uhabits.activities.common.dialogs
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.DialogInterface
-import android.text.format.DateFormat
 import android.widget.TextView
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.utils.formatTimeOfDayText
+import org.isoron.uhabits.utils.is24HourTimeFormat
 import java.util.Calendar
 
 /**
@@ -37,7 +38,7 @@ class TimeOfDayRow(
             { _, hour, minute -> set(hour * 60 + minute) },
             start / 60,
             start % 60,
-            DateFormat.is24HourFormat(context)
+            is24HourTimeFormat(context)
         )
         if (current != null) {
             dialog.setButton(DialogInterface.BUTTON_NEUTRAL, context.getString(R.string.time_of_day_clear)) { _, _ -> set(null) }
@@ -56,11 +57,7 @@ class TimeOfDayRow(
         label.text = if (minutes == null) {
             context.getString(R.string.time_of_day_add)
         } else {
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, minutes / 60)
-                set(Calendar.MINUTE, minutes % 60)
-            }
-            context.getString(R.string.time_of_day_format, DateFormat.getTimeFormat(context).format(cal.time))
+            formatTimeOfDayText(context, minutes)
         }
     }
 }
