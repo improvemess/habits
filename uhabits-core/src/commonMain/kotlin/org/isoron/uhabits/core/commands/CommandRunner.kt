@@ -18,6 +18,8 @@
  */
 package org.isoron.uhabits.core.commands
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.tasks.Task
@@ -30,11 +32,18 @@ open class CommandRunner(
 ) {
     private val listeners: MutableList<Listener> = mutableListOf()
 
+    /**
+     * Commands run one at a time, in the order they were started. They share prepared statements
+     * and replace an entry by deleting and inserting it, so two of them at once (for example two
+     * quick taps on the same check mark) could insert the same day twice and crash.
+     */
+    private val executionLock = Mutex()
+
     open fun run(command: Command) {
         taskRunner.execute(
             object : Task {
                 override suspend fun doInBackground() {
-                    command.run()
+                    executionLock.withLock { command.run() }
                 }
                 override fun onPostExecute() {
                     notifyListeners(command)
