@@ -91,7 +91,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickSave()
         verifyShowsScreen(LIST_HABITS)
         verifyDisplaysText(testName)
-        verifyDoesNotDisplayText("I want to build a habit")
+        verifyDoesNotDisplayText("Build")
     }
 
     @Test
@@ -101,7 +101,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
         clickMenu(ADD)
         verifyShowsScreen(SELECT_HABIT_TYPE)
-        clickText("I want to build a habit")
+        clickText("Build")
         clickText("Yes or No")
         verifyShowsScreen(EDIT_HABIT)
 
@@ -111,7 +111,8 @@ class HabitsTest : BaseUserInterfaceTest() {
         device.waitForIdle()
         Espresso.onView(ViewMatchers.withText("Yes or No"))
             .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
-        verifyNotShown("I want to build a habit")
+        // The step 1 cards are hidden; "Build" itself stays on screen as the pill
+        verifyNotShown("Break")
 
         // Choice between yes/no and measurable -> choice between build and quit
         pressBack()
@@ -125,7 +126,39 @@ class HabitsTest : BaseUserInterfaceTest() {
         // The dialog window takes a moment to regain focus; Espresso fails otherwise (flaky).
         device.waitForIdle()
         verifyShowsScreen(LIST_HABITS)
-        verifyDoesNotDisplayText("I want to build a habit")
+        verifyDoesNotDisplayText("Build")
+    }
+
+    /** The two steps in the card design (#169): direction first, then the kind named in the pill. */
+    @Test
+    @Throws(Exception::class)
+    fun shouldOfferDirectionAndKindInCreateFlow() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        verifyDisplaysText("Build")
+        verifyDisplaysText("Break")
+        verifyDisplaysText("Record values")
+
+        // Break: yes/no or measurable, the pill names the direction, back returns to step 1
+        clickText("Break")
+        verifyDisplaysText("Yes or No")
+        verifyDisplaysText("Measurable")
+        verifyDoesNotDisplayText("Time of day")
+        Espresso.onView(ViewMatchers.withId(R.id.pill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Break")))
+        Espresso.onView(ViewMatchers.withId(R.id.buttonBack)).perform(ViewActions.click())
+        device.waitForIdle()
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        verifyNotShown("Yes or No")
+
+        // Build and measurable: the editor header shows both
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.headerPill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Build · Measurable")))
     }
 
     @Test
@@ -135,7 +168,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
         clickMenu(ADD)
         verifyShowsScreen(SELECT_HABIT_TYPE)
-        clickText("I want to build a habit")
+        clickText("Build")
         clickText("Measurable")
         verifyShowsScreen(EDIT_HABIT)
         typeName("Reading")

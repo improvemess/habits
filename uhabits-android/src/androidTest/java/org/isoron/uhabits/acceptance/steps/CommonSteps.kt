@@ -157,9 +157,9 @@ object CommonSteps : BaseUserInterfaceTest() {
                 Espresso.onView(ViewMatchers.withId(R.id.nameInput))
                     .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
 
-            // First step of the dialog: build or quit a habit (#16).
+            // First step of the dialog: build or break a habit (#16, #169).
             Screen.SELECT_HABIT_TYPE ->
-                Espresso.onView(ViewMatchers.withText(R.string.goal_build))
+                Espresso.onView(ViewMatchers.withText(R.string.editor_direction_build))
                     .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
 
             else -> throw IllegalStateException()
@@ -178,7 +178,7 @@ object CommonSteps : BaseUserInterfaceTest() {
 
     /** In the habit type dialog: a habit to build, answered with yes or no. */
     fun chooseYesOrNoHabitToBuild() {
-        clickText(R.string.goal_build)
+        clickText(R.string.editor_direction_build)
         device.waitForIdle()
         clickText(R.string.yes_or_no)
         device.waitForIdle()

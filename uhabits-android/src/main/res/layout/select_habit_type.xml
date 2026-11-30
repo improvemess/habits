@@ -18,133 +18,204 @@
   ~ with this program. If not, see <http://www.gnu.org/licenses/>.
   -->
 
-<LinearLayout
+<!-- Create-habit steps in the card design (#169): step 1 build, break or record, step 2 the kind. -->
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="#a0000000"
-    android:clickable="true"
-    android:id="@+id/background"
-    >
+    android:background="?attr/editorBackground">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:id="@+id/buttonBuild"
-        style="@style/SelectHabitTypeButton">
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonTitle"
-            android:text="@string/goal_build" />
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonBody"
-            android:text="@string/goal_build_example" />
-    </LinearLayout>
+            <ImageButton
+                android:id="@+id/buttonBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginLeft="12dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/create_round_button_bg"
+                android:contentDescription="@string/editor_close"
+                android:padding="12dp"
+                android:src="@drawable/ic_editor_close" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:id="@+id/buttonQuit"
-        style="@style/SelectHabitTypeButton">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="20dp"
+                android:paddingTop="8dp"
+                android:paddingRight="20dp"
+                android:paddingBottom="16dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonTitle"
-            android:text="@string/goal_quit" />
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:text="@string/create_goal_title"
+                    android:textColor="?attr/contrast100"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonBody"
-            android:text="@string/goal_quit_example" />
-    </LinearLayout>
+                <TextView
+                    android:id="@+id/subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/create_goal_subtitle"
+                    android:textColor="?attr/editorMuted"
+                    android:textSize="15sp" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:id="@+id/buttonRecord"
-        style="@style/SelectHabitTypeButton">
+                <TextView
+                    android:id="@+id/pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/editor_pill_bg"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="4dp"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonTitle"
-            android:text="@string/goal_record" />
+            <!-- Step 1: build, break or only record values -->
+            <LinearLayout
+                android:id="@+id/buttonBuild"
+                style="@style/CreateCard">
+                <FrameLayout
+                    android:id="@+id/buildIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_build" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/editor_direction_build" />
+                    <TextView
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_goal_build_body" />
+                    <TextView
+                        android:id="@+id/buildExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/goal_build_example" />
+                </LinearLayout>
+            </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonBody"
-            android:text="@string/goal_record_example" />
-    </LinearLayout>
+            <LinearLayout
+                android:id="@+id/buttonQuit"
+                style="@style/CreateCard">
+                <FrameLayout
+                    android:id="@+id/quitIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_quit" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/editor_direction_quit" />
+                    <TextView
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_goal_quit_body" />
+                    <TextView
+                        android:id="@+id/quitExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/goal_quit_example" />
+                </LinearLayout>
+            </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:id="@+id/buttonYesNo"
-        android:visibility="gone"
-        style="@style/SelectHabitTypeButton">
+            <!-- Moves into the frequency sheet with #171 -->
+            <LinearLayout
+                android:id="@+id/buttonRecord"
+                style="@style/CreateCard">
+                <FrameLayout
+                    android:id="@+id/recordIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_record" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/create_goal_record_title" />
+                    <TextView
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_goal_record_body" />
+                    <TextView
+                        android:id="@+id/recordExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/goal_record_example" />
+                </LinearLayout>
+            </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonTitle"
-            android:text="@string/yes_or_no" />
+            <!-- Step 2: the kind -->
+            <LinearLayout
+                android:id="@+id/buttonYesNo"
+                style="@style/CreateCard"
+                android:visibility="gone">
+                <FrameLayout
+                    android:id="@+id/yesNoIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_yes_no" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/yes_or_no" />
+                    <TextView
+                        android:id="@+id/yesNoBody"
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_yes_no_body_build" />
+                    <TextView
+                        android:id="@+id/yesNoExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/create_yes_no_example_build" />
+                </LinearLayout>
+            </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:id="@+id/yesNoExample"
-            style="@style/SelectHabitTypeButtonBody"
-            android:text="@string/yes_or_no_example" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:id="@+id/buttonMeasurable"
-        android:visibility="gone"
-        style="@style/SelectHabitTypeButton">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="@style/SelectHabitTypeButtonTitle"
-            android:text="@string/measurable" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:id="@+id/measurableExample"
-            style="@style/SelectHabitTypeButtonBody"
-            android:text="@string/measurable_example" />
-    </LinearLayout>
-
-<!--    <LinearLayout-->
-<!--        android:layout_width="match_parent"-->
-<!--        android:layout_height="wrap_content"-->
-<!--        android:id="@+id/buttonSubjective"-->
-<!--        style="@style/SelectHabitTypeButton">-->
-
-<!--        <TextView-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            style="@style/SelectHabitTypeButtonTitle"-->
-<!--            android:text="@string/subjective" />-->
-
-<!--        <TextView-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            style="@style/SelectHabitTypeButtonBody"-->
-<!--            android:text="@string/subjective_example" />-->
-<!--    </LinearLayout>-->
-
-</LinearLayout>
+            <LinearLayout
+                android:id="@+id/buttonMeasurable"
+                style="@style/CreateCard"
+                android:visibility="gone">
+                <FrameLayout
+                    android:id="@+id/measurableIcon"
+                    style="@style/CreateCardIcon">
+                    <ImageView
+                        style="@style/CreateCardIconImage"
+                        android:src="@drawable/ic_create_measurable" />
+                </FrameLayout>
+                <LinearLayout style="@style/CreateCardTexts">
+                    <TextView
+                        style="@style/CreateCardTitle"
+                        android:text="@string/measurable" />
+                    <TextView
+                        style="@style/CreateCardBody"
+                        android:text="@string/create_measurable_body" />
+                    <TextView
+                        android:id="@+id/measurableExample"
+                        style="@style/CreateCardExample"
+                        android:text="@string/create_measurable_example_build" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
