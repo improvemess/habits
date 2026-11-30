@@ -97,7 +97,8 @@ class HistoryChart(
     }
 
     private fun onDateClicked(x: Double, y: Double, isLongClick: Boolean) {
-        if (width <= 0.0) throw IllegalStateException("onClick must be called after draw(canvas)")
+        // A tap can arrive before the first frame was drawn (slow start, rotation): nothing to hit yet
+        if (width <= 0.0) return
         val col = ((x - padding) / squareSize).toInt()
         val row = ((y - padding) / squareSize).toInt()
         val offset = col * 7 + (row - 1)
