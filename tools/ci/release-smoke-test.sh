@@ -115,11 +115,8 @@ create_habit() {
         size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
         w=${size%x*}
         h=${size#*x}
-        # Mit offener Tastatur bleibt nur der obere Teil sichtbar: dort wischen, zweimal
-        for _ in 1 2; do
-            $ADB shell input swipe $((w / 2)) $((h * 50 / 100)) $((w / 2)) $((h * 14 / 100)) 300
-            sleep 1
-        done
+        # Mit offener Tastatur bleibt nur der obere Teil sichtbar: dort einmal wischen
+        $ADB shell input swipe $((w / 2)) $((h * 50 / 100)) $((w / 2)) $((h * 14 / 100)) 300
         sleep 1
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
     fi
