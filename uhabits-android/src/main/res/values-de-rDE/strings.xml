@@ -449,4 +449,69 @@
     <string name="accept_invite_incompatible">Der Server dieser Einladung ist kein passender Server zum Teilen.</string>
     <string name="accept_invite_gone">Diese Einladung wurde schon benutzt oder ist abgelaufen. Bitte deinen Freund um eine neue.</string>
     <string name="refresh">Aktualisieren</string>
+    <!-- Schedule wording, see #168 -->
+    <string name="schedule_daily">Täglich</string>
+    <string name="schedule_daily_quit">Täglich verzichten</string>
+    <string name="schedule_weekdays">An bestimmten Wochentagen</string>
+    <string name="schedule_weekdays_quit">An bestimmten Wochentagen verzichten</string>
+    <string name="schedule_record_only">Nur erfassen, ohne Ziel</string>
+    <string name="schedule_from_last">%s, ab letztem Mal</string>
+    <plurals name="schedule_days_per">
+        <item quantity="one">An %1$d Tag pro %2$s</item>
+        <item quantity="other">An %1$d Tagen pro %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_per_quit">
+        <item quantity="one">An %1$d Tag pro %2$s verzichten</item>
+        <item quantity="other">An %1$d Tagen pro %2$s verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_per">
+        <item quantity="one">Je an %1$d Tag pro %2$s</item>
+        <item quantity="other">Je an %1$d Tagen pro %2$s</item>
+    </plurals>
+    <string name="schedule_sum_per">In Summe pro %s</string>
+    <plurals name="schedule_days_in_last">
+        <item quantity="one">An %1$d Tag in den letzten %2$d Tagen</item>
+        <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen</item>
+    </plurals>
+    <plurals name="schedule_days_in_last_quit">
+        <item quantity="one">An %1$d Tag in den letzten %2$d Tagen verzichten</item>
+        <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_in_last">
+        <item quantity="one">Je an %1$d Tag in den letzten %2$d Tagen</item>
+        <item quantity="other">Je an %1$d Tagen in den letzten %2$d Tagen</item>
+    </plurals>
+    <string name="schedule_sum_last">In Summe der letzten %d Tage</string>
+    <plurals name="schedule_every_days">
+        <item quantity="one">Jeden Tag</item>
+        <item quantity="other">Alle %d Tage</item>
+    </plurals>
+    <plurals name="schedule_every_weeks">
+        <item quantity="one">Jede Woche</item>
+        <item quantity="other">Alle %d Wochen</item>
+    </plurals>
+    <plurals name="schedule_every_months">
+        <item quantity="one">Jeden Monat</item>
+        <item quantity="other">Alle %d Monate</item>
+    </plurals>
+    <plurals name="schedule_every_years">
+        <item quantity="one">Jedes Jahr</item>
+        <item quantity="other">Alle %d Jahre</item>
+    </plurals>
+    <plurals name="schedule_period_days">
+        <item quantity="one">Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_weeks">
+        <item quantity="one">Kalenderwoche</item>
+        <item quantity="other">%d Kalenderwochen</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_months">
+        <item quantity="one">Kalendermonat</item>
+        <item quantity="other">%d Kalendermonate</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_years">
+        <item quantity="one">Kalenderjahr</item>
+        <item quantity="other">%d Kalenderjahre</item>
+    </plurals>
 </resources>

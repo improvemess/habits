@@ -25,11 +25,14 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.ScheduleDescription
 import org.isoron.uhabits.core.ui.views.Theme
 
 data class SubtitleCardState(
     val color: PaletteColor,
     val frequency: Frequency,
+    /** The schedule in words, see [ScheduleDescription]; derived from [frequency] alone when not given. */
+    val schedule: ScheduleDescription = ScheduleDescription.ofFrequency(frequency),
     val isNumerical: Boolean,
     val hasTarget: Boolean = true,
     val reminder: Reminder?,
@@ -51,6 +54,7 @@ class SubtitleCardPresenter {
         ): SubtitleCardState = SubtitleCardState(
             color = habit.color,
             frequency = habit.frequency,
+            schedule = ScheduleDescription.of(habit),
             fixedWeekdays = habit.dueDays.current.takeIf { !habit.isNegative },
             isNumerical = habit.isNumerical,
             hasTarget = habit.hasTarget,

@@ -489,4 +489,69 @@
     <string name="accept_invite_incompatible">The server of this invite is not a compatible sharing server.</string>
     <string name="accept_invite_gone">This invite has already been used or has expired. Ask your friend for a new one.</string>
     <string name="refresh">Refresh</string>
+    <!-- Schedule wording, see #168 -->
+    <string name="schedule_daily">Daily</string>
+    <string name="schedule_daily_quit">Every day, abstain</string>
+    <string name="schedule_weekdays">On specific weekdays</string>
+    <string name="schedule_weekdays_quit">Abstain on specific weekdays</string>
+    <string name="schedule_record_only">Record only, no target</string>
+    <string name="schedule_from_last">%s, from the last time</string>
+    <plurals name="schedule_days_per">
+        <item quantity="one">On %1$d day per %2$s</item>
+        <item quantity="other">On %1$d days per %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_per_quit">
+        <item quantity="one">Abstain on %1$d day per %2$s</item>
+        <item quantity="other">Abstain on %1$d days per %2$s</item>
+    </plurals>
+    <plurals name="schedule_target_days_per">
+        <item quantity="one">Each on %1$d day per %2$s</item>
+        <item quantity="other">Each on %1$d days per %2$s</item>
+    </plurals>
+    <string name="schedule_sum_per">In sum per %s</string>
+    <plurals name="schedule_days_in_last">
+        <item quantity="one">On %1$d day in the last %2$d days</item>
+        <item quantity="other">On %1$d days in the last %2$d days</item>
+    </plurals>
+    <plurals name="schedule_days_in_last_quit">
+        <item quantity="one">Abstain on %1$d day in the last %2$d days</item>
+        <item quantity="other">Abstain on %1$d days in the last %2$d days</item>
+    </plurals>
+    <plurals name="schedule_target_days_in_last">
+        <item quantity="one">Each on %1$d day in the last %2$d days</item>
+        <item quantity="other">Each on %1$d days in the last %2$d days</item>
+    </plurals>
+    <string name="schedule_sum_last">In sum over the last %d days</string>
+    <plurals name="schedule_every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="schedule_every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="schedule_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="schedule_every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <plurals name="schedule_period_days">
+        <item quantity="one">day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_weeks">
+        <item quantity="one">calendar week</item>
+        <item quantity="other">%d calendar weeks</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_months">
+        <item quantity="one">calendar month</item>
+        <item quantity="other">%d calendar months</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_years">
+        <item quantity="one">calendar year</item>
+        <item quantity="other">%d calendar years</item>
+    </plurals>
 </resources>

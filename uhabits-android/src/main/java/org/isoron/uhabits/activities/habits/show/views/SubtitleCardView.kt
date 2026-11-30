@@ -25,7 +25,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.habits.edit.formatFrequency
 import org.isoron.uhabits.activities.habits.list.views.toShortString
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DurationFormat
@@ -35,6 +34,7 @@ import org.isoron.uhabits.databinding.ShowHabitSubtitleBinding
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.toFormattedString
+import org.isoron.uhabits.utils.toText
 
 class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(context, attrs) {
 
@@ -52,11 +52,10 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
     fun setState(state: SubtitleCardState) {
         val reminder = state.reminder
         val fixed = state.fixedWeekdays
-        binding.frequencyLabel.text = if (fixed != null) {
-            DueDays.toWeekdayList(fixed).toFormattedString(context)
-        } else {
-            formatFrequency(state.frequency.numerator, state.frequency.denominator, resources, unit = state.frequency.unit)
-        }
+        binding.frequencyLabel.text = state.schedule.toText(
+            resources,
+            fixed?.let { DueDays.toWeekdayList(it).toFormattedString(context) }
+        )
         binding.reminderLabel.text = if (reminder != null) {
             formatTime(context, reminder.hour, reminder.minute)
         } else {
