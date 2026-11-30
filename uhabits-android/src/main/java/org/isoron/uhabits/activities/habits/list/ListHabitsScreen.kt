@@ -209,6 +209,12 @@ class ListHabitsScreen(
         activity.startActivity(intent)
     }
 
+    override fun showCreateHabitInCategory(category: String) {
+        val dialog = HabitTypeDialog()
+        dialog.arguments = Bundle().apply { putString("category", category) }
+        dialog.show(activity.supportFragmentManager, "habitType")
+    }
+
     override fun showSelectHabitTypeDialog() {
         val dialog = HabitTypeDialog()
         dialog.show(activity.supportFragmentManager, "habitType")

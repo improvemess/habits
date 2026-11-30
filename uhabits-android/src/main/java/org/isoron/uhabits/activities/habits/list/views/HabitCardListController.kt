@@ -59,6 +59,11 @@ class HabitCardListController(
         }
     }
 
+    override fun onCategoryAdd(position: Int) {
+        val category = adapter.categoryAt(position) ?: return
+        behavior.onCreateHabitInCategory(category)
+    }
+
     override fun commitReorder() {
         val result = adapter.onDragEnd()
         if (result != null) {

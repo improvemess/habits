@@ -18,8 +18,10 @@
  */
 package org.isoron.uhabits.acceptance.steps
 
+import android.widget.EditText
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.matcher.RootMatchers
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.uiautomator.By
 import org.isoron.uhabits.BaseUserInterfaceTest
@@ -85,6 +87,25 @@ object EditHabitSteps {
         Espresso.onView(ViewMatchers.withText("Wednesday")).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText("Thursday")).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText("Friday")).perform(ViewActions.click())
+    }
+
+    /** Opens the category multi-select, ticks existing categories and confirms (see #197). */
+    fun chooseCategories(vararg names: String) {
+        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
+        for (name in names) Espresso.onView(ViewMatchers.withText(name)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(android.R.string.ok)).perform(ViewActions.click())
+    }
+
+    /** Creates a category inline with "New category" and keeps it chosen. */
+    fun createCategory(name: String) {
+        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.category_new)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
+            .inRoot(RootMatchers.isDialog())
+            .perform(ViewActions.typeText(name), ViewActions.closeSoftKeyboard())
+        // Back in the multi-select with the new category chosen
+        Espresso.onView(ViewMatchers.withText(android.R.string.ok)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(android.R.string.ok)).perform(ViewActions.click())
     }
 
     private fun typeTextWithId(id: Int, name: String) {

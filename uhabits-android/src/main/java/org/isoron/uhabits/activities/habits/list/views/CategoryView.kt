@@ -20,9 +20,13 @@
 package org.isoron.uhabits.activities.habits.list.views
 
 import android.content.Context
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.isoron.uhabits.R
@@ -31,12 +35,17 @@ import org.isoron.uhabits.utils.dp
 import org.isoron.uhabits.utils.sres
 import org.isoron.uhabits.utils.toMeasureSpec
 
-data class CategoryViewState(val text: String)
+/** [showAdd]: the "+" at the right edge that creates a habit in this category (see #197). */
+data class CategoryViewState(val text: String, val showAdd: Boolean = false)
 
 class CategoryView(context: Context) : LinearLayout(context) {
 
     private var state = CategoryViewState("")
     private val label: TextView
+    private val addButton: ImageButton
+
+    /** Called when the "+" is tapped. It is a separate tap target, so it never reaches the row itself. */
+    var onAddClick: () -> Unit = {}
 
     init {
         orientation = HORIZONTAL
@@ -45,16 +54,33 @@ class CategoryView(context: Context) : LinearLayout(context) {
         setPadding(padding, 0, padding, 0)
         label = TextView(context).apply {
             setTextColor(sres.getColor(R.attr.contrast80))
-            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 leftMargin = dp(8f).toInt()
             }
         }
         addView(label)
+
+        val ripple = TypedValue()
+        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+        addButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_category_add)
+            setBackgroundResource(ripple.resourceId)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = context.getString(R.string.add_habit_to_category)
+            visibility = View.GONE
+            // 48dp tap target at the right edge, so the "+" is clearly apart from the tap area of the row
+            layoutParams = LinearLayout.LayoutParams(dp(48f).toInt(), dp(48f).toInt()).apply {
+                rightMargin = dp(4f).toInt()
+            }
+            setOnClickListener { onAddClick() }
+        }
+        addView(addButton)
     }
 
     fun setState(newState: CategoryViewState) {
         state = newState
         label.text = newState.text
+        addButton.visibility = if (newState.showAdd) View.VISIBLE else View.GONE
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

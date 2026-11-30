@@ -297,10 +297,9 @@
                     <TextView
                         style="@style/EditorLabel"
                         android:text="@string/category" />
-                    <EditText
-                        android:id="@+id/categoryInput"
-                        style="@style/EditorInput"
-                        android:inputType="textCapSentences" />
+                    <TextView
+                        android:id="@+id/categoryPicker"
+                        style="@style/EditorValue" />
                 </LinearLayout>
 
                 <LinearLayout

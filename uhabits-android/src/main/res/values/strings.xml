@@ -337,6 +337,8 @@
     <string name="pref_save_time_of_day_title">Save time of day</string>
     <string name="pref_save_time_of_day_description">Store the current time when you check a habit for today. You can change it in the notes dialog.</string>
     <string name="category">Category</string>
+    <string name="category_new">New category</string>
+    <string name="add_habit_to_category">Add habit to this category</string>
     <string name="streak_unit">Streak unit</string>
     <string name="streak_unit_default">%s (Default)</string>
     <string name="streak_unit_days">Days</string>
