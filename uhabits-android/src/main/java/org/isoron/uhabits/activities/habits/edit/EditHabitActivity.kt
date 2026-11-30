@@ -21,7 +21,6 @@ package org.isoron.uhabits.activities.habits.edit
 
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
-import android.content.res.Resources
 import android.os.Bundle
 import android.text.Html
 import android.text.Spanned
@@ -57,6 +56,7 @@ import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.ScheduleDescription
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
@@ -69,76 +69,8 @@ import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.is24HourTimeFormat
 import org.isoron.uhabits.utils.toFormattedString
+import org.isoron.uhabits.utils.toText
 import kotlin.math.roundToInt
-
-/** "3 times in 2 weeks" or "Every 2 weeks" for a period of several weeks, months or years (see #163). */
-fun formatNPeriods(freqNum: Int, frequency: Frequency, resources: Resources, calendarPeriod: Boolean, countDays: Boolean = false): String {
-    val n = frequency.periodCount
-    val text = when {
-        countDays -> resources.getString(
-            when (frequency.period) {
-                PeriodUnit.MONTH -> R.string.days_in_n_months
-                PeriodUnit.YEAR -> R.string.days_in_n_years
-                else -> R.string.days_in_n_weeks
-            },
-            freqNum,
-            n
-        )
-        freqNum == 1 -> resources.getString(
-            when (frequency.period) {
-                PeriodUnit.MONTH -> R.string.every_n_months
-                PeriodUnit.YEAR -> R.string.every_n_years
-                else -> R.string.every_n_weeks
-            },
-            n
-        )
-        else -> resources.getString(
-            when (frequency.period) {
-                PeriodUnit.MONTH -> R.string.x_times_in_n_months
-                PeriodUnit.YEAR -> R.string.x_times_in_n_years
-                else -> R.string.x_times_in_n_weeks
-            },
-            freqNum,
-            n
-        )
-    }
-    return if (calendarPeriod) resources.getString(R.string.with_calendar_periods, text) else text
-}
-
-fun formatFrequency(
-    freqNum: Int,
-    freqDen: Int,
-    resources: Resources,
-    calendarPeriod: Boolean = false,
-    unit: PeriodUnit? = null
-): String = when {
-    unit != null && Frequency(freqNum, freqDen, unit).unit != null && freqDen > 1 ->
-        formatNPeriods(freqNum, Frequency(freqNum, freqDen, unit), resources, calendarPeriod)
-    freqNum == 1 && freqDen == Frequency.YEAR_DAYS ->
-        resources.getString(if (calendarPeriod) R.string.every_calendar_year else R.string.every_year)
-    freqDen == Frequency.YEAR_DAYS ->
-        resources.getString(
-            if (calendarPeriod) R.string.x_times_per_calendar_year else R.string.x_times_per_year,
-            freqNum
-        )
-    freqNum == 1 && (freqDen == 30 || freqDen == 31) ->
-        resources.getString(if (calendarPeriod) R.string.every_calendar_month else R.string.every_month)
-    freqDen == 30 || freqDen == 31 ->
-        resources.getString(
-            if (calendarPeriod) R.string.x_times_per_calendar_month else R.string.x_times_per_month,
-            freqNum
-        )
-    freqNum == 1 && freqDen == 1 -> resources.getString(R.string.every_day)
-    freqNum == 1 && freqDen == 7 ->
-        resources.getString(if (calendarPeriod) R.string.every_calendar_week else R.string.every_week)
-    freqNum == 1 && freqDen > 1 -> resources.getString(R.string.every_x_days, freqDen)
-    freqDen == 7 ->
-        resources.getString(
-            if (calendarPeriod) R.string.x_times_per_calendar_week else R.string.x_times_per_week,
-            freqNum
-        )
-    else -> resources.getString(R.string.x_times_per_y_days, freqNum, freqDen)
-}
 
 class EditHabitActivity : AppCompatActivity() {
 
@@ -675,66 +607,29 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateFrequency() {
         populateFrequencyLabel()
         populateStreakUnit()
-        val fixedText = fixedWeekdays.takeIf { it != 0 && !isNegative }?.let { DueDays.toWeekdayList(it).toFormattedString(this) }
         val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
-        binding.booleanFrequencyPicker.text = fixedText ?: timesText ?: formatFrequency(freqNum, freqDen, resources, calendarPeriod, freqUnit)
-        binding.numericalFrequencyPicker.text = fixedText
-            ?: nPeriodsText()
-            ?: daysText()
-            ?: periodText(freqDen) ?: "$freqNum/$freqDen"
+        val scheduleText = scheduleText()
+        binding.booleanFrequencyPicker.text = timesText ?: scheduleText
+        binding.numericalFrequencyPicker.text = scheduleText
     }
 
-    /** Day, week, month or year period of a measurable habit; "per ..." wording for limits. */
-    private fun periodText(den: Int): String? = when (den) {
-        1 -> getString(if (isNegative) R.string.quit_per_day else R.string.every_day)
-        7 -> getString(
-            when {
-                isNegative -> if (calendarPeriod) R.string.quit_per_calendar_week else R.string.quit_per_rolling_week
-                else -> if (calendarPeriod) R.string.every_calendar_week else R.string.every_rolling_week
-            }
-        )
-        30 -> getString(
-            when {
-                isNegative -> if (calendarPeriod) R.string.quit_per_calendar_month else R.string.quit_per_rolling_month
-                else -> if (calendarPeriod) R.string.every_calendar_month else R.string.every_rolling_month
-            }
-        )
-        Frequency.YEAR_DAYS -> getString(
-            when {
-                isNegative -> if (calendarPeriod) R.string.quit_per_calendar_year else R.string.quit_per_rolling_year
-                else -> if (calendarPeriod) R.string.every_calendar_year else R.string.every_rolling_year
-            }
-        )
-        else -> null
-    }
-
-    /** Measurable habit with a period of several units or of other days than a week, month or year (see #163). */
-    private fun nPeriodsText(): String? {
-        val frequency = Frequency(freqNum, freqDen, freqUnit)
-        if (frequency.unit == null || freqDen <= 1) return null
-        return formatNPeriods(freqNum, frequency, resources, calendarPeriod, countDays)
-    }
-
-    /** "3 days per rolling week" for a measurable habit that counts the days that reach its target (see #81). */
-    private fun daysText(): String? {
-        if (!countDays || freqDen <= 1) return null
-        val res = when {
-            freqDen == 7 -> if (calendarPeriod) R.string.days_per_calendar_week else R.string.days_per_rolling_week
-            freqDen == Frequency.YEAR_DAYS -> if (calendarPeriod) R.string.days_per_calendar_year else R.string.days_per_rolling_year
-            freqDen >= 30 -> if (calendarPeriod) R.string.days_per_calendar_month else R.string.days_per_rolling_month
-            else -> return null
-        }
-        return "$freqNum ${getString(res)}"
+    /** The schedule as set so far, in the words used everywhere else (see #168). */
+    private fun scheduleText(): String {
+        val fixed = fixedWeekdays.takeIf { it != 0 && !isNegative }
+        return ScheduleDescription.of(
+            frequency = Frequency(freqNum, freqDen, freqUnit),
+            calendarPeriod = calendarPeriod,
+            countDays = countDays,
+            hasFixedWeekdays = fixed != null,
+            isNumerical = habitType == HabitType.NUMERICAL,
+            recordOnly = recordOnly,
+            isNegative = isNegative
+        ).toText(resources, fixed?.let { DueDays.toWeekdayList(it).toFormattedString(this) })
     }
 
     private fun populateFrequencyLabel() {
-        binding.numericalFrequencyLabel.text = getString(
-            when {
-                countDays -> R.string.count_days_frequency
-                isNegative -> R.string.quit_period
-                else -> R.string.frequency
-            }
-        )
+        // The value is the whole schedule now, so the label is the same for every kind (see #168)
+        binding.numericalFrequencyLabel.setText(R.string.frequency)
     }
 
     /** Shows the target time of a time-of-day habit, or asks for it while it is not set yet (see #165). */
