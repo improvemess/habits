@@ -110,6 +110,13 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
+        # Das Zielfeld liegt unter dem Falz (Einheitenart, Einheit, Schrittweite davor): einmal scrollen
+        local size w h
+        size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
+        w=${size%x*}
+        h=${size#*x}
+        $ADB shell input swipe $((w / 2)) $((h * 3 / 4)) $((w / 2)) $((h / 4)) 300
+        sleep 1
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
     fi
     step "Speichern" "$PACKAGE:id/buttonSave" || return 1
