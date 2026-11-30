@@ -64,6 +64,13 @@ class EntryButtonViewTest : BaseViewTest() {
     }
 
     @Test
+    fun testRender_bridgedByCheatDay() {
+        // A missed day saved by a cheat day looks like the outlined check of a covered day (see #180)
+        view.setState(CheckmarkButtonState(color, Entry.NO, "", bridged = true))
+        assertRendersCheckedImplicitly()
+    }
+
+    @Test
     fun testRender_unchecked() {
         view.setState(CheckmarkButtonState(color, Entry.NO, ""))
         assertRendersUnchecked()

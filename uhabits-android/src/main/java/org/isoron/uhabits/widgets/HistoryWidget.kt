@@ -53,7 +53,8 @@ class HistoryWidget(
         val model = HistoryCardPresenter.buildState(
             habit = habit,
             firstWeekday = prefs.firstWeekday,
-            theme = WidgetTheme()
+            theme = WidgetTheme(),
+            cheatDayHistory = prefs.cheatDayHistory
         )
         (widgetView.dataView as AndroidDataView).apply {
             val historyChart = (this.view as HistoryChart)

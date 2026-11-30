@@ -101,7 +101,12 @@ data class CheatDayHistory(val changes: List<CheatDayChange> = emptyList()) {
 }
 
 /** What happened in one due unit. Units that were not due are left out. */
-data class UnitOutcome(val date: LocalDate, val done: Boolean, val counts: Boolean)
+data class UnitOutcome(val date: LocalDate, val done: Boolean, val counts: Boolean, val start: LocalDate = date)
+
+/** A due unit (a day, or a whole week, month or year) that a cheat day bridged: [start]..[end], inclusive. */
+data class BridgedUnit(val start: LocalDate, val end: LocalDate) {
+    operator fun contains(date: LocalDate): Boolean = !date.isOlderThan(start) && !date.isNewerThan(end)
+}
 
 /**
  * Result of walking through the due units: the streak [count] (only units with [UnitOutcome.counts]),
@@ -116,7 +121,9 @@ data class CheatDayResult(
     val used: Boolean,
     val cheatDays: Int,
     val atRisk: Boolean,
-    val untilNext: Int? = null
+    val untilNext: Int? = null,
+    /** Every unit a cheat day was used on, oldest first. Display only: these units never count (see #180). */
+    val bridged: List<BridgedUnit> = emptyList()
 )
 
 object CheatDayEvaluator {
@@ -134,6 +141,7 @@ object CheatDayEvaluator {
         var count = 0
         var alive = false
         var used = false
+        val bridged = mutableListOf<BridgedUnit>()
         var cheatDays = 0
         var progress = 0
         var level: CheatDayLevel? = null
@@ -164,6 +172,7 @@ object CheatDayEvaluator {
                 if (cheatDays > 0) {
                     cheatDays--
                     used = true
+                    bridged.add(BridgedUnit(outcome.start, outcome.date))
                 } else {
                     alive = false
                     used = false
@@ -172,7 +181,7 @@ object CheatDayEvaluator {
                 }
             }
         }
-        val current = level ?: return CheatDayResult(0, false, false, 0, false)
+        val current = level ?: return CheatDayResult(0, false, false, 0, false, bridged = bridged)
         val every = current.earnEvery(unit)
         val untilNext = if (alive && every > 0 && cheatDays < current.cap) every - progress else null
         return CheatDayResult(
@@ -181,7 +190,8 @@ object CheatDayEvaluator {
             used = used && alive,
             cheatDays = if (alive) cheatDays else 0,
             atRisk = alive && cheatDays == 0 && current.cap > 0,
-            untilNext = untilNext
+            untilNext = untilNext,
+            bridged = bridged
         )
     }
 
@@ -221,7 +231,8 @@ object CheatDayEvaluator {
             var performed = 0
             var completed = 0
             var missed = 0
-            var day = if (start.isOlderThan(first)) first else start
+            val unitStart = if (start.isOlderThan(first)) first else start
+            var day = unitStart
             while (!day.isNewerThan(last)) {
                 val entry = habit.computedEntries.get(day)
                 if (entry.value != Entry.SKIP) {
@@ -233,9 +244,9 @@ object CheatDayEvaluator {
             val done = if (matchesGoal) performed >= goal else missed == 0 && completed > 0
             val over = !end.isNewerThan(today)
             if (done) {
-                result.add(UnitOutcome(last, true, true))
+                result.add(UnitOutcome(last, true, true, unitStart))
             } else if (over && (completed + missed) > 0) {
-                result.add(UnitOutcome(last, false, false))
+                result.add(UnitOutcome(last, false, false, unitStart))
             }
         }
         return result

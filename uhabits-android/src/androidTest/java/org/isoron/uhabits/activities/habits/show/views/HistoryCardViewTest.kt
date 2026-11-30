@@ -23,8 +23,12 @@ import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import org.isoron.platform.time.DayOfWeek.SUNDAY
+import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.BaseViewTest
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.CheatDayHistory
+import org.isoron.uhabits.core.models.CheatDayLevel
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.ui.screens.habits.show.views.HistoryCardPresenter
 import org.isoron.uhabits.core.ui.views.LightTheme
 import org.junit.Before
@@ -35,12 +39,13 @@ import org.junit.runner.RunWith
 @MediumTest
 class HistoryCardViewTest : BaseViewTest() {
     private lateinit var view: HistoryCardView
+    private lateinit var habit: Habit
     val PATH = "habits/show/HistoryCard/"
 
     @Before
     override fun setUp() {
         super.setUp()
-        val habit = fixtures.createLongHabit()
+        habit = fixtures.createLongHabit()
         view = LayoutInflater
             .from(targetContext)
             .inflate(R.layout.show_habit, null)
@@ -49,7 +54,9 @@ class HistoryCardViewTest : BaseViewTest() {
             HistoryCardPresenter.buildState(
                 habit = habit,
                 firstWeekday = SUNDAY,
-                theme = LightTheme()
+                theme = LightTheme(),
+                // Without cheat days, so that the reference image shows the plain calendar
+                cheatDayHistory = CheatDayHistory().changedFrom(LocalDate(0), CheatDayLevel.STRICT)
             )
         )
         measureView(view, 800f, 600f)
@@ -58,5 +65,19 @@ class HistoryCardViewTest : BaseViewTest() {
     @Test
     fun testRender() {
         assertRenders(view, PATH + "render.png")
+    }
+
+    @Test
+    fun testRender_bridgedByCheatDays() {
+        // Days that a cheat day bridged show the outlined check (see #180)
+        view.setState(
+            HistoryCardPresenter.buildState(
+                habit = habit,
+                firstWeekday = SUNDAY,
+                theme = LightTheme()
+            )
+        )
+        measureView(view, 800f, 600f)
+        assertRenders(view, PATH + "render_bridged.png")
     }
 }

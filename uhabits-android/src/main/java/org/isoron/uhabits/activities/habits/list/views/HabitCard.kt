@@ -121,7 +121,7 @@ class HabitCardView(
             true -> View.VISIBLE
             false -> View.GONE
         }
-        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation))
+        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation, r.bridged))
         numberPanel.setState(
             NumberPanelState(
                 r.checkmarks.map { it / 1000.0 },
@@ -133,7 +133,8 @@ class HabitCardView(
                 r.isNegative,
                 r.zz,
                 !r.hasTarget,
-                r.isDuration
+                r.isDuration,
+                r.bridged
             )
         )
         setSelected(newState.selected)

@@ -145,7 +145,8 @@ class ShowHabitPresenter(
                 history = HistoryCardPresenter.buildState(
                     habit = habit,
                     firstWeekday = preferences.firstWeekday,
-                    theme = theme
+                    theme = theme,
+                    cheatDayHistory = preferences.cheatDayHistory
                 ),
                 bar = BarCardPresenter.buildState(
                     habit = habit,
