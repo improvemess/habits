@@ -192,6 +192,13 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
+    fun testOnCreateHabitInCategory_opensCreateFlowWithTheCategory() {
+        every { screen.showCreateHabitInCategory(any()) } returns Unit
+        behavior.onCreateHabitInCategory("Health")
+        verify { screen.showCreateHabitInCategory("Health") }
+    }
+
+    @Test
     fun testOnRenameCategory() {
         habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Old"))
         var callback: ((String) -> Unit)? = null

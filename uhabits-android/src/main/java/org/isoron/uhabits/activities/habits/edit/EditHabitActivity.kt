@@ -23,11 +23,15 @@ import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Html
+import android.text.InputType
 import android.text.Spanned
 import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -62,12 +66,14 @@ import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
+import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.applyToolbarInsets
 import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.is24HourTimeFormat
+import org.isoron.uhabits.utils.requestFocusWithKeyboard
 import org.isoron.uhabits.utils.toFormattedString
 import org.isoron.uhabits.utils.toText
 import kotlin.math.roundToInt
@@ -94,6 +100,12 @@ class EditHabitActivity : AppCompatActivity() {
     var unitKind = UnitKind.OWN
     var streakUnit: StreakUnit? = null
     var fixedWeekdays = 0
+
+    /**
+     * Names of the chosen categories, the first one is the header the habit is listed under (see #197).
+     * Categories that do not exist yet are only created when the habit is saved.
+     */
+    var categoryNames: List<String> = emptyList()
 
     /** More than one makes a new yes/no habit a measurable one with this target and step 1 (see #43). */
     var timesPerDay = 1
@@ -146,7 +158,7 @@ class EditHabitActivity : AppCompatActivity() {
             }
             binding.nameInput.setText(habit.name)
             binding.notesInput.setText(habit.description)
-            binding.categoryInput.setText(habit.primaryCategoryName)
+            categoryNames = habit.categories.map { it.name }
             binding.unitInput.setText(habit.unit)
             binding.stepInput.setText(habit.stepSize.toString())
             binding.targetInput.setText(habit.targetValue.toString())
@@ -156,6 +168,8 @@ class EditHabitActivity : AppCompatActivity() {
         } else {
             habitType = HabitType.fromInt(intent.getIntExtra("habitType", HabitType.YES_NO.value))
             isNegative = intent.getBooleanExtra("negative", false)
+            // The "+" of a category header in the list starts with this category chosen (see #197)
+            intent.getStringExtra("category")?.takeIf { it.isNotBlank() }?.let { categoryNames = listOf(it) }
             recordOnly = intent.getBooleanExtra("recordOnly", false) && habitType == HabitType.NUMERICAL
             if (isNegative && habitType == HabitType.NUMERICAL) targetType = NumericalHabitType.AT_MOST
             // Start with the color of the kind from the create menu; the user may change it (see #193)
@@ -182,7 +196,9 @@ class EditHabitActivity : AppCompatActivity() {
             reminderMin = state.getInt("reminderMin")
             reminderDays = WeekdayList(state.getInt("reminderDays"))
             isNegative = state.getBoolean("isNegative")
+            categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
         }
+        populateCategories()
 
         // The time of a time-of-day habit is entered like a duration: hours and minutes (see #165)
         if (habitType == HabitType.TIME_OF_DAY) {
@@ -307,6 +323,8 @@ class EditHabitActivity : AppCompatActivity() {
             }
             picker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
         }
+
+        binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
 
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
@@ -454,13 +472,7 @@ class EditHabitActivity : AppCompatActivity() {
 
         habit.name = binding.nameInput.text.trim().toString()
         habit.description = binding.notesInput.text.trim().toString()
-        // Until the category picker (#197) this is a single text field for the first category; further
-        // categories of the habit are kept as they are.
-        val typedCategory = binding.categoryInput.text.trim().toString()
-        if (typedCategory != habit.primaryCategoryName) {
-            val first = component.habitList.categories.getOrCreate(typedCategory)
-            habit.categories = (listOfNotNull(first) + habit.categories.drop(1)).distinct()
-        }
+        habit.categories = categoryNames.mapNotNull { component.habitList.categories.getOrCreate(it) }.distinct()
         habit.color = color
         if (reminderHour >= 0) {
             habit.reminder = Reminder(reminderHour, reminderMin, reminderDays)
@@ -607,6 +619,79 @@ class EditHabitActivity : AppCompatActivity() {
         } else {
             getString(unit.nameRes)
         }
+
+    private fun populateCategories() {
+        binding.categoryPicker.text = if (categoryNames.isEmpty()) getString(R.string.none) else categoryNames.joinToString(", ")
+    }
+
+    /** Existing categories of the list, plus chosen ones that are not saved yet. */
+    private fun selectableCategories(chosen: List<String>): List<String> {
+        val existing = (application as HabitsApplication).component.habitList.categories.getAll().map { it.name }
+        return existing + chosen.filter { name -> existing.none { it.equals(name, ignoreCase = true) } }
+    }
+
+    /** Multi-select of the existing categories with "New category" at the end (see #197). */
+    private fun showCategoryPicker(chosen: List<String>) {
+        val names = selectableCategories(chosen)
+        val picked = chosen.toMutableList()
+        val checked = BooleanArray(names.size) { i -> picked.any { it.equals(names[i], ignoreCase = true) } }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.category)
+            .setMultiChoiceItems(names.toTypedArray(), checked) { _, which, isChecked ->
+                val name = names[which]
+                if (isChecked) {
+                    picked.add(name)
+                } else {
+                    picked.removeAll { it.equals(name, ignoreCase = true) }
+                }
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                categoryNames = picked
+                populateCategories()
+            }
+            .setNeutralButton(R.string.category_new) { _, _ -> showNewCategoryPrompt(picked) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /** Asks for the name of a new category and returns to the multi-select with it chosen. */
+    private fun showNewCategoryPrompt(chosen: List<String>) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_DONE
+        }
+        val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
+        val content = FrameLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.category_new)
+            .setView(content)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val typed = input.text.trim().toString()
+                // An existing name (in any spelling) is chosen instead of creating a twin
+                val name = selectableCategories(chosen).firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed
+                val result = if (name.isEmpty() || chosen.any { it.equals(name, ignoreCase = true) }) chosen else chosen + name
+                showCategoryPicker(result)
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> showCategoryPicker(chosen) }
+            .create()
+            .also { dialog ->
+                input.setOnEditorActionListener { _, actionId, _ ->
+                    if (actionId == EditorInfo.IME_ACTION_DONE) {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                dialog.dismissCurrentAndShow()
+                input.requestFocusWithKeyboard()
+            }
+    }
 
     private fun populateStreakUnit() {
         binding.streakUnitPicker.text = streakUnitLabel(streakUnit ?: defaultStreakUnit())
@@ -760,6 +845,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("reminderMin", reminderMin)
             putInt("reminderDays", reminderDays.toInteger())
             putBoolean("isNegative", isNegative)
+            putStringArray("categoryNames", categoryNames.toTypedArray())
         }
     }
 }

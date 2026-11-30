@@ -151,6 +151,11 @@ open class ListHabitsBehavior(
         commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory)))
     }
 
+    /** The "+" of a category header: starts the create flow with this category preselected (see #197). */
+    open fun onCreateHabitInCategory(category: String) {
+        screen.showCreateHabitInCategory(category)
+    }
+
     open fun onRenameCategory(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
         screen.showCategoryInput(existing.name) { newCategory ->
@@ -230,6 +235,7 @@ open class ListHabitsBehavior(
 
     interface Screen {
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
         fun showDeleteAllDataFinalConfirmation(onConfirmed: () -> Unit)
         fun onAllDataDeleted()

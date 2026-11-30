@@ -57,6 +57,9 @@ class HabitTypeDialog : AppCompatDialogFragment() {
         if (result.resultCode == Activity.RESULT_OK) dismissAllowingStateLoss()
     }
 
+    /** Category preselected in the editor, from the "+" of a list header (see #197); empty otherwise. */
+    private val category: String get() = arguments?.getString("category") ?: ""
+
     override fun getTheme() = R.style.CreateHabitDialog
 
     /** Soft background and readable text color of a direction, from the current theme. */
@@ -153,25 +156,25 @@ class HabitTypeDialog : AppCompatDialogFragment() {
         // Measurable habit without a target: skips the yes/no or measurable step (see #166)
         binding.buttonRecord.setOnClickListener {
             editLauncher.launch(
-                IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, false, true)
+                IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, false, true, category)
             )
         }
 
         binding.buttonYesNo.setOnClickListener {
             editLauncher.launch(
-                IntentFactory().startEditActivity(requireActivity(), HabitType.YES_NO.value, negative)
+                IntentFactory().startEditActivity(requireActivity(), HabitType.YES_NO.value, negative, false, category)
             )
         }
 
         binding.buttonMeasurable.setOnClickListener {
             editLauncher.launch(
-                IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, negative)
+                IntentFactory().startEditActivity(requireActivity(), HabitType.NUMERICAL.value, negative, false, category)
             )
         }
 
         binding.buttonTimeOfDay.setOnClickListener {
             editLauncher.launch(
-                IntentFactory().startEditActivity(requireActivity(), HabitType.TIME_OF_DAY.value, false)
+                IntentFactory().startEditActivity(requireActivity(), HabitType.TIME_OF_DAY.value, false, false, category)
             )
         }
 

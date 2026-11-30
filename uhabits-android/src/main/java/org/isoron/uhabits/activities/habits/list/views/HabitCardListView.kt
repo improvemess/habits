@@ -210,6 +210,10 @@ class HabitCardListView(
 
     fun bindCategoryView(holder: CategoryViewHolder) {
         val categoryView = holder.itemView as CategoryView
+        categoryView.onAddClick = {
+            val position = holder.adapterPosition
+            if (position != RecyclerView.NO_POSITION) controller.value.onCategoryAdd(position)
+        }
         categoryView.setOnLongClickListener {
             val position = holder.adapterPosition
             if (position != RecyclerView.NO_POSITION) {
@@ -250,6 +254,7 @@ class HabitCardListView(
         fun commitReorder() {}
         fun onItemClick(pos: Int) {}
         fun onItemLongClick(pos: Int) {}
+        fun onCategoryAdd(pos: Int) {}
         fun onToggle(habitId: Long, date: LocalDate, value: Int, notes: String, x: Float, y: Float) {}
         fun onEdit(habitId: Long, date: LocalDate, x: Float, y: Float) {}
         fun onIncrement(habitId: Long, date: LocalDate, x: Float, y: Float) {}
