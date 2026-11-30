@@ -293,6 +293,10 @@
     <string name="time_of_day_add">Uhrzeit hinzufügen</string>
     <string name="time_of_day_clear">Uhrzeit entfernen</string>
     <string name="time_of_day_format">%s Uhr</string>
+    <string name="pref_time_format_title">Zeitformat</string>
+    <string name="time_format_system">Systemstandard</string>
+    <string name="time_format_24h">24 Stunden</string>
+    <string name="time_format_12h">12 Stunden (AM/PM)</string>
     <string name="pref_save_time_of_day_title">Uhrzeit speichern</string>
     <string name="pref_save_time_of_day_description">Speichert beim Abhaken für heute die aktuelle Uhrzeit. Im Notiz-Dialog lässt sie sich ändern.</string>
     <string name="example_notes">(Optional)</string>

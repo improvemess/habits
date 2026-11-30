@@ -89,6 +89,15 @@
                 android:title="@string/first_day_of_the_week"
                 app:iconSpaceReserved="false" />
 
+        <ListPreference
+                android:defaultValue="0"
+                android:entries="@array/time_format_entries"
+                android:entryValues="@array/time_format_values"
+                android:key="pref_time_format"
+                android:title="@string/pref_time_format_title"
+                android:summary="%s"
+                app:iconSpaceReserved="false" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

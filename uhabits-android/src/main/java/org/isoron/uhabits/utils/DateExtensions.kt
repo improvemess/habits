@@ -21,15 +21,16 @@ package org.isoron.uhabits.utils
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.preference.PreferenceManager
 import org.isoron.platform.time.DateFormats
 import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.JavaLocalDateFormatter
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.TimeFormat
 import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.core.models.formatTimeOfDay
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 
 fun String.toSimpleDataFormat(): SimpleDateFormat {
     val locale = Locale.getDefault()
@@ -59,10 +60,23 @@ fun WeekdayList.toFormattedString(context: Context): String {
     return if (count == 7) context.getString(R.string.any_day) else buffer.toString()
 }
 
+/** Whether times of day are shown in 24-hour mode, following the "Time format" setting. */
+fun is24HourTimeFormat(context: Context): Boolean {
+    val value = PreferenceManager.getDefaultSharedPreferences(context).getString("pref_time_format", "0")
+    val format = TimeFormat.fromValue(value?.toIntOrNull() ?: 0)
+    return format.is24Hour(DateFormat.is24HourFormat(context))
+}
+
+/**
+ * Formats a time of day (minutes since midnight) following the "Time format" setting. The
+ * localized "Uhr"-style suffix only applies in 24-hour mode, since AM/PM already marks the time.
+ */
+fun formatTimeOfDayText(context: Context, minutes: Int): String {
+    val is24Hour = is24HourTimeFormat(context)
+    val text = formatTimeOfDay(minutes, is24Hour)
+    return if (is24Hour) context.getString(R.string.time_of_day_format, text) else text
+}
+
 fun formatTime(context: Context, hours: Int, minutes: Int): String? {
-    val reminderMilliseconds = (hours * 60 + minutes) * 60 * 1000L
-    val date = Date(reminderMilliseconds)
-    val df = DateFormat.getTimeFormat(context)
-    df.timeZone = TimeZone.getTimeZone("UTC")
-    return df.format(date)
+    return formatTimeOfDay(hours * 60 + minutes, is24HourTimeFormat(context))
 }

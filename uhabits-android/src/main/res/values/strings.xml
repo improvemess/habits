@@ -311,6 +311,20 @@
     <string name="time_of_day_add">Add time</string>
     <string name="time_of_day_clear">Clear time</string>
     <string name="time_of_day_format">%s</string>
+    <string name="pref_time_format_title">Time format</string>
+    <string name="time_format_system">System default</string>
+    <string name="time_format_24h">24-hour</string>
+    <string name="time_format_12h">12-hour (AM/PM)</string>
+    <string-array name="time_format_entries">
+        <item>@string/time_format_system</item>
+        <item>@string/time_format_24h</item>
+        <item>@string/time_format_12h</item>
+    </string-array>
+    <string-array name="time_format_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
     <string name="pref_save_time_of_day_title">Save time of day</string>
     <string name="pref_save_time_of_day_description">Store the current time when you check a habit for today. You can change it in the notes dialog.</string>
     <string name="category">Category</string>

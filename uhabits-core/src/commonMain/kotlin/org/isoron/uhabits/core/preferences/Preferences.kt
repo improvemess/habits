@@ -27,6 +27,7 @@ import org.isoron.platform.utils.StringUtils.Companion.splitLongs
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.TimeFormat
 import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.ui.ThemeSwitcher
 import kotlin.math.max
@@ -117,6 +118,13 @@ open class Preferences(private val storage: Storage) {
         get() = storage.getInt("pref_theme", ThemeSwitcher.THEME_AUTOMATIC)
         set(theme) {
             storage.putInt("pref_theme", theme)
+        }
+
+    /** How times of day are shown and edited; the settings list stores the value as a string. */
+    open var timeFormat: TimeFormat
+        get() = TimeFormat.fromValue(storage.getString("pref_time_format", "0").toIntOrNull() ?: 0)
+        set(format) {
+            storage.putString("pref_time_format", format.value.toString())
         }
 
     open fun incrementLaunchCount() {
