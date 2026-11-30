@@ -96,6 +96,11 @@
     <string name="long_press_to_toggle">Press-and-hold to check or uncheck</string>
     <string name="reminder_off">Off</string>
     <string name="create_habit">Create habit</string>
+    <string name="editor_direction_build">Build</string>
+    <string name="editor_direction_quit">Break</string>
+    <string name="editor_kind_pill">%1$s · %2$s</string>
+    <string name="editor_more">More</string>
+    <string name="editor_close">Close</string>
     <string name="edit_habit">Edit habit</string>
     <string name="check">Check</string>
     <string name="snooze">Later</string>
