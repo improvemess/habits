@@ -39,6 +39,12 @@
     <attr name="editorLine" format="reference|color"/>
     <attr name="editorMuted" format="reference|color"/>
 
+    <!-- Create-habit steps: tint of build, break (see #169) -->
+    <attr name="createBuildSoft" format="reference|color"/>
+    <attr name="createBuildInk" format="reference|color"/>
+    <attr name="createQuitSoft" format="reference|color"/>
+    <attr name="createQuitInk" format="reference|color"/>
+
     <attr name="iconAdd" format="reference"/>
     <attr name="iconArchive" format="reference"/>
     <attr name="iconChangeColor" format="reference"/>
