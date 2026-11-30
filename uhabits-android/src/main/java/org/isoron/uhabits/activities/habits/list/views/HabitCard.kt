@@ -132,7 +132,8 @@ class HabitCardView(
                 newState.buttonCount,
                 r.isNegative,
                 r.zz,
-                !r.hasTarget
+                !r.hasTarget,
+                r.isDuration
             )
         )
         setSelected(newState.selected)

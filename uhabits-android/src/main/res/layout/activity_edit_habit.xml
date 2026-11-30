@@ -142,6 +142,21 @@
 
             <!-- Target value, unit and frequency -->
             <FrameLayout
+                android:id="@+id/unitKindOuterBox"
+                style="@style/FormOuterBox">
+                <LinearLayout style="@style/FormInnerBox">
+                    <TextView
+                        style="@style/FormLabel"
+                        android:text="@string/unit_kind" />
+                    <TextView
+                        style="@style/FormDropdown"
+                        android:id="@+id/unitKindPicker"
+                        android:textColor="?attr/contrast100"
+                        />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
                 android:id="@+id/unitOuterBox"
                 style="@style/FormOuterBox">
                 <LinearLayout style="@style/FormInnerBox">
@@ -163,6 +178,7 @@
                 <LinearLayout style="@style/FormInnerBox">
                     <TextView
                         style="@style/FormLabel"
+                        android:id="@+id/stepLabel"
                         android:text="@string/step_size" />
                     <EditText
                         style="@style/FormInput"
@@ -195,6 +211,29 @@
                             android:maxLines="1"
                             android:inputType="numberDecimal"
                             android:hint="@string/example_target"/>
+                        <LinearLayout
+                            android:id="@+id/targetDurationBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+                            <EditText
+                                style="@style/FormInput"
+                                android:id="@+id/targetHours"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:maxLines="1"
+                                android:inputType="number"
+                                android:hint="@string/duration_hours_hint"/>
+                            <EditText
+                                style="@style/FormInput"
+                                android:id="@+id/targetMinutes"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:maxLines="1"
+                                android:inputType="number"
+                                android:hint="@string/duration_minutes_hint"/>
+                        </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
                 <FrameLayout

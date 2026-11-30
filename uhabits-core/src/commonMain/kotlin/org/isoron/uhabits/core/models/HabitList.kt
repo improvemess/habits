@@ -200,7 +200,7 @@ abstract class HabitList : Iterable<Habit> {
                 numerator.toString(),
                 denominator.toString(),
                 habit.color.toCsvColor(),
-                if (habit.isNumerical) habit.unit else "",
+                if (habit.isNumerical) habit.plainUnit else "",
                 if (habit.isNumerical) habit.targetType.name else "",
                 if (habit.isNumerical) format("%.1f", habit.targetValue) else "",
                 habit.isArchived.toString(),

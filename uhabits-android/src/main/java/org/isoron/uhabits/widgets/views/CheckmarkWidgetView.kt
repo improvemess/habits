@@ -28,6 +28,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.RingView
 import org.isoron.uhabits.activities.habits.list.views.NEGATIVE_RED
 import org.isoron.uhabits.activities.habits.list.views.toShortString
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry.Companion.NO
 import org.isoron.uhabits.core.models.Entry.Companion.SKIP
 import org.isoron.uhabits.core.models.Entry.Companion.UNKNOWN
@@ -53,6 +54,7 @@ class CheckmarkWidgetView : HabitWidgetView {
     var entryValue = 0
     var entryState = 0
     var isNumerical = false
+    var isDuration = false
     var zz = ZzState.NONE
 
     private val isZz: Boolean
@@ -121,7 +123,7 @@ class CheckmarkWidgetView : HabitWidgetView {
         get() = if (isZz) {
             "zz"
         } else if (isNumerical) {
-            (max(0, entryValue) / 1000.0).toShortString()
+            (max(0, entryValue) / 1000.0).let { if (isDuration) DurationFormat.format(it) else it.toShortString() }
         } else {
             when (entryState) {
                 YES_MANUAL, YES_AUTO -> resources.getString(R.string.fa_check)

@@ -237,6 +237,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             notes: String,
             allowUnknown: Boolean,
             timeOfDay: Int?,
+            isDuration: Boolean,
             callback: NumberPickerCallback
         ) {
             val dialog = NumberDialog()
@@ -245,6 +246,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putString("notes", notes)
                 putBoolean("allowUnknown", allowUnknown)
                 putInt("timeOfDay", timeOfDay ?: -1)
+                putBoolean("isDuration", isDuration)
             }
             dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "numberDialog")

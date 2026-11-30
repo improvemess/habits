@@ -31,6 +31,7 @@ import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.test.HabitFixtures
 import kotlin.test.Test
@@ -323,5 +324,17 @@ class SQLiteHabitListTest : BaseUnitTest() {
         val restored = modelFactory.buildHabit()
         SQLiteHabitList.copyTo(data, restored)
         assertTrue(restored.recordOnly)
+    }
+
+    @Test
+    fun testDurationUnit_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.unitKind = UnitKind.DURATION
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.unitKind)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertEquals(UnitKind.DURATION, restored.unitKind)
     }
 }

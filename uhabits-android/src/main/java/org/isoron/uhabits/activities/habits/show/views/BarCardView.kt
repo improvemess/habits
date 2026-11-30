@@ -26,6 +26,7 @@ import android.widget.AdapterView
 import android.widget.LinearLayout
 import org.isoron.platform.gui.toInt
 import org.isoron.platform.time.JavaLocalDateFormatter
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.ui.screens.habits.show.views.BarCardPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.views.BarCardState
 import org.isoron.uhabits.core.ui.views.BarChart
@@ -45,6 +46,7 @@ class BarCardView(context: Context, attrs: AttributeSet) : LinearLayout(context,
             redParts = state.redParts
             labels = state.labels
             redLabels = state.redLabels
+            if (state.isDuration) valueFormatter = { DurationFormat.format(it) }
         }
         binding.chart.resetDataOffset()
         binding.chart.postInvalidate()

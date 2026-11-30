@@ -30,6 +30,7 @@ import android.view.MotionEvent
 import android.view.View
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
@@ -50,7 +51,8 @@ data class NumberButtonState(
     val isNegative: Boolean = false,
     val zz: ZzState = ZzState.NONE,
     /** Habit without a target: a value is shown in the habit color, there is no goal to reach. */
-    val recordOnly: Boolean = false
+    val recordOnly: Boolean = false,
+    val isDuration: Boolean = false
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -188,7 +190,7 @@ class NumberButtonView(
                 }
 
                 state.value >= 0 -> {
-                    label = state.value.toShortString()
+                    label = if (state.isDuration) DurationFormat.format(state.value) else state.value.toShortString()
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
@@ -230,7 +232,7 @@ class NumberButtonView(
             pUnit.color = activeColor
 
             // A "zz" day shows only the "zz", centered and without the unit
-            if (state.units.isBlank() || isZz) {
+            if (state.units.isBlank() || state.isDuration || isZz) {
                 // Draw number without units
                 rect.set(0f, 0f, width.toFloat(), height.toFloat())
                 rect.offset(0f, 0.5f * em)

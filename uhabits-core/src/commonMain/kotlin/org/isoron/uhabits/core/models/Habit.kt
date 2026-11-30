@@ -40,6 +40,8 @@ data class Habit(
     var targetValue: Double = 0.0,
     var type: HabitType = HabitType.YES_NO,
     var unit: String = "",
+    /** What [unit] and the values mean; durations are stored as minutes (see #167). */
+    var unitKind: UnitKind = UnitKind.OWN,
     var uuid: String? = null,
     /** First day on which an avoided ("negative") habit counts as done; null for normal habits. */
     var negativeSince: LocalDate? = null,
@@ -84,6 +86,14 @@ data class Habit(
     /** Whether completion, score and streak exist for this habit. */
     val hasTarget: Boolean
         get() = !isRecordOnly
+
+    /** Whether the values are durations in minutes, shown as h:mm. */
+    val isDuration: Boolean
+        get() = isNumerical && unitKind == UnitKind.DURATION
+
+    /** Unit as plain text for exports and sharing: "min" for durations. */
+    val plainUnit: String
+        get() = if (isDuration) DurationFormat.UNIT_TEXT else unit
 
     val isNumerical: Boolean
         get() = type == HabitType.NUMERICAL
@@ -340,6 +350,7 @@ data class Habit(
         this.targetValue = other.targetValue
         this.type = other.type
         this.unit = other.unit
+        this.unitKind = other.unitKind
         this.uuid = other.uuid
         this.negativeSince = other.negativeSince
         this.createdOn = other.createdOn
@@ -368,6 +379,7 @@ data class Habit(
         if (targetValue != other.targetValue) return false
         if (type != other.type) return false
         if (unit != other.unit) return false
+        if (unitKind != other.unitKind) return false
         if (uuid != other.uuid) return false
         if (negativeSince != other.negativeSince) return false
         if (createdOn != other.createdOn) return false
@@ -395,6 +407,7 @@ data class Habit(
         result = 31 * result + targetValue.hashCode()
         result = 31 * result + type.value
         result = 31 * result + unit.hashCode()
+        result = 31 * result + unitKind.hashCode()
         result = 31 * result + (uuid?.hashCode() ?: 0)
         result = 31 * result + (negativeSince?.hashCode() ?: 0)
         result = 31 * result + (createdOn?.hashCode() ?: 0)

@@ -36,6 +36,7 @@ data class SubtitleCardState(
     val targetValue: Double = 0.0,
     val targetType: NumericalHabitType = NumericalHabitType.AT_LEAST,
     val unit: String = "",
+    val isDuration: Boolean = false,
     val category: String = "",
     /** Bit mask of the fixed weekdays (see [DueDays]) or null if the habit uses its frequency. */
     val fixedWeekdays: Int? = null,
@@ -57,6 +58,7 @@ class SubtitleCardPresenter {
             targetValue = habit.targetValue,
             targetType = habit.targetType,
             unit = habit.unit,
+            isDuration = habit.isDuration,
             category = habit.category,
             theme = theme
         )
