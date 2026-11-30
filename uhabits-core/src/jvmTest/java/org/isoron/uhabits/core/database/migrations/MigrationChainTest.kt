@@ -30,7 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Migrations 34 (friend shares), 35 (streak unit) and 39 (time of day), and the whole chain up to now (see #175). */
+/** JVM only, like the other database file tests (the browser run of the shared test database breaks when many files are opened). Migrations 34 (friend shares), 35 (streak unit) and 39 (time of day), and the whole chain up to now (see #175). */
 class MigrationChainTest : BaseUnitTest() {
 
     private suspend fun loadMigration(v: Int) =
