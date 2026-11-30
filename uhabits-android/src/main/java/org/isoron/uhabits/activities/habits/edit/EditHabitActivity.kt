@@ -180,7 +180,10 @@ class EditHabitActivity : AppCompatActivity() {
 
         binding = ActivityEditHabitBinding.inflate(layoutInflater)
         binding.root.applyRootViewInsets()
-        binding.root.applyBottomInset()
+        // With the keyboard open there is little room left: the save button gives way to the fields
+        binding.root.applyBottomInset { imeVisible ->
+            binding.buttonSave.visibility = if (imeVisible) View.GONE else View.VISIBLE
+        }
         binding.toolbar.applyToolbarInsets()
         setContentView(binding.root)
 
