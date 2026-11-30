@@ -700,12 +700,12 @@ class EditHabitActivity : AppCompatActivity() {
         return value.data
     }
 
-    /** Palette colors closest to the create menu: turquoise (build), purple (quit), grey (track only). */
+    /** The create menu colors, appended to the palette: turquoise (build), purple (quit), slate grey (track only). */
     private fun defaultColorOfKind(quit: Boolean, track: Boolean) = PaletteColor(
         when {
-            track -> 18
-            quit -> 13
-            else -> 8
+            track -> 22
+            quit -> 21
+            else -> 20
         }
     )
 

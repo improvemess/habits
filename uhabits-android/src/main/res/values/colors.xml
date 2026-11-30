@@ -40,6 +40,9 @@
         <item>@color/grey_800</item>
         <item>@color/grey_600</item>
         <item>@color/grey_500</item>
+        <item>@color/kind_build</item>
+        <item>@color/kind_quit</item>
+        <item>@color/kind_track</item>
     </array>
 
     <array name="darkPalette">
@@ -63,6 +66,9 @@
         <item>@color/grey_100</item>
         <item>@color/grey_300</item>
         <item>@color/grey_500</item>
+        <item>@color/kind_build_dark</item>
+        <item>@color/kind_quit_dark</item>
+        <item>@color/kind_track_dark</item>
     </array>
 
     <array name="transparentWidgetPalette">
@@ -86,7 +92,18 @@
         <item>@color/black_aa</item>
         <item>@color/black_aa</item>
         <item>@color/black_aa</item>
+        <item>@color/kind_build</item>
+        <item>@color/kind_quit</item>
+        <item>@color/kind_track</item>
     </array>
+
+    <!-- The colors of the create menu (build, break, track only) as habit colors (see #193) -->
+    <color name="kind_build">#09594F</color>
+    <color name="kind_quit">#3E3382</color>
+    <color name="kind_track">#5C657B</color>
+    <color name="kind_build_dark">#7FD4C4</color>
+    <color name="kind_quit_dark">#B8B0F0</color>
+    <color name="kind_track_dark">#B0B6C3</color>
 
     <color name="ic_launcher_background">#1976D2</color>
     <color name="color_background">@color/grey_200</color>
