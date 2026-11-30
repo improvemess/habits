@@ -60,6 +60,8 @@ data class Habit(
     var streakUnit: StreakUnit? = null,
     /** Fixed weekdays on which the habit is due, as a history; empty for the plain frequency (see #19). */
     var dueDays: DueDays = DueDays(),
+    /** Whether [frequency] means "once every n units" instead of "x times in n days" (see #164). */
+    var intervalMode: IntervalMode = IntervalMode.NONE,
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -126,9 +128,40 @@ data class Habit(
         return value != Entry.UNKNOWN
     }
 
+    /**
+     * Whether the habit is due every n units (see #164). Not for avoided habits, record-only habits
+     * or habits with fixed weekdays, which keep their own rules.
+     */
+    val isInterval: Boolean
+        get() = intervalMode != IntervalMode.NONE && !isNegative && !isRecordOnly && !dueDays.isEverFixed
+
+    /** The due days of an interval habit, or null for the plain frequency. */
+    val intervalSchedule: IntervalSchedule?
+        get() = if (isInterval) IntervalSchedule(intervalMode, frequency.period, frequency.periodCount, periodAnchor) else null
+
+    /** Whether a value completes an interval habit: a yes, or a value that reaches the target. */
+    private fun isIntervalCompletion(value: Int): Boolean = when {
+        isNumerical -> value > 0 && reachesThreshold(value)
+        else -> value == Entry.YES_MANUAL || value == Entry.YES_AUTO
+    }
+
+    /**
+     * The day on which an interval habit is due next: one interval after the latest completion, or
+     * the creation day if it was never completed. Null for habits without interval. A day in the
+     * past means the habit is overdue.
+     */
+    fun nextDueDate(): LocalDate? {
+        val schedule = intervalSchedule ?: return null
+        val last = originalEntries.getKnown().firstOrNull { isIntervalCompletion(it.value) }?.date
+        return if (last != null) schedule.nextDueAfter(last) else periodAnchor
+    }
+
+    /** Whether an interval habit is past its due day. */
+    fun isOverdue(): Boolean = nextDueDate()?.isOlderThan(getToday()) == true
+
     /** Whether this measurable habit counts the days that reach its daily threshold (see #81). */
     val countsDays: Boolean
-        get() = isNumerical && !recordOnly && countDays && frequency.denominator > 1 && !dueDays.isEverFixed
+        get() = isNumerical && !recordOnly && countDays && frequency.denominator > 1 && !dueDays.isEverFixed && !isInterval
 
     /**
      * Day from which calendar periods of several units ("2 weeks") are counted: the start of the
@@ -142,7 +175,7 @@ data class Habit(
         get() = if (countsDays) 1 else effectiveFrequency.denominator
 
     fun recompute() {
-        val base = entriesWithAutoChecks(entriesWithRestDays(entriesWithPauses()))
+        val base = entriesWithAutoChecks(entriesWithIntervalRestDays(entriesWithRestDays(entriesWithPauses())))
         if (isRecordOnly) {
             // Values only: no completion, score or streak
             computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod, periodAnchor)
@@ -298,6 +331,32 @@ data class Habit(
         return result
     }
 
+    /**
+     * Returns [source], where every day between a completion and the next due day of an interval
+     * habit that has no entry of its own (or only a NO) is marked as SKIP: not due yet, so neither
+     * done nor missed. From the due day on the days stay as they are, so every day without a
+     * completion counts as missed (overdue) until the habit is done.
+     */
+    private fun entriesWithIntervalRestDays(source: EntryList): EntryList {
+        val schedule = intervalSchedule ?: return source
+        val oldest = source.getKnown().lastOrNull()?.date ?: return source
+        val limit = getToday().plus(PauseList.MAX_DAYS_AHEAD)
+        val result = EntryList()
+        source.getKnown().forEach { result.add(it) }
+        var nextDue: LocalDate? = null
+        var day = oldest
+        while (!day.isNewerThan(limit)) {
+            val existing = source.get(day)
+            if (isIntervalCompletion(existing.value)) {
+                nextDue = schedule.nextDueAfter(day)
+            } else if (nextDue != null && day.isOlderThan(nextDue) && (existing.value == Entry.UNKNOWN || existing.value == Entry.NO)) {
+                result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
+            }
+            day = day.plus(1)
+        }
+        return result
+    }
+
     /** Whether the habit is not due on [date] because of its fixed weekdays. */
     fun isRestDay(date: LocalDate): Boolean = !isNegative && !dueDays.isDueOn(date)
 
@@ -306,7 +365,7 @@ data class Habit(
      * holds for habits with fixed weekdays: each due day counts like a day of a daily habit.
      */
     val effectiveFrequency: Frequency
-        get() = if ((isNegative && !isNumerical) || (dueDays.isEverFixed && !isNegative)) Frequency.DAILY else frequency
+        get() = if ((isNegative && !isNumerical) || (dueDays.isEverFixed && !isNegative) || isInterval) Frequency.DAILY else frequency
 
     /**
      * Days before [negativeSince] of an avoided habit are not part of it. A question mark set there
@@ -369,6 +428,7 @@ data class Habit(
         this.recordOnly = other.recordOnly
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
+        this.intervalMode = other.intervalMode
     }
 
     override fun equals(other: Any?): Boolean {
@@ -398,6 +458,7 @@ data class Habit(
         if (recordOnly != other.recordOnly) return false
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
+        if (intervalMode != other.intervalMode) return false
 
         return true
     }
@@ -426,6 +487,7 @@ data class Habit(
         result = 31 * result + recordOnly.hashCode()
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
+        result = 31 * result + intervalMode.hashCode()
         return result
     }
 }

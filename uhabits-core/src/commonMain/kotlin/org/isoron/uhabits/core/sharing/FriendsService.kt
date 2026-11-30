@@ -24,6 +24,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
@@ -176,6 +177,7 @@ class FriendsService(
         habit.calendarPeriod = meta.calendarPeriod
         habit.countDays = meta.countDays
         habit.recordOnly = meta.recordOnly
+        habit.intervalMode = IntervalMode.fromId(meta.intervalMode)
         for (pause in meta.pauses) habit.pauses.add(Pause(pause.start, pause.end))
         for ((date, value) in store.entries(friendShare.id)) {
             if (date >= meta.historyStart) habit.originalEntries.add(Entry(date, value))

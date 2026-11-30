@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
@@ -286,7 +287,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 createdOn = habit.createdOn?.unixTime,
                 countDays = if (habit.countDays) 1 else 0,
                 recordOnly = if (habit.recordOnly) 1 else 0,
-                freqUnit = habit.frequency.unit?.id
+                freqUnit = habit.frequency.unit?.id,
+                intervalMode = habit.intervalMode.id
             )
         }
 
@@ -310,6 +312,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.calendarPeriod = data.calendarPeriod != 0
             habit.countDays = data.countDays != 0
             habit.recordOnly = data.recordOnly != 0
+            habit.intervalMode = IntervalMode.fromId(data.intervalMode)
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
