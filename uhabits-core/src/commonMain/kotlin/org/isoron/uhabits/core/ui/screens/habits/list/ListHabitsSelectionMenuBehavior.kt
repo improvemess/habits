@@ -59,9 +59,9 @@ class ListHabitsSelectionMenuBehavior(
 
     fun onChangeCategory() {
         val selected = adapter.getSelected()
-        val current = selected.firstOrNull { it.category.isNotBlank() }?.category ?: ""
+        val current = selected.firstOrNull { it.categories.isNotEmpty() }?.primaryCategoryName ?: ""
         screen.showCategoryInput(current) { name ->
-            commandRunner.run(ChangeHabitCategoryCommand(habitList, selected, name))
+            commandRunner.run(ChangeHabitCategoryCommand(habitList, selected, listOfNotNull(habitList.categories.getOrCreate(name))))
             adapter.clearSelection()
         }
     }

@@ -24,7 +24,9 @@ data class Entry(
     val date: LocalDate,
     val value: Int,
     val notes: String = "",
-    val completed: Boolean = false
+    val completed: Boolean = false,
+    /** Minutes since midnight at which the habit was performed, or null if unknown. */
+    val timeOfDay: Int? = null
 ) {
     val formattedValue: String
         get() = when (value) {
@@ -37,6 +39,9 @@ data class Entry(
         }
 
     companion object {
+        /** Marker for "the user did not change the time of day" when saving an entry. */
+        const val TIME_UNCHANGED = -1
+
         /**
          * Value indicating that the habit is not applicable for this timestamp.
          */
@@ -66,12 +71,11 @@ data class Entry(
 
         fun nextToggleValue(
             value: Int,
-            isSkipEnabled: Boolean,
             isBeforeCreation: Boolean
         ): Int {
             return when (value) {
                 YES_AUTO -> YES_MANUAL
-                YES_MANUAL -> if (isSkipEnabled) SKIP else NO
+                YES_MANUAL -> NO
                 SKIP -> NO
                 NO -> if (isBeforeCreation) UNKNOWN else YES_MANUAL
                 UNKNOWN -> YES_MANUAL

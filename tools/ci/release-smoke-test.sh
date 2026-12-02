@@ -100,6 +100,14 @@ visible() {
         tr '>' '\n' < "$OUT/ui.xml" | grep -qE "(resource-id|text)=\"($1)\""
 }
 
+# Closes the keyboard if it is open (BACK would leave the screen if it was not).
+hide_keyboard() {
+    if $ADB shell dumpsys input_method | grep -q "mInputShown=true"; then
+        $ADB shell input keyevent KEYCODE_BACK
+        sleep 1
+    fi
+}
+
 # Legt eine Gewohnheit über den Editor an. Mit drittem Argument wird es als Ziel
 # eingetragen (Pflichtfeld bei messbaren Gewohnheiten).
 create_habit() {
@@ -110,8 +118,21 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
+        # The target field is below the fold (unit type, unit and step size come first) and the
+        # keyboard covers the lower part: scroll the fields until the target is on screen.
+        local size w h i
+        size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
+        w=${size%x*}
+        h=${size#*x}
+        for i in 1 2 3 4 5; do
+            visible "$PACKAGE:id/targetInput" && break
+            $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 12 / 100)) 300
+            sleep 1
+        done
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
     fi
+    # The save button gives way to the fields while the keyboard is open
+    hide_keyboard
     step "Speichern" "$PACKAGE:id/buttonSave" || return 1
     sleep 1
     if visible "$PACKAGE:id/buttonSave"; then
@@ -139,6 +160,26 @@ echo "::endgroup::"
 # 4. Zufällige Eingaben in der App (ohne Systemtasten, damit monkey die App
 #    nicht verlässt), in mehreren Runden mit verschiedenen Seeds.
 : > "$OUT/monkey.txt"
+
+# Counts the crashes of the app in a dump of the crash buffer and prints "<own> <framework>".
+# A crash is "framework" when none of its stack frames lies outside the Android platform, for
+# example the NullPointerException in ScrollCaptureViewSupport on Android 14: it is not ours to
+# fix. Frames of the app (also obfuscated ones, R8 renames them to short names) never start with
+# a platform package, so such a crash counts as "own".
+crash_counts() {
+    awk -v pkg="$PACKAGE" '
+        function flush() { if (mine) { if (own) o++; else f++ } mine = 0; own = 0 }
+        /AndroidRuntime: FATAL EXCEPTION/ { flush(); active = 1; next }
+        active && /AndroidRuntime: Process: / { mine = index($0, "Process: " pkg ",") > 0; next }
+        active && /AndroidRuntime:[ \t]+at / {
+            frame = $0
+            sub(/.*AndroidRuntime:[ \t]+at /, "", frame)
+            if (frame !~ /^(android|com\.android|java|javax|dalvik|libcore|sun)\./) own = 1
+        }
+        END { flush(); print o + 0, f + 0 }
+    ' "$1"
+}
+
 # monkey zieht mit Wischgesten vom oberen Rand die Schnelleinstellungen herunter
 # und tippt dann nur noch dort. Eine Schleife klappt sie während der Läufe zu.
 ( while true; do $ADB shell cmd statusbar collapse > /dev/null 2>&1; sleep 2; done ) &
@@ -154,19 +195,29 @@ for seed in $SEEDS; do
     tail -n 5 "$OUT/monkey-$seed.txt"
     echo "::endgroup::"
     if [ $monkey_status -ne 0 ] || grep -q "// CRASH" "$OUT/monkey-$seed.txt"; then
-        echo "::error::monkey hat mit Seed $seed einen Absturz der Release-APK gemeldet (siehe monkey-$seed.txt)."
-        status=1
+        $ADB logcat -d -b crash > "$OUT/crash.txt"
+        read -r own framework <<< "$(crash_counts "$OUT/crash.txt")"
+        if [ "$own" -eq 0 ] && [ "$framework" -gt 0 ]; then
+            echo "::warning::monkey stopped early with seed $seed: crash inside the Android framework, no frame of the app (see monkey-$seed.txt and crash.txt). Not counted as a failure."
+        else
+            echo "::error::monkey hat mit Seed $seed einen Absturz der Release-APK gemeldet (siehe monkey-$seed.txt)."
+            status=1
+        fi
     fi
 done
 kill $collapser 2> /dev/null
 
-# 5. Crash-Puffer: jede FATAL EXCEPTION der App ist ein Fehler.
+# 5. Crash buffer: every FATAL EXCEPTION of the app that runs through the app's own code is an
+#    error. A crash entirely inside the Android framework is only a warning.
 $ADB logcat -d -b crash > "$OUT/crash.txt"
 $ADB logcat -d > "$OUT/logcat.txt"
-if grep -q "Process: $PACKAGE" "$OUT/crash.txt"; then
+read -r own framework <<< "$(crash_counts "$OUT/crash.txt")"
+if [ "$own" -gt 0 ]; then
     echo "::error::Release-APK ist abgestürzt:"
     grep -A 30 "Process: $PACKAGE" "$OUT/crash.txt" | head -60
     status=1
+elif [ "$framework" -gt 0 ]; then
+    echo "::warning::$framework crash(es) inside the Android framework, no frame of the app (see crash.txt). Not counted as a failure."
 fi
 
 # Welche Bildschirme erreicht wurden, damit die Abdeckung sichtbar bleibt

@@ -21,7 +21,6 @@ package org.isoron.uhabits.notifications
 import android.app.AlertDialog
 import android.content.ContentUris
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.view.View
 import android.widget.AdapterView
 import android.widget.AdapterView.OnItemClickListener
@@ -37,6 +36,7 @@ import org.isoron.uhabits.core.ui.views.DarkTheme
 import org.isoron.uhabits.core.ui.views.LightTheme
 import org.isoron.uhabits.receivers.ReminderController
 import org.isoron.uhabits.utils.SystemUtils
+import org.isoron.uhabits.utils.is24HourTimeFormat
 import java.util.Calendar
 
 class SnoozeDelayPickerActivity : FragmentActivity(), OnItemClickListener {
@@ -92,7 +92,7 @@ class SnoozeDelayPickerActivity : FragmentActivity(), OnItemClickListener {
             },
             calendar[Calendar.HOUR_OF_DAY],
             calendar[Calendar.MINUTE],
-            DateFormat.is24HourFormat(this),
+            is24HourTimeFormat(this),
             androidColor
         )
         dialog.show(supportFragmentManager, "timePicker")

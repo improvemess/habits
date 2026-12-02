@@ -6,6 +6,8 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.views.CheatDaysCardPresenter
+import org.isoron.uhabits.core.ui.screens.habits.show.views.HistoryCardPresenter
+import org.isoron.uhabits.core.ui.views.HistoryChart
 import org.isoron.uhabits.core.ui.views.LightTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -195,5 +197,107 @@ class CheatDaysTest : BaseUnitTest() {
             .changedFrom(today.minus(30), CheatDayLevel.STRICT)
             .changedFrom(today, CheatDayLevel.BALANCED)
         assertEquals(3, ListHabitsPresenter.cardState(habit, 1, 5, cheatDayHistory = history).streak)
+    }
+
+    @Test
+    fun testBridgedUnitsListEveryUsedCheatDay() {
+        // Relaxed has two start cheat days: both misses in a row are bridged, the done day is not
+        val r = eval("x..x", CheatDayLevel.RELAXED)
+        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1)), BridgedUnit(LocalDate(2), LocalDate(2))), r.bridged)
+        assertTrue(LocalDate(2) in r.bridged[1])
+        assertFalse(LocalDate(3) in r.bridged[1])
+        // Display only: the number and the stock are the same as without the marker
+        assertEquals(2, r.count)
+        assertEquals(0, r.cheatDays)
+    }
+
+    @Test
+    fun testBridgedUnitsKeepEarlierUsesWhenTheStreakBreaksLater() {
+        // The miss on day 1 was bridged; the one on day 3 breaks the streak and is not bridged
+        val r = eval("x.x.", CheatDayLevel.BALANCED)
+        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), r.bridged)
+        val broken = eval("x..", CheatDayLevel.BALANCED)
+        assertFalse(broken.alive)
+        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), broken.bridged)
+    }
+
+    @Test
+    fun testNothingIsBridgedWithoutCheatDaysOrBeforeAStreak() {
+        assertTrue(eval("x.x", CheatDayLevel.STRICT).bridged.isEmpty())
+        assertTrue(eval("..x", CheatDayLevel.BALANCED).bridged.isEmpty())
+        assertTrue(eval("xxx", CheatDayLevel.BALANCED).bridged.isEmpty())
+    }
+
+    @Test
+    fun testBridgedWeekCoversTheWholeUnit() {
+        val units = listOf(
+            UnitOutcome(LocalDate(6), true, true, LocalDate(0)),
+            UnitOutcome(LocalDate(13), false, false, LocalDate(7)),
+            UnitOutcome(LocalDate(20), true, true, LocalDate(14))
+        )
+        val r = CheatDayEvaluator.evaluate(units, StreakUnit.WEEKS) { CheatDayLevel.BALANCED }
+        assertEquals(listOf(BridgedUnit(LocalDate(7), LocalDate(13))), r.bridged)
+        assertTrue(LocalDate(7) in r.bridged[0])
+        assertTrue(LocalDate(13) in r.bridged[0])
+        assertFalse(LocalDate(14) in r.bridged[0])
+    }
+
+    @Test
+    fun testBridgedWeekFromAHabit() {
+        val habit = fixtures.createEmptyHabit()
+        habit.frequency = Frequency(1, 7)
+        habit.streakUnit = StreakUnit.WEEKS
+        val today = getToday()
+        val firstWeekday = DayOfWeek.MONDAY
+        // A done week, a week without entries inside the streak, then a done week
+        habit.originalEntries.add(Entry(today.minus(21), Entry.YES_MANUAL))
+        habit.originalEntries.add(Entry(today.minus(7), Entry.YES_MANUAL))
+        habit.recompute()
+        val result = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, firstWeekday)
+        assertEquals(1, result.bridged.size)
+        // The whole unit is marked, not only its last day
+        assertEquals(6, result.bridged[0].start.daysUntil(result.bridged[0].end))
+    }
+
+    @Test
+    fun testLevelChangeNeverChangesPastMarkers() {
+        val units = units("x.x.x")
+        val strictLater = CheatDayEvaluator.evaluate(units, StreakUnit.DAYS) {
+            if (it.isNewerThan(LocalDate(2))) CheatDayLevel.STRICT else CheatDayLevel.BALANCED
+        }
+        // The miss on day 1 was judged by BALANCED and stays marked after the later change
+        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), strictLater.bridged)
+    }
+
+    @Test
+    fun testCardMarksBridgedDaysWithoutChangingTheStreak() {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        for (i in 0..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        val state = ListHabitsPresenter.cardState(habit, 1, 6)
+        // Newest day first: today ... today - 5
+        assertEquals(listOf(false, false, false, true, false, false), state.bridged)
+        assertEquals(9, state.streak)
+        // The marker is not a "zz" day
+        assertTrue(state.zz.isEmpty())
+        // Without cheat days nothing is bridged
+        val strict = CheatDayHistory().changedFrom(today.minus(30), CheatDayLevel.STRICT)
+        assertTrue(ListHabitsPresenter.cardState(habit, 1, 6, cheatDayHistory = strict).bridged.isEmpty())
+    }
+
+    @Test
+    fun testCalendarShowsBridgedDays() {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        for (i in 0..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        val series = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme()).series
+        // Without a history the default level applies and the miss is bridged
+        assertEquals(1, series.count { it == HistoryChart.Square.BRIDGED })
+        assertEquals(HistoryChart.Square.BRIDGED, series[3])
+        val strict = CheatDayHistory().changedFrom(today.minus(30), CheatDayLevel.STRICT)
+        val plain = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme(), strict).series
+        assertEquals(0, plain.count { it == HistoryChart.Square.BRIDGED })
     }
 }

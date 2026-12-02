@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
@@ -28,9 +29,11 @@ import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.tasks.ExportCSVTask
 import org.isoron.uhabits.core.tasks.Task
@@ -56,11 +59,13 @@ open class ListHabitsBehavior(
     open fun onEdit(habitId: Long, date: LocalDate, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
         val entry = habit.computedEntries.get(date)
-        if (habit.type == HabitType.NUMERICAL) {
+        if (habit.isNumerical) {
             val oldValue = entry.value.toDouble() / 1000
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date)) { newValue: Double, newNotes: String ->
-                val value = (newValue * 1000).roundToInt()
-                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes))
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
+                var value = (newValue * 1000).roundToInt()
+                // Midnight would read as "no time"; store one minute past it instead
+                if (habit.isTimeOfDay && value >= 0) value = timeOfDayForStorage(value / 1000, prefs.midnightDelayHours).coerceAtLeast(1) * 1000
+                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         } else {
             screen.showCheckmarkPopup(
@@ -68,9 +73,10 @@ open class ListHabitsBehavior(
                 entry.notes,
                 habit.color,
                 habit.isNegative,
-                habit.isUnknownAllowedOn(date)
-            ) { newValue: Int, newNotes: String ->
-                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, newValue, newNotes))
+                habit.isUnknownAllowedOn(date),
+                entry.timeOfDay
+            ) { newValue: Int, newNotes: String, newTime: Int? ->
+                commandRunner.run(CreateRepetitionCommand(habitList, habit, date, newValue, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         }
     }
@@ -81,6 +87,10 @@ open class ListHabitsBehavior(
      */
     open fun onIncrement(habitId: Long, date: LocalDate, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
+        if (habit.isTimeOfDay) {
+            incrementTimeOfDay(habit, date, x, y)
+            return
+        }
         if (habit.type != HabitType.NUMERICAL) return
         val entry = habit.computedEntries.get(date)
         val oldRaw = entry.value
@@ -88,11 +98,27 @@ open class ListHabitsBehavior(
         val step = if (habit.stepSize > 0) habit.stepSize else 1.0
         val newValue = oldValue + step
         commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes)
+            CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes, captureTime = prefs.saveTimeOfDay)
         )
-        screen.showIncrementUndo(newValue, habit.unit) {
+        screen.showIncrementUndo(newValue, habit.plainUnit) {
             commandRunner.run(CreateRepetitionCommand(habitList, habit, date, oldRaw, entry.notes))
         }
+    }
+
+    /**
+     * Double tap on a time-of-day habit: enters the current time for today. A day that already has a
+     * time, and any other day (the current time says nothing about it), opens the time picker instead,
+     * so a time is never replaced by accident and can always be changed afterwards (see #165).
+     */
+    private fun incrementTimeOfDay(habit: Habit, date: LocalDate, x: Float, y: Float) {
+        val entry = habit.computedEntries.get(date)
+        if (date != getToday() || entry.value > 0) {
+            onEdit(habit.id!!, date, x, y)
+            return
+        }
+        // Midnight would read as "no time"; store one minute past it instead
+        val minutes = timeOfDayForStorage(getTimeOfDay(), prefs.midnightDelayHours).coerceAtLeast(1)
+        commandRunner.run(CreateRepetitionCommand(habitList, habit, date, minutes * 1000, entry.notes))
     }
 
     open fun onExportCSV() {
@@ -123,13 +149,36 @@ open class ListHabitsBehavior(
         } else {
             null
         }
-        commandRunner.run(ReorderHabitCommand(habitList, habit, target, targetCategory))
+        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory)))
+    }
+
+    /** The "+" of a category header: starts the create flow with this category preselected (see #197). */
+    open fun onCreateHabitInCategory(category: String) {
+        screen.showCreateHabitInCategory(category)
     }
 
     open fun onRenameCategory(category: String) {
-        screen.showCategoryInput(category) { newCategory ->
-            commandRunner.run(RenameCategoryCommand(habitList, category, newCategory))
+        val existing = habitList.categories.getByName(category) ?: return
+        screen.showCategoryInput(existing.name) { newCategory ->
+            commandRunner.run(RenameCategoryCommand(habitList, existing, newCategory))
         }
+    }
+
+    /**
+     * Starts the two-step confirmation for deleting all data (#68). Nothing is deleted until the
+     * user has confirmed both dialogs.
+     */
+    open fun onDeleteAllData() {
+        screen.showDeleteAllDataIntro {
+            screen.showDeleteAllDataFinalConfirmation { deleteAllData() }
+        }
+    }
+
+    /** Irrevocably deletes all habits (with entries, notes, reminders, pauses) and all settings. */
+    open fun deleteAllData() {
+        habitList.removeAll()
+        prefs.clear()
+        screen.onAllDataDeleted()
     }
 
     open fun onRepairDB() {
@@ -162,7 +211,7 @@ open class ListHabitsBehavior(
     open fun onToggle(habitId: Long, date: LocalDate, value: Int, notes: String, x: Float, y: Float) {
         val habit = habitList.getById(habitId) ?: return
         commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, value, notes)
+            CreateRepetitionCommand(habitList, habit, date, value, notes, captureTime = prefs.saveTimeOfDay)
         )
     }
 
@@ -187,6 +236,10 @@ open class ListHabitsBehavior(
 
     interface Screen {
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        fun showCreateHabitInCategory(category: String)
+        fun showDeleteAllDataIntro(onContinue: () -> Unit)
+        fun showDeleteAllDataFinalConfirmation(onConfirmed: () -> Unit)
+        fun onAllDataDeleted()
         fun showHabitScreen(habitId: Long)
         fun showIntroScreen()
         fun showMessage(m: Message)
@@ -194,6 +247,9 @@ open class ListHabitsBehavior(
             value: Double,
             notes: String,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
+            isDuration: Boolean = false,
+            isTimeOfDay: Boolean = false,
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(
@@ -202,6 +258,7 @@ open class ListHabitsBehavior(
             color: PaletteColor,
             isNegative: Boolean = false,
             allowUnknown: Boolean = true,
+            timeOfDay: Int? = null,
             callback: CheckMarkDialogCallback
         )
         fun showSendBugReportToDeveloperScreen(log: String)

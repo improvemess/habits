@@ -29,7 +29,11 @@ import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
+import org.isoron.uhabits.core.models.Frequency
+import org.isoron.uhabits.core.models.IntervalMode
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -106,6 +110,79 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
             val oldest = habit.originalEntries.getKnown().minOfOrNull { it.date }
             if (oldest != null) assertEquals(oldest, habit.createdOn)
         }
+    }
+
+    @Test
+    fun testBackupKeepsYearlyFrequency() = runTest {
+        importBackup(
+            "update Habits set freq_num = 4, freq_den = 365, calendar_period = 1 " +
+                "where id = (select min(id) from Habits)"
+        )
+        val yearly = habitList.filter { it.frequency.isYearly }
+        assertEquals(1, yearly.size)
+        assertEquals(4, yearly[0].frequency.numerator)
+        assertTrue(yearly[0].calendarPeriod)
+    }
+
+    @Test
+    fun testBackupKeepsCountDays() = runTest {
+        importBackup("update Habits set count_days = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.countDays })
+    }
+
+    @Test
+    fun testBackupKeepsRecordOnly() = runTest {
+        importBackup("update Habits set record_only = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.recordOnly })
+    }
+
+    @Test
+    fun testBackupKeepsDurationUnit() = runTest {
+        importBackup("update Habits set unit_kind = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.unitKind == UnitKind.DURATION })
+    }
+
+    @Test
+    fun testOlderBackupKeepsOwnUnit() = runTest {
+        importBackup(null)
+        habitList.forEach { assertEquals(UnitKind.OWN, it.unitKind) }
+    }
+
+    @Test
+    fun testBackupKeepsPeriodUnit() = runTest {
+        importBackup("update Habits set freq_num = 3, freq_den = 14, freq_unit = 1 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.frequency == Frequency(3, 14, PeriodUnit.WEEK) })
+    }
+
+    @Test
+    fun testBackupKeepsIntervalMode() = runTest {
+        importBackup("update Habits set freq_num = 1, freq_den = 14, freq_unit = 0, interval_mode = 2 where id = (select min(id) from Habits)")
+        assertEquals(1, habitList.count { it.intervalMode == IntervalMode.FROM_LAST })
+        assertEquals(habitList.size() - 1, habitList.count { it.intervalMode == IntervalMode.NONE })
+    }
+
+    @Test
+    fun testOlderBackupHasNoIntervals() = runTest {
+        importBackup(null)
+        habitList.forEach { assertEquals(IntervalMode.NONE, it.intervalMode) }
+    }
+
+    @Test
+    fun testOlderBackupDerivesTheUnit() = runTest {
+        importBackup(null)
+        habitList.forEach { assertNull(it.frequency.unit) }
+    }
+
+    @Test
+    fun testOlderBackupHasTargets() = runTest {
+        importBackup(null)
+        habitList.forEach { assertFalse(it.recordOnly) }
+    }
+
+    @Test
+    fun testOlderBackupCountsNoDays() = runTest {
+        importBackup(null)
+        habitList.forEach { assertFalse(it.countDays) }
     }
 
     private suspend fun importBackup(sql: String?) {

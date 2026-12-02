@@ -82,20 +82,22 @@ class TickmateDBImporter(
             val habit = modelFactory.buildHabit()
             habit.name = name
             habit.description = description
-            habit.category = firstGroupName(db, id)
+            habit.categories = groupNames(db, id).mapNotNull { habitList.categories.getOrCreate(it) }
             habit.frequency = Frequency.DAILY
             habitList.add(habit)
             createCheckmarks(db, habit, id)
         }
     }
 
-    private fun firstGroupName(db: Database, trackId: Int): String {
-        return db.querySingle(
+    private fun groupNames(db: Database, trackId: Int): List<String> {
+        val names = mutableListOf<String>()
+        db.query(
             "select g.name from groups as g " +
                 "join track2groups as t2g on t2g._group_id = g._id " +
                 "where t2g._track_id = ? " +
-                "order by g.\"order\" asc, g._id asc limit 1",
+                "order by g.\"order\" asc, g._id asc",
             trackId.toString()
-        ) { it.getText(0) } ?: ""
+        ) { names.add(it.getText(0)) }
+        return names
     }
 }

@@ -72,6 +72,7 @@ class HabitCardView(
     private var sharedIcon: TextView
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
+    private var columnsDivider: View
 
     private var dataOffset = 0
     private var state: HabitCardViewState? = null
@@ -94,7 +95,11 @@ class HabitCardView(
             setPercentage(r.score.toFloat())
             setPrecision(1.0f / 16)
             setColor(c)
-            visibility = if (newState.showStreak) View.GONE else View.VISIBLE
+            visibility = when {
+                !r.hasTarget -> View.INVISIBLE
+                newState.showStreak -> View.GONE
+                else -> View.VISIBLE
+            }
         }
         streakFlame.apply {
             color = c
@@ -102,7 +107,11 @@ class HabitCardView(
             streak = r.streak
             unitLabel = context.getString(r.streakUnit.shortRes)
             isActive = r.streakDoneToday
-            visibility = if (newState.showStreak) View.VISIBLE else View.GONE
+            visibility = when {
+                !r.hasTarget -> View.INVISIBLE
+                newState.showStreak -> View.VISIBLE
+                else -> View.GONE
+            }
         }
         checkmarkPanel.visibility = when (r.isNumerical) {
             true -> View.GONE
@@ -112,7 +121,7 @@ class HabitCardView(
             true -> View.VISIBLE
             false -> View.GONE
         }
-        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation))
+        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation, r.bridged))
         numberPanel.setState(
             NumberPanelState(
                 r.checkmarks.map { it / 1000.0 },
@@ -122,7 +131,11 @@ class HabitCardView(
                 r.notes,
                 newState.buttonCount,
                 r.isNegative,
-                r.zz
+                r.zz,
+                !r.hasTarget,
+                r.isDuration,
+                r.bridged,
+                r.isTimeOfDay
             )
         )
         setSelected(newState.selected)
@@ -231,6 +244,12 @@ class HabitCardView(
             }
         }
 
+        // Clear edge between the name and the day columns (the header draws the same line).
+        columnsDivider = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(2f).toInt(), MATCH_PARENT)
+            setBackgroundColor(sres.getColor(R.attr.contrast40))
+        }
+
         innerFrame = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
@@ -241,6 +260,7 @@ class HabitCardView(
             addView(streakFlame)
             addView(label)
             addView(sharedIcon)
+            addView(columnsDivider)
             addView(checkmarkPanel)
             addView(numberPanel)
 

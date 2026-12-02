@@ -18,9 +18,15 @@
  */
 package org.isoron.uhabits.acceptance
 
+import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.assertion.ViewAssertions
+import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import org.hamcrest.CoreMatchers
 import org.isoron.uhabits.BaseUserInterfaceTest
+import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.LIST_HABITS
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.SELECT_HABIT_TYPE
@@ -85,6 +91,135 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickSave()
         verifyShowsScreen(LIST_HABITS)
         verifyDisplaysText(testName)
+        verifyDoesNotDisplayText("Build")
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldGoBackOneStepInCreateFlow() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        clickText("Build")
+        clickText("Yes or No")
+        verifyShowsScreen(EDIT_HABIT)
+
+        // Editor -> choice between yes/no and measurable
+        pressBack()
+        // The dialog window takes a moment to regain focus; Espresso fails otherwise (flaky).
+        device.waitForIdle()
+        Espresso.onView(ViewMatchers.withText("Yes or No"))
+            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        // The step 1 cards are hidden; "Build" itself stays on screen as the pill
+        verifyNotShown("Break")
+
+        // Choice between yes/no and measurable -> choice between build and quit
+        pressBack()
+        // The dialog window takes a moment to regain focus; Espresso fails otherwise (flaky).
+        device.waitForIdle()
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        verifyNotShown("Yes or No")
+
+        // First choice -> leaves the flow
+        pressBack()
+        // The dialog window takes a moment to regain focus; Espresso fails otherwise (flaky).
+        device.waitForIdle()
+        verifyShowsScreen(LIST_HABITS)
+        verifyDoesNotDisplayText("Build")
+    }
+
+    /** The two steps in the card design (#169): direction first, then the kind named in the pill. */
+    @Test
+    @Throws(Exception::class)
+    fun shouldOfferDirectionAndKindInCreateFlow() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        verifyDisplaysText("Build")
+        verifyDisplaysText("Break")
+        verifyDisplaysText("Record values")
+
+        // Break: yes/no or measurable, the pill names the direction, back returns to step 1
+        clickText("Break")
+        verifyDisplaysText("Yes or No")
+        verifyDisplaysText("Measurable")
+        // A habit to break has no time of day (the card is hidden, not removed)
+        verifyNotShown("Time of day")
+        Espresso.onView(ViewMatchers.withId(R.id.pill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Break")))
+        Espresso.onView(ViewMatchers.withId(R.id.buttonBack)).perform(ViewActions.click())
+        device.waitForIdle()
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        verifyNotShown("Yes or No")
+
+        // Build and measurable: the editor header shows both
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.headerPill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Build · Measurable")))
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateDurationHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Reading")
+        clickText("Own unit")
+        clickText("Duration (h:mm)")
+        Espresso.onView(ViewMatchers.withId(R.id.targetHours))
+            .perform(ViewActions.replaceText("1"))
+        Espresso.onView(ViewMatchers.withId(R.id.targetMinutes))
+            .perform(ViewActions.replaceText("30"), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        // The detail view shows the target as h:mm
+        clickText("Reading")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("1:30")
+    }
+
+    /** Third kind next to yes/no and measurable, for habits to build only (#165). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateTimeOfDayHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        clickText("Build")
+        clickText("Time of day")
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.headerPill))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Build · Time of day")))
+        typeName("Get up")
+        // New habits start as "at the latest"
+        verifyDisplaysText("At the latest")
+        // The time is chosen with a time picker, which starts at 6:00
+        clickText("Set time")
+        clickText("Done")
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        // The detail view shows the target time as h:mm
+        clickText("Get up")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("6:00")
+    }
+
+    /** Hidden (GONE) views stay in the hierarchy, so doesNotExist() does not apply. */
+    private fun verifyNotShown(text: String) {
+        Espresso.onView(ViewMatchers.withText(text))
+            .check(ViewAssertions.matches(CoreMatchers.not(ViewMatchers.isDisplayed())))
     }
 
     @Test

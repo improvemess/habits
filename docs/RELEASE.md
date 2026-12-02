@@ -29,9 +29,9 @@ Only the release deploy key (`RELEASE_DEPLOY_KEY`) may bypass these rules. The r
 
 ## 2. Release pull request `dev → main`
 
-1. Open a pull request from `dev` into `main`, titled `chore(release): dev → main`. The check *Validate PR title* only accepts pull requests from `dev` with a title starting with `chore(release): `, because the title becomes the merge commit and would otherwise count towards the version.
+1. The workflow *Release PR* (`.github/workflows/release-pr.yml`) opens the pull request from `dev` into `main` automatically, titled `chore(release): dev → main`, whenever `dev` is ahead of `main` (it runs on every push to `dev` and keeps the existing open PR instead of creating a duplicate). It needs the repository secret `RELEASE_PR_TOKEN` (a fine-grained PAT with `Pull requests: write` and `Contents: read` on this repo); the default `GITHUB_TOKEN` cannot be used because pull requests it opens do not trigger other workflows, so *Validate PR title* and *Quality gate* would never run. Without the secret, open the pull request by hand instead.
 2. Wait for *Quality gate*.
-3. Merge with **Create a merge commit** (the only method allowed on `main`). Do not squash: semantic-release needs the individual commits from `dev`.
+3. Merge with **Create a merge commit** (the only method allowed on `main`). Do not squash: semantic-release needs the individual commits from `dev`. Merging stays manual on purpose: it's the last checkpoint before a signed release build.
 
 ## 3. What happens automatically
 
@@ -46,7 +46,7 @@ The workflow *Release* (`.github/workflows/release.yml`) runs on every push to `
 
 | Build | Key | Where |
 |---|---|---|
-| Releases (GitHub) | Release key, alias `habits`, SHA-256 in `tools/release/release-cert.sha256` | Secrets `LOOP_KEY_STORE_BASE64` (keystore, base64), `LOOP_KEY_PASSWORD`, `LOOP_STORE_PASSWORD`; the workflow decodes the keystore, passes its path as `LOOP_KEY_STORE` and sets `LOOP_KEY_ALIAS=habits` itself |
+| Releases (GitHub) | Release key, alias `habits`, SHA-256 in `tools/release/release-cert.sha256` | Secrets `LOOP_KEY_STORE_BASE64` (keystore, base64), `LOOP_KEY_PASSWORD`, `LOOP_STORE_PASSWORD`; the workflow decodes the keystore, passes its path as `LOOP_KEY_STORE`; `tools/release/prepare.sh` sets `LOOP_KEY_ALIAS=habits` (not in the workflow: semantic-release would mask the value in the release notes) |
 | Debug APKs (CI) | Fixed debug key | Secret `DEBUG_KEYSTORE_BASE64` |
 | F-Droid, local `assembleRelease` | none (unsigned) | Without `LOOP_KEY_*`, Gradle builds an unsigned release APK |
 

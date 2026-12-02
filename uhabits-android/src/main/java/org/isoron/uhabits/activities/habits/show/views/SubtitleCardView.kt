@@ -25,15 +25,16 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.habits.edit.formatFrequency
 import org.isoron.uhabits.activities.habits.list.views.toShortString
 import org.isoron.uhabits.core.models.DueDays
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.ui.screens.habits.show.views.SubtitleCardState
 import org.isoron.uhabits.databinding.ShowHabitSubtitleBinding
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.toFormattedString
+import org.isoron.uhabits.utils.toText
 
 class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(context, attrs) {
 
@@ -51,21 +52,24 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
     fun setState(state: SubtitleCardState) {
         val reminder = state.reminder
         val fixed = state.fixedWeekdays
-        binding.frequencyLabel.text = if (fixed != null) {
-            DueDays.toWeekdayList(fixed).toFormattedString(context)
-        } else {
-            formatFrequency(state.frequency.numerator, state.frequency.denominator, resources)
-        }
+        binding.frequencyLabel.text = state.schedule.toText(
+            resources,
+            fixed?.let { DueDays.toWeekdayList(it).toFormattedString(context) }
+        )
         binding.reminderLabel.text = if (reminder != null) {
             formatTime(context, reminder.hour, reminder.minute)
         } else {
             resources.getString(R.string.reminder_off)
         }
-        binding.targetText.text = "${state.targetValue.toShortString()} ${state.unit}"
+        binding.targetText.text = if (state.isDuration) {
+            DurationFormat.format(state.targetValue)
+        } else {
+            "${state.targetValue.toShortString()} ${state.unit}"
+        }
 
         binding.targetIcon.visibility = View.VISIBLE
         binding.targetText.visibility = View.VISIBLE
-        if (state.isNumerical) {
+        if (state.isNumerical && state.hasTarget) {
             binding.targetIcon.text = when (state.targetType) {
                 NumericalHabitType.AT_LEAST -> resources.getString(R.string.fa_arrow_circle_up)
                 else -> resources.getString(R.string.fa_arrow_circle_down)
@@ -74,6 +78,10 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
             binding.targetIcon.visibility = View.GONE
             binding.targetText.visibility = View.GONE
         }
+        // Without a target there is no frequency to show either (see #166)
+        val frequencyVisibility = if (state.hasTarget) View.VISIBLE else View.GONE
+        binding.frequencyIcon.visibility = frequencyVisibility
+        binding.frequencyLabel.visibility = frequencyVisibility
         binding.categoryLabel.text = state.category
         binding.categoryRow.visibility = if (state.category.isBlank()) {
             View.GONE

@@ -83,6 +83,13 @@ class HistoryChartTest {
     }
 
     @Test
+    fun testClickBeforeFirstDrawIsIgnored() {
+        view.onClick(20.0, 46.0)
+        view.onLongClick(20.0, 46.0)
+        verifyNoMoreCalls(dateClickedListener)
+    }
+
+    @Test
     fun testClick() = runTest {
         assertRenders(400, 200, "$base/base.png", view)
 

@@ -84,6 +84,13 @@ class NumberButtonViewTest : BaseViewTest() {
     }
 
     @Test
+    fun testRender_bridgedByCheatDay() {
+        // An empty day saved by a cheat day shows the outlined check instead of the value (see #180)
+        view.setState(NumberButtonState(color, 0.0, false, units, "", bridged = true))
+        assertRenders(view, "$PATH/render_bridged.png")
+    }
+
+    @Test
     fun testRender_belowThreshold() {
         view.setState(NumberButtonState(color, 99.0, false, units, ""))
         assertRenders(view, "$PATH/render_below.png")

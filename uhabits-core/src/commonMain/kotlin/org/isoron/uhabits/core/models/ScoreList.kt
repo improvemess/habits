@@ -72,14 +72,15 @@ class ScoreList {
         computedEntries: EntryList,
         from: LocalDate,
         to: LocalDate,
-        calendarPeriod: Boolean = false
+        calendarPeriod: Boolean = false,
+        anchor: LocalDate? = null
     ) {
         map.clear()
         // Calendar week or month: the counting starts over on the first day of every period
         val firstWeekday = getFirstWeekday()
         // (measurable habits keep their rolling score, only their completion follows the week mode)
-        val isMonthly = frequency.denominator == 30 || frequency.denominator == 31
-        val restartsPeriodically = calendarPeriod && !isNumerical && (frequency.denominator == 7 || isMonthly)
+        val restartsPeriodically = calendarPeriod && !isNumerical && frequency.hasCalendarChoice
+        val grid = PeriodGrid(frequency.period, frequency.periodCount, anchor ?: from, firstWeekday)
         var rollingSum = 0.0
         var numerator = frequency.numerator
         var denominator = frequency.denominator
@@ -101,7 +102,7 @@ class ScoreList {
             val offset = values.size - i - 1
             val value = values[offset]
             val date = from.plus(i)
-            val startsPeriod = if (isMonthly) date.day == 1 else date.startOfWeek(firstWeekday) == date
+            val startsPeriod = grid.startOf(date) == date
             if (restartsPeriodically && startsPeriod) {
                 window.clear()
                 rollingSum = 0.0

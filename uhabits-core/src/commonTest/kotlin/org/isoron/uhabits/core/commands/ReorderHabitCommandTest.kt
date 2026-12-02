@@ -36,9 +36,9 @@ class ReorderHabitCommandTest : BaseUnitTest() {
         habitList.add(c)
         habitList.add(d)
 
-        ReorderHabitCommand(habitList, d, ReorderTarget.Before(a), "").run()
-        ReorderHabitCommand(habitList, b, ReorderTarget.After(c), "").run()
-        ReorderHabitCommand(habitList, c, ReorderTarget.Before(a), "").run()
+        ReorderHabitCommand(habitList, d, ReorderTarget.Before(a), null).run()
+        ReorderHabitCommand(habitList, b, ReorderTarget.After(c), null).run()
+        ReorderHabitCommand(habitList, c, ReorderTarget.Before(a), null).run()
 
         assertEquals(d, habitList.getByPosition(0))
         assertEquals(c, habitList.getByPosition(1))

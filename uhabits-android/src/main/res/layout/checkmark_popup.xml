@@ -43,6 +43,13 @@
         android:text=""
         android:textSize="@dimen/smallTextSize" />
 
+    <TextView
+        android:id="@+id/timeBtn"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center"
+        android:textSize="@dimen/smallTextSize" />
+
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/booleanButtons"
         android:layout_width="match_parent"
@@ -56,11 +63,6 @@
             android:id="@+id/yesBtn"
             style="@style/CheckmarkPopupBtn"
             android:text="@string/fa_check" />
-
-        <TextView
-            android:id="@+id/skipBtn"
-            style="@style/CheckmarkPopupBtn"
-            android:text="@string/fa_skipped" />
 
         <TextView
             android:id="@+id/noBtn"
@@ -93,15 +95,59 @@
             android:textAlignment="center"
             android:textSize="@dimen/smallTextSize" />
 
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/durationInput"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="2"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <androidx.appcompat.widget.AppCompatEditText
+                android:id="@+id/hours"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/transparent"
+                android:hint="@string/duration_hours_hint"
+                android:inputType="number"
+                android:selectAllOnFocus="true"
+                android:textAlignment="center"
+                android:textSize="@dimen/smallTextSize" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:text=":"
+                android:textSize="@dimen/smallTextSize" />
+
+            <androidx.appcompat.widget.AppCompatEditText
+                android:id="@+id/minutes"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/transparent"
+                android:hint="@string/duration_minutes_hint"
+                android:inputType="number"
+                android:selectAllOnFocus="true"
+                android:textAlignment="center"
+                android:textSize="@dimen/smallTextSize" />
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <TextView
+            android:id="@+id/timeValueBtn"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="2"
+            android:gravity="center"
+            android:textSize="@dimen/smallTextSize"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/saveBtn"
             style="@style/NumericalPopupBtn"
             android:text="@string/save" />
-
-        <TextView
-            android:id="@+id/skipBtnNumber"
-            style="@style/NumericalPopupBtn"
-            android:text="@string/skip_day" />
 
         <TextView
             android:id="@+id/unknownBtnNumber"

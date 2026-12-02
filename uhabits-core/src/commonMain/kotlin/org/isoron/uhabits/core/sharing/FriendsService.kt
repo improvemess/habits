@@ -24,9 +24,11 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 
 /** Result of [FriendsService.accept]. */
@@ -163,7 +165,7 @@ class FriendsService(
         habit.name = meta.name
         habit.description = meta.description
         habit.color = PaletteColor(meta.color)
-        habit.frequency = Frequency(meta.frequencyNumerator, meta.frequencyDenominator)
+        habit.frequency = Frequency(meta.frequencyNumerator, meta.frequencyDenominator, meta.frequencyUnit?.let { PeriodUnit.fromId(it) })
         habit.type = if (meta.habitType == HabitEvent.Type.NUMERICAL) HabitType.NUMERICAL else HabitType.YES_NO
         habit.unit = meta.unit
         meta.target?.let { habit.targetValue = it }
@@ -173,6 +175,9 @@ class FriendsService(
         }
         habit.negativeSince = meta.negativeSince
         habit.calendarPeriod = meta.calendarPeriod
+        habit.countDays = meta.countDays
+        habit.recordOnly = meta.recordOnly
+        habit.intervalMode = IntervalMode.fromId(meta.intervalMode)
         for (pause in meta.pauses) habit.pauses.add(Pause(pause.start, pause.end))
         for ((date, value) in store.entries(friendShare.id)) {
             if (date >= meta.historyStart) habit.originalEntries.add(Entry(date, value))

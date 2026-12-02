@@ -29,10 +29,13 @@ import dev.mokkery.verify
 import kotlinx.coroutines.test.runTest
 import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.getToday
+import org.isoron.platform.time.setTimeOfDay
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import kotlin.test.BeforeTest
@@ -40,6 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import dev.mokkery.verify.VerifyMode.Companion.not as notCalled
 
 class ListHabitsBehaviorTest : BaseUnitTest() {
     private val dirFinder: ListHabitsBehavior.DirFinder = mock()
@@ -78,16 +82,16 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     fun testOnEdit() {
         val today = getToday()
         every {
-            screen.showNumberPopup(any(), any(), any(), any())
+            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any())
         } calls { args ->
-            capturedPicker = args.arg<NumberPickerCallback>(3)
+            capturedPicker = args.arg<NumberPickerCallback>(6)
             Unit
         }
         behavior.onEdit(habit2.id!!, today, 0f, 0f)
         verify {
-            screen.showNumberPopup(0.1, "", false, any())
+            screen.showNumberPopup(0.1, "", false, null, false, false, any())
         }
-        capturedPicker!!.onNumberPicked(100.0, "")
+        capturedPicker!!.onNumberPicked(100.0, "", Entry.TIME_UNCHANGED)
         assertEquals(100000, habit2.computedEntries.get(today).value)
     }
 
@@ -162,13 +166,13 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testReorderHabit_crossCategory() {
         habitList.primaryOrder = HabitList.Order.BY_POSITION
-        habit1.category = "A"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("A"))
         habit1.position = 0
-        habit2.category = "B"
+        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("B"))
         habit2.position = 1
         habitList.update(listOf(habit1, habit2))
         behavior.reorderHabit(habit2.id!!, habit1.id!!, true, "A")
-        assertEquals("A", habit2.category)
+        assertEquals("A", habit2.primaryCategoryName)
         assertEquals(habit2, habitList.getByPosition(0))
         assertEquals(habit1, habitList.getByPosition(1))
     }
@@ -176,20 +180,27 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testReorderHabit_refIdNull_categoryOnly() {
         habitList.primaryOrder = HabitList.Order.BY_POSITION
-        habit1.category = "A"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("A"))
         habit1.position = 0
-        habit2.category = "B"
+        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("B"))
         habit2.position = 1
         habitList.update(listOf(habit1, habit2))
         behavior.reorderHabit(habit2.id!!, null, false, "A")
-        assertEquals("A", habit2.category)
+        assertEquals("A", habit2.primaryCategoryName)
         assertEquals(habit1, habitList.getByPosition(0))
         assertEquals(habit2, habitList.getByPosition(1))
     }
 
     @Test
+    fun testOnCreateHabitInCategory_opensCreateFlowWithTheCategory() {
+        every { screen.showCreateHabitInCategory(any()) } returns Unit
+        behavior.onCreateHabitInCategory("Health")
+        verify { screen.showCreateHabitInCategory("Health") }
+    }
+
+    @Test
     fun testOnRenameCategory() {
-        habit1.category = "Old"
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Old"))
         var callback: ((String) -> Unit)? = null
         every {
             screen.showCategoryInput(any(), any())
@@ -200,7 +211,45 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         }
         behavior.onRenameCategory("Old")
         callback!!.invoke("New")
-        assertEquals("New", habit1.category)
+        assertEquals("New", habit1.primaryCategoryName)
+    }
+
+    @Test
+    fun testOnDeleteAllData_deletesNothingBeforeBothConfirmations() {
+        var introContinue: (() -> Unit)? = null
+        var finalConfirm: (() -> Unit)? = null
+        every { screen.showDeleteAllDataIntro(any()) } calls { args ->
+            introContinue = args.arg<() -> Unit>(0)
+            Unit
+        }
+        every { screen.showDeleteAllDataFinalConfirmation(any()) } calls { args ->
+            finalConfirm = args.arg<() -> Unit>(0)
+            Unit
+        }
+        every { screen.onAllDataDeleted() } returns Unit
+        every { prefs.clear() } returns Unit
+
+        behavior.onDeleteAllData()
+        assertEquals(2, habitList.size())
+        assertTrue(finalConfirm == null)
+
+        introContinue!!.invoke()
+        assertEquals(2, habitList.size())
+        verify(notCalled) { prefs.clear() }
+
+        finalConfirm!!.invoke()
+        assertEquals(0, habitList.size())
+        verify { prefs.clear() }
+        verify { screen.onAllDataDeleted() }
+    }
+
+    @Test
+    fun testDeleteAllData_removesEntriesAndPauses() {
+        every { screen.onAllDataDeleted() } returns Unit
+        every { prefs.clear() } returns Unit
+        assertFalse(habit1.originalEntries.getKnown().isEmpty())
+        behavior.deleteAllData()
+        assertTrue(habitList.isEmpty)
     }
 
     @Test
@@ -250,5 +299,93 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
             y = 0f
         )
         assertFalse(habit1.isCompletedToday())
+    }
+
+    private fun timeHabit(): Habit {
+        val habit = fixtures.createEmptyHabit()
+        habit.type = HabitType.TIME_OF_DAY
+        habit.targetType = NumericalHabitType.AT_MOST
+        habit.targetValue = 7 * 60.0
+        every { prefs.midnightDelayHours } returns 0
+        habitList.add(habit)
+        return habit
+    }
+
+    @Test
+    fun testDoubleTapEntersTheCurrentTimeOfDay() {
+        val habit = timeHabit()
+        setTimeOfDay(6 * 60 + 40)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        assertEquals(400_000, habit.computedEntries.get(getToday()).value)
+        assertTrue(habit.isCompletedToday())
+    }
+
+    @Test
+    fun testDoubleTapOnADayWithATimeOpensThePicker() {
+        val habit = timeHabit()
+        habit.originalEntries.add(Entry(getToday(), 400_000))
+        habit.recompute()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        verify { screen.showNumberPopup(400.0, "", false, null, true, true, any()) }
+        // The entered time stays
+        assertEquals(400_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testDoubleTapOnAPastDayOpensThePicker() {
+        val habit = timeHabit()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onIncrement(habit.id!!, getToday().minus(1), 0f, 0f)
+        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any()) }
+        assertEquals(Entry.UNKNOWN, habit.computedEntries.get(getToday().minus(1)).value)
+    }
+
+    @Test
+    fun testDoubleTapAfterMidnightBelongsToThePreviousDayWhenTheDayIsExtended() {
+        val habit = timeHabit()
+        habit.targetValue = 25 * 60.0
+        every { prefs.midnightDelayHours } returns 3
+        setTimeOfDay(30)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        // 00:30 is stored as 24:30
+        assertEquals(1470_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testDoubleTapAfterMidnightStaysWhenTheDayIsNotExtended() {
+        val habit = timeHabit()
+        every { prefs.midnightDelayHours } returns 0
+        setTimeOfDay(30)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        assertEquals(30_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testPickedTimeAfterMidnightIsStoredPastTwentyFourHours() {
+        val habit = timeHabit()
+        habit.targetValue = 24 * 60.0
+        every { prefs.midnightDelayHours } returns 3
+        every { prefs.saveTimeOfDay } returns false
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { args ->
+            args.arg<NumberPickerCallback>(6).onNumberPicked(30.0, "", null)
+            Unit
+        }
+        behavior.onEdit(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(1470_000, habit.computedEntries.get(getToday()).value)
+        // 24:30 is later than the target of 24:00, 23:00 is not
+        assertFalse(habit.isCompletedToday())
     }
 }

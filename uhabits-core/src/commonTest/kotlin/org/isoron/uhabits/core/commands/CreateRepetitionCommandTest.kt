@@ -20,12 +20,15 @@ package org.isoron.uhabits.core.commands
 
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
+import org.isoron.platform.time.setTimeOfDay
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class CreateRepetitionCommandTest : BaseUnitTest() {
     private lateinit var command: CreateRepetitionCommand
@@ -54,5 +57,44 @@ class CreateRepetitionCommandTest : BaseUnitTest() {
     @Test
     fun testDefaultSource() {
         assertEquals(EntrySource.APP, command.source)
+    }
+
+    @Test
+    fun testCapturesCurrentTimeForToday() {
+        setTimeOfDay(14 * 60 + 30)
+        CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "", captureTime = true).run()
+        assertEquals(14 * 60 + 30, habit.originalEntries.get(today).timeOfDay)
+    }
+
+    @Test
+    fun testDoesNotCaptureWhenDisabledOrForPastDays() {
+        setTimeOfDay(600)
+        CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "").run()
+        assertNull(habit.originalEntries.get(today).timeOfDay)
+        val yesterday = today.minus(1)
+        CreateRepetitionCommand(habitList, habit, yesterday, Entry.YES_MANUAL, "", captureTime = true).run()
+        assertNull(habit.originalEntries.get(yesterday).timeOfDay)
+    }
+
+    @Test
+    fun testExplicitTimeWinsAndSurvivesNoteEdits() {
+        setTimeOfDay(600)
+        CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "", timeOfDay = 75).run()
+        assertEquals(75, habit.originalEntries.get(today).timeOfDay)
+        CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "note", captureTime = true).run()
+        assertEquals(75, habit.originalEntries.get(today).timeOfDay)
+    }
+
+    @Test
+    fun testTimeIsClearedWhenNoLongerPerformed() {
+        setTimeOfDay(600)
+        CreateRepetitionCommand(habitList, habit, today, Entry.YES_MANUAL, "", captureTime = true).run()
+        CreateRepetitionCommand(habitList, habit, today, Entry.NO, "", captureTime = true).run()
+        assertNull(habit.originalEntries.get(today).timeOfDay)
+    }
+
+    @AfterTest
+    fun resetTime() {
+        setTimeOfDay(null)
     }
 }

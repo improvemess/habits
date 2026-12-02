@@ -115,6 +115,9 @@ object ListHabitsPresenter {
             color = habit.color,
             unit = habit.unit,
             isNumerical = habit.isNumerical,
+            hasTarget = habit.hasTarget,
+            isDuration = habit.isDuration,
+            isTimeOfDay = habit.isTimeOfDay,
             isNegative = habit.isNegative,
             archived = habit.isArchived,
             score = score,
@@ -122,7 +125,13 @@ object ListHabitsPresenter {
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
             zz = zzStates(habit, dateFrom, today),
-            category = habit.category,
+            // A relapse of a habit to quit stays visible in red, so only regular habits are marked
+            bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
+                emptyList()
+            } else {
+                entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
+            },
+            category = habit.primaryCategoryName,
             streak = streak,
             streakUnit = streakUnit,
             streakDoneToday = streakDoneToday,
@@ -142,6 +151,11 @@ data class HabitCardState(
     val color: PaletteColor,
     val unit: String,
     val isNumerical: Boolean,
+    /** False for measurable habits that only record values (see #166): no score, streak or goal color. */
+    val hasTarget: Boolean = true,
+    /** Values are minutes and shown as h:mm (see #167). */
+    val isDuration: Boolean = false,
+    val isTimeOfDay: Boolean = false,
     val isNegative: Boolean = false,
     val archived: Boolean,
     val score: Double,
@@ -150,6 +164,8 @@ data class HabitCardState(
     val notes: List<String>,
     /** Per day: whether it is shown as "zz" (see [ZzState]); empty if no day is. */
     val zz: List<ZzState> = emptyList(),
+    /** Per day: a missed day (or unit) that a cheat day bridged, shown with an outlined check (see #180); empty if none is. */
+    val bridged: List<Boolean> = emptyList(),
     /** Per day: lies before the creation day of the habit; empty when it has none (see #70). */
     val beforeCreation: List<Boolean> = emptyList(),
     val category: String,
@@ -230,14 +246,13 @@ internal fun countPerformedDays(habit: Habit, from: LocalDate, to: LocalDate): I
 internal fun countStreak(habit: Habit, from: LocalDate, to: LocalDate, unit: StreakUnit): Int {
     if (unit == StreakUnit.DAYS) return countPerformedDays(habit, from, to)
     val calendar = EntryList.isCalendarPeriod(habit.effectiveFrequency, habit.calendarPeriod)
-    val den = habit.effectiveFrequency.denominator
-    val matchesGoal = (unit == StreakUnit.WEEKS && den == 7) || (unit == StreakUnit.MONTHS && (den == 30 || den == 31))
+    val matchesGoal = StreakUnit.matchesGoal(habit.effectiveFrequency, unit)
     if (matchesGoal && !calendar) {
         // Only full weeks or months count, also with the days the goal filled in: 6 check marks in a
         // row of a "3 times per week" goal span about 10 days, which is one week, not two. The one
         // exception is a goal that was just reached while the streak is shorter than a period (the
         // rest of its period still lies in the future): that is already 1.
-        val periodLength = if (unit == StreakUnit.WEEKS) 7 else 30
+        val periodLength = unit.days
         val fullPeriods = (from.daysUntil(to) + 1) / periodLength
         val goalReached = countPerformedDays(habit, from, to) >= maxOf(1, habit.effectiveFrequency.numerator)
         return maxOf(fullPeriods, if (goalReached) 1 else 0)

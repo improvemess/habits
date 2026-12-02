@@ -96,7 +96,8 @@ open class EntryList {
         originalEntries: EntryList,
         frequency: Frequency,
         isNumerical: Boolean,
-        calendarPeriod: Boolean = false
+        calendarPeriod: Boolean = false,
+        anchor: LocalDate? = null
     ) {
         clear()
         val original = originalEntries.getKnown()
@@ -104,7 +105,7 @@ open class EntryList {
             original.forEach { add(it) }
             densifyWithUnknownPlaceholders(original)
         } else if (isCalendarPeriod(frequency, calendarPeriod)) {
-            val intervals = buildCalendarIntervals(frequency, original, getFirstWeekday())
+            val intervals = buildCalendarIntervals(frequency, original, getFirstWeekday(), anchor ?: original.lastOrNull()?.date)
             val computed = buildEntriesFromInterval(original, intervals)
             computed.filter { it.value != UNKNOWN || it.notes.isNotEmpty() }.forEach { add(it) }
         } else {
@@ -133,7 +134,7 @@ open class EntryList {
      * habit.
      *
      * For boolean habits, an entry is completed when its value is neither NO nor UNKNOWN. For
-     * numerical habits, completion is evaluated per period (day, week, or month, depending on the
+     * numerical habits, completion is evaluated per period (day, week, month or year, depending on the
      * frequency): the sum of the clamped values of the entries in the period is compared against
      * the period target, which is reduced by the number of skipped days.
      */
@@ -143,26 +144,30 @@ open class EntryList {
         isNumerical: Boolean,
         targetType: NumericalHabitType,
         targetValue: Double,
-        calendarPeriod: Boolean = false
+        calendarPeriod: Boolean = false,
+        anchor: LocalDate? = null
     ) {
-        if (isNumerical && hasCalendarChoice(frequency) && !calendarPeriod) {
+        if (isNumerical && frequency.denominator > 1 && !isCalendarPeriod(frequency, calendarPeriod)) {
             recomputeRollingCompletion(frequency, targetType, targetValue)
         } else if (isNumerical) {
-            val firstWeekday = getFirstWeekday()
             val denominator = frequency.denominator
-            val periodLength = when {
-                denominator <= 1 -> 1
-                denominator <= 7 -> 7
-                else -> 30
-            }
+            val grid = PeriodGrid(
+                frequency.period,
+                frequency.periodCount,
+                anchor ?: getKnown().lastOrNull()?.date ?: getToday(),
+                getFirstWeekday()
+            )
             val dailyTarget = targetValue / denominator
+            // A single calendar week, month or year scales the target by its length; n periods
+            // ("2 weeks") keep the target of the whole period.
+            val periodLength = if (frequency.periodCount > 1) denominator else frequency.period.days
             val baseTarget = if (denominator == periodLength) targetValue else dailyTarget * periodLength
 
             val periods = getKnown().groupBy {
-                periodStart(it.date, firstWeekday, frequency)
+                grid.startOf(it.date)
             }.toMutableMap()
             val today = getToday()
-            val todayPeriodStart = periodStart(today, firstWeekday, frequency)
+            val todayPeriodStart = grid.startOf(today)
             if (!periods.containsKey(todayPeriodStart)) {
                 periods[todayPeriodStart] = emptyList()
             }
@@ -231,12 +236,6 @@ open class EntryList {
         if (snapshot.none { it.date == today } && isMet(today)) {
             add(Entry(today, Entry.UNKNOWN, completed = true))
         }
-    }
-
-    private fun periodStart(date: LocalDate, firstWeekday: DayOfWeek, frequency: Frequency): LocalDate = when {
-        frequency.denominator <= 1 -> date
-        frequency.denominator <= 7 -> date.startOfWeek(firstWeekday)
-        else -> date.startOfMonth()
     }
 
     private fun clampedValue(entry: Entry): Int {
@@ -353,7 +352,7 @@ open class EntryList {
                 } else {
                     YES_AUTO
                 }
-                result[offset] = Entry(entry.date, value, entry.notes)
+                result[offset] = Entry(entry.date, value, entry.notes, timeOfDay = entry.timeOfDay)
             }
 
             return result
@@ -384,36 +383,36 @@ open class EntryList {
             }
         }
 
-        private fun isWeekly(frequency: Frequency) = frequency.denominator == 7
-
-        private fun isMonthly(frequency: Frequency) = frequency.denominator == 30 || frequency.denominator == 31
-
-        /** Weekly and monthly goals can be counted per rolling period or per calendar period. */
-        fun hasCalendarChoice(frequency: Frequency) = isWeekly(frequency) || isMonthly(frequency)
+        /** Weekly, monthly and yearly goals (also per n periods) count per rolling or per calendar period. */
+        fun hasCalendarChoice(frequency: Frequency) = frequency.hasCalendarChoice
 
         fun isCalendarPeriod(frequency: Frequency, calendarPeriod: Boolean) =
             calendarPeriod && hasCalendarChoice(frequency)
 
         /**
-         * Builds one interval per calendar week (starting on [firstWeekday]) or calendar month in
-         * which the goal was reached by manual checkmarks. The interval covers the whole period, so
-         * that its days without a checkmark count as done. [entries] must be sorted newest-first.
+         * Builds one interval per calendar period (n weeks, months or years, see [PeriodGrid]; weeks
+         * start on [firstWeekday]) in which the goal was reached by manual checkmarks. The interval
+         * covers the whole period, so that its days without a checkmark count as done. [entries]
+         * must be sorted newest-first. [anchor] fixes the periods for n > 1; without it the oldest
+         * entry is used.
          */
         fun buildCalendarIntervals(
             freq: Frequency,
             entries: List<Entry>,
-            firstWeekday: DayOfWeek
+            firstWeekday: DayOfWeek,
+            anchor: LocalDate? = null
         ): ArrayList<Interval> {
             val intervals = arrayListOf<Interval>()
-            entries.filter { it.value == YES_MANUAL }
-                .groupBy { if (isMonthly(freq)) it.date.startOfMonth() else it.date.startOfWeek(firstWeekday) }
+            val manual = entries.filter { it.value == YES_MANUAL }
+            if (manual.isEmpty()) return intervals
+            val grid = PeriodGrid(freq.period, freq.periodCount, anchor ?: manual.minOf { it.date }, firstWeekday)
+            manual.groupBy { grid.startOf(it.date) }
                 .toList()
                 .sortedByDescending { it.first }
                 .forEach { (start, checks) ->
                     if (checks.size >= freq.numerator) {
                         val newest = checks.maxOf { it.date }
-                        val length = if (isMonthly(freq)) start.monthLength else 7
-                        intervals.add(Interval(start, newest, start.plus(length - 1)))
+                        intervals.add(Interval(start, newest, grid.endOf(start)))
                     }
                 }
             return intervals
@@ -431,7 +430,7 @@ open class EntryList {
                 val begin = filtered[i].date
                 val center = filtered[i - num + 1].date
                 var size = den
-                if (den == 30 || den == 31) {
+                if (freq.isMonthly) {
                     size = if (begin.day == begin.monthLength) {
                         begin.plus(1).monthLength
                     } else {

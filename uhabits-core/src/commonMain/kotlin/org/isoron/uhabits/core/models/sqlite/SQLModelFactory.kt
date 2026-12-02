@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.models.sqlite
 
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.EntryRepository
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.database.PauseRepository
@@ -37,6 +38,7 @@ class SQLModelFactory(
     val habitRepository = HabitRepository(database)
     val entryRepository = EntryRepository(database)
     val pauseRepository = PauseRepository(database)
+    val categoryRepository = CategoryRepository(database)
 
     override fun buildOriginalEntries() = SQLiteEntryList(entryRepository)
     override fun buildPauseList() = SQLitePauseList(pauseRepository)
