@@ -64,6 +64,14 @@ data class HabitSnapshot(
     val negativeSince: LocalDate? = null,
     /** Weekly goals count per calendar week instead of per rolling 7 days. */
     val calendarPeriod: Boolean = false,
+    /** Measurable goals count the days that reach the target per day instead of one sum per period. */
+    val countDays: Boolean = false,
+    /** Measurable habit without a target: only values are recorded. */
+    val recordOnly: Boolean = false,
+    /** [PeriodUnit] id when it differs from what the denominator stands for, see [Frequency.unit]. */
+    val frequencyUnit: Int? = null,
+    /** [IntervalMode] id: 0 for the plain frequency, see [Habit.intervalMode]. */
+    val intervalMode: Int = 0,
     /** Paused periods; their titles are private and left out. */
     val pauses: List<PausePeriod> = emptyList()
 )

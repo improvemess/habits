@@ -51,6 +51,7 @@ import org.isoron.uhabits.core.ui.views.Theme
 data class ShowHabitState(
     val title: String = "",
     val isNumerical: Boolean = false,
+    val hasTarget: Boolean = true,
     val color: PaletteColor = PaletteColor(1),
     val cheatDays: CheatDaysCardState,
     val subtitle: SubtitleCardState,
@@ -100,7 +101,9 @@ class ShowHabitPresenter(
             return ShowHabitState(
                 title = habit.name,
                 color = habit.color,
-                isNumerical = habit.isNumerical,
+                // The target card sums values per period, which a time of day cannot do (see #165)
+                isNumerical = habit.isNumerical && !habit.isTimeOfDay,
+                hasTarget = habit.hasTarget,
                 theme = theme,
                 pauses = habit.pauses.getAll().filter { !it.end.isOlderThan(getToday()) },
                 cheatDays = CheatDaysCardPresenter.buildState(
@@ -143,7 +146,8 @@ class ShowHabitPresenter(
                 history = HistoryCardPresenter.buildState(
                     habit = habit,
                     firstWeekday = preferences.firstWeekday,
-                    theme = theme
+                    theme = theme,
+                    cheatDayHistory = preferences.cheatDayHistory
                 ),
                 bar = BarCardPresenter.buildState(
                     habit = habit,

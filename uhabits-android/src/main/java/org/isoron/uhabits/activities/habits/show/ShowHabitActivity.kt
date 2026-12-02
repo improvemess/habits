@@ -236,6 +236,9 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             value: Double,
             notes: String,
             allowUnknown: Boolean,
+            timeOfDay: Int?,
+            isDuration: Boolean,
+            isTimeOfDay: Boolean,
             callback: NumberPickerCallback
         ) {
             val dialog = NumberDialog()
@@ -243,8 +246,11 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putDouble("value", value)
                 putString("notes", notes)
                 putBoolean("allowUnknown", allowUnknown)
+                putInt("timeOfDay", timeOfDay ?: -1)
+                putBoolean("isDuration", isDuration)
+                putBoolean("isTimeOfDay", isTimeOfDay)
             }
-            dialog.onToggle = { v, n -> callback.onNumberPicked(v, n) }
+            dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "numberDialog")
         }
 
@@ -254,6 +260,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             color: PaletteColor,
             isNegative: Boolean,
             allowUnknown: Boolean,
+            timeOfDay: Int?,
             callback: CheckMarkDialogCallback
         ) {
             val theme = view.currentTheme()
@@ -264,8 +271,9 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putString("notes", notes)
                 putBoolean("negative", isNegative)
                 putBoolean("allowUnknown", allowUnknown)
+                putInt("timeOfDay", timeOfDay ?: -1)
             }
-            dialog.onToggle = { v, n -> callback.onNotesSaved(v, n) }
+            dialog.onToggle = { v, n, t -> callback.onNotesSaved(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "checkmarkDialog")
         }
 

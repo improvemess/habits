@@ -27,6 +27,9 @@ import org.isoron.platform.io.format
 abstract class HabitList : Iterable<Habit> {
     open val observable: ModelObservable = ModelObservable()
 
+    /** All categories habits can be filed under (see #196). */
+    abstract val categories: CategoryList
+
     open var filter: HabitMatcher = HabitMatcher(isArchivedAllowed = true)
         internal set
 
@@ -200,11 +203,11 @@ abstract class HabitList : Iterable<Habit> {
                 numerator.toString(),
                 denominator.toString(),
                 habit.color.toCsvColor(),
-                if (habit.isNumerical) habit.unit else "",
+                if (habit.isNumerical) habit.plainUnit else "",
                 if (habit.isNumerical) habit.targetType.name else "",
                 if (habit.isNumerical) format("%.1f", habit.targetValue) else "",
                 habit.isArchived.toString(),
-                habit.category
+                habit.categories.joinToString(", ") { it.name }
             )
             sb.append(csvLine(cols))
         }

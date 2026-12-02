@@ -23,6 +23,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.TruncateField
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.countRelapses
@@ -44,7 +45,8 @@ data class BarCardState(
     val redParts: List<Double> = emptyList(),
     /** Per entry: numbers above the bar, in the bar color and in red. Empty means the value. */
     val labels: List<String> = emptyList(),
-    val redLabels: List<String> = emptyList()
+    val redLabels: List<String> = emptyList(),
+    val isDuration: Boolean = false
 )
 
 class BarCardPresenter(
@@ -104,18 +106,20 @@ class BarCardPresenter(
                 boolSpinnerPosition = boolSpinnerPosition,
                 redParts = redParts,
                 labels = labels,
-                redLabels = redLabels
+                redLabels = redLabels,
+                isDuration = habit.isDuration
             )
         }
 
         /** The limit that applies to one bucket (day, week, month, quarter or year) starting at [date]. */
         private fun limitFor(habit: Habit, field: TruncateField, date: LocalDate): Double {
-            val denominator = habit.effectiveFrequency.denominator
+            val denominator = habit.valuePeriodDays
             val daily = habit.targetValue / denominator
             return when {
                 field == TruncateField.DAY && denominator <= 1 -> habit.targetValue
                 field == TruncateField.WEEK_NUMBER && denominator == 7 -> habit.targetValue
                 field == TruncateField.MONTH && denominator == 30 -> habit.targetValue
+                field == TruncateField.YEAR && denominator == Frequency.YEAR_DAYS -> habit.targetValue
                 else -> daily * when (field) {
                     TruncateField.DAY -> 1
                     TruncateField.WEEK_NUMBER -> 7

@@ -49,6 +49,10 @@ data class SharedHabitMetadata(
     val negativeSince: LocalDate? = null,
     /** Weekly goals count per calendar week instead of per rolling 7 days. */
     val calendarPeriod: Boolean = false,
+    val countDays: Boolean = false,
+    val recordOnly: Boolean = false,
+    val frequencyUnit: Int? = null,
+    val intervalMode: Int = 0,
     /** Paused periods (without their private titles). */
     val pauses: List<PausePeriod> = emptyList()
 ) {
@@ -60,6 +64,8 @@ data class SharedHabitMetadata(
             color = snapshot.color,
             frequencyNumerator = snapshot.frequencyNumerator,
             frequencyDenominator = snapshot.frequencyDenominator,
+            frequencyUnit = snapshot.frequencyUnit,
+            intervalMode = snapshot.intervalMode,
             habitType = snapshot.habitType,
             unit = snapshot.unit,
             target = snapshot.target,
@@ -67,6 +73,8 @@ data class SharedHabitMetadata(
             historyStart = historyStart,
             negativeSince = snapshot.negativeSince,
             calendarPeriod = snapshot.calendarPeriod,
+            countDays = snapshot.countDays,
+            recordOnly = snapshot.recordOnly,
             pauses = snapshot.pauses
         )
     }
@@ -154,6 +162,8 @@ object SharePayloads {
             color = metadata.color,
             freqNum = metadata.frequencyNumerator,
             freqDen = metadata.frequencyDenominator,
+            freqUnit = metadata.frequencyUnit,
+            intervalMode = metadata.intervalMode.takeIf { it != 0 },
             type = metadata.habitType.name,
             unit = metadata.unit,
             target = metadata.target,
@@ -161,6 +171,8 @@ object SharePayloads {
             historyStart = metadata.historyStart.toCSVString(),
             negativeSince = metadata.negativeSince?.toCSVString(),
             calendarPeriod = if (metadata.calendarPeriod) true else null,
+            countDays = if (metadata.countDays) true else null,
+            recordOnly = if (metadata.recordOnly) true else null,
             pauses = metadata.pauses.takeIf { it.isNotEmpty() }?.map {
                 PauseV1(it.start.toCSVString(), it.end.toCSVString())
             }
@@ -179,6 +191,8 @@ object SharePayloads {
             color = m.color,
             frequencyNumerator = m.freqNum,
             frequencyDenominator = m.freqDen,
+            frequencyUnit = m.freqUnit,
+            intervalMode = m.intervalMode ?: 0,
             habitType = HabitEvent.Type.valueOf(m.type),
             unit = m.unit,
             target = m.target,
@@ -186,6 +200,8 @@ object SharePayloads {
             historyStart = parseDate(m.historyStart),
             negativeSince = m.negativeSince?.let { parseDate(it) },
             calendarPeriod = m.calendarPeriod == true,
+            countDays = m.countDays == true,
+            recordOnly = m.recordOnly == true,
             pauses = m.pauses.orEmpty().map { pause ->
                 val start = parseDate(pause.start)
                 val end = parseDate(pause.end)
@@ -260,6 +276,10 @@ object SharePayloads {
         // Optional since the start of v1; omitted for normal habits.
         val negativeSince: String? = null,
         val calendarPeriod: Boolean? = null,
+        val countDays: Boolean? = null,
+        val recordOnly: Boolean? = null,
+        val freqUnit: Int? = null,
+        val intervalMode: Int? = null,
         val pauses: List<PauseV1>? = null
     )
 

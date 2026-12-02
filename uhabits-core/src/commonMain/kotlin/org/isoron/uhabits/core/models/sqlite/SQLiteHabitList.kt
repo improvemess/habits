@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.models.sqlite
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.Synchronized
 import org.isoron.platform.time.LocalDate
+import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.DueDays
@@ -29,11 +30,14 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.memory.MemoryHabitList
 
@@ -43,7 +47,9 @@ import org.isoron.uhabits.core.models.memory.MemoryHabitList
 @Inject
 class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
     private val repository: HabitRepository = (modelFactory as SQLModelFactory).habitRepository
-    private val list: MemoryHabitList = MemoryHabitList()
+    private val categoryRepository: CategoryRepository = (modelFactory as SQLModelFactory).categoryRepository
+    override val categories: SQLiteCategoryList = SQLiteCategoryList(categoryRepository)
+    private val list: MemoryHabitList = MemoryHabitList(categories)
     private var loaded = false
 
     private fun loadRecords() {
@@ -51,11 +57,13 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         loaded = true
         list.removeAll()
         val records = repository.findAll()
+        val links = categoryRepository.findLinks()
         var shouldRebuildOrder = false
         for ((expectedPosition, rec) in records.withIndex()) {
             if (rec.position != expectedPosition) shouldRebuildOrder = true
             val h = modelFactory.buildHabit()
             copyTo(rec, h)
+            h.categories = (links[h.id] ?: emptyList()).mapNotNull { categories.getById(it) }
             (h.originalEntries as SQLiteEntryList).habitId = h.id
             (h.pauses as SQLitePauseList).habitId = h.id
             list.add(h)
@@ -71,6 +79,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         val data = copyFrom(habit)
         val id = repository.insert(data)
         habit.id = id
+        saveCategories(habit)
         (habit.originalEntries as SQLiteEntryList).habitId = id
         (habit.pauses as SQLitePauseList).habitId = id
         list.add(habit)
@@ -132,6 +141,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
     @Synchronized
     private fun rebuildOrder() {
         val records = repository.findAll()
+        val links = categoryRepository.findLinks()
         for ((pos, r) in records.withIndex()) {
             if (r.position != pos) {
                 r.position = pos
@@ -146,6 +156,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         list.remove(h)
         h.originalEntries.clear()
         h.pauses.clear()
+        categoryRepository.deleteLinksByHabit(h.id!!)
         repository.delete(h.id!!)
         rebuildOrder()
         observable.notifyListeners()
@@ -157,6 +168,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         repository.execSQL("delete from habits")
         repository.execSQL("delete from repetitions")
         repository.execSQL("delete from HabitPauses")
+        categories.removeAll()
         observable.notifyListeners()
     }
 
@@ -239,6 +251,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         for (h in habits) {
             val data = copyFrom(h)
             repository.update(data)
+            saveCategories(h)
         }
         observable.notifyListeners()
     }
@@ -248,8 +261,17 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         observable.notifyListeners()
     }
 
+    /** Stores the category links of [habit]; categories that were not saved yet are added first. */
+    private fun saveCategories(habit: Habit) {
+        habit.categories = habit.categories.map { c ->
+            if (c.id != null) c else categories.getByName(c.name) ?: c.also { categories.add(it) }
+        }.distinct()
+        categoryRepository.setLinks(habit.id!!, habit.categories.map { it.id!! })
+    }
+
     @Synchronized
     fun reload() {
+        categories.reload()
         loaded = false
     }
 
@@ -273,14 +295,18 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 targetValue = habit.targetValue,
                 targetType = habit.targetType.value,
                 unit = habit.unit,
+                unitKind = habit.unitKind.id,
                 uuid = habit.uuid,
-                category = habit.category,
                 stepSize = habit.stepSize,
                 negativeSince = habit.negativeSince?.unixTime,
                 calendarPeriod = if (habit.calendarPeriod) 1 else 0,
                 streakUnit = habit.streakUnit?.id ?: StreakUnit.AUTO_ID,
                 dueDays = habit.dueDays.encode(),
-                createdOn = habit.createdOn?.unixTime
+                createdOn = habit.createdOn?.unixTime,
+                countDays = if (habit.countDays) 1 else 0,
+                recordOnly = if (habit.recordOnly) 1 else 0,
+                freqUnit = habit.frequency.unit?.id,
+                intervalMode = habit.intervalMode.id
             )
         }
 
@@ -288,19 +314,22 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.id = data.id
             habit.name = data.name
             habit.description = data.description
-            habit.frequency = Frequency(data.freqNum, data.freqDen)
+            habit.frequency = Frequency(data.freqNum, data.freqDen, data.freqUnit?.let { PeriodUnit.fromId(it) })
             habit.color = PaletteColor(data.color)
             habit.isArchived = data.archived != 0
             habit.type = HabitType.fromInt(data.type)
             habit.targetType = NumericalHabitType.fromInt(data.targetType)
             habit.targetValue = data.targetValue
             habit.unit = data.unit
+            habit.unitKind = UnitKind.fromId(data.unitKind)
             habit.position = data.position
             habit.uuid = data.uuid
-            habit.category = data.category
             habit.stepSize = data.stepSize
             habit.negativeSince = data.negativeSince?.let { LocalDate.fromUnixTime(it) }
             habit.calendarPeriod = data.calendarPeriod != 0
+            habit.countDays = data.countDays != 0
+            habit.recordOnly = data.recordOnly != 0
+            habit.intervalMode = IntervalMode.fromId(data.intervalMode)
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }

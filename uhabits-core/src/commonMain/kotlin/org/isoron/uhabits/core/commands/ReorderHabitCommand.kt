@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.core.commands
 
+import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 
@@ -31,10 +32,14 @@ data class ReorderHabitCommand(
     val habitList: HabitList,
     val habit: Habit,
     val target: ReorderTarget?,
-    val category: String
+    val category: Category?
 ) : Command {
     override fun run() {
-        habit.category = category
+        if (category == null) {
+            habit.categories = emptyList()
+        } else if (category !in habit.categories) {
+            habit.categories = listOf(category)
+        }
         when (target) {
             is ReorderTarget.Before -> habitList.moveBefore(habit, target.ref)
             is ReorderTarget.After -> habitList.moveAfter(habit, target.ref)

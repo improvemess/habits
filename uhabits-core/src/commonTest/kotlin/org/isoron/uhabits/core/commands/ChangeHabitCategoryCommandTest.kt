@@ -27,6 +27,8 @@ class ChangeHabitCategoryCommandTest : BaseUnitTest() {
 
     @Test
     fun testExecute() {
+        habitList.categories.getOrCreate("Apple")
+        habitList.categories.getOrCreate("Zebra")
         val a = fixtures.createEmptyHabit("A", PaletteColor(1), 0)
         val b = fixtures.createEmptyHabit("B", PaletteColor(2), 1, "Zebra")
         val c = fixtures.createEmptyHabit("C", PaletteColor(3), 2, "Apple")
@@ -38,16 +40,16 @@ class ChangeHabitCategoryCommandTest : BaseUnitTest() {
         assertEquals(c, habitList.getByPosition(1))
         assertEquals(b, habitList.getByPosition(2))
 
-        ChangeHabitCategoryCommand(habitList, listOf(b), "Apple").run()
+        ChangeHabitCategoryCommand(habitList, listOf(b), listOf(habitList.categories.getByName("Apple")!!)).run()
 
-        assertEquals("Apple", b.category)
+        assertEquals(listOf("Apple"), b.categories.map { it.name })
         assertEquals(a, habitList.getByPosition(0))
         assertEquals(b, habitList.getByPosition(1))
         assertEquals(c, habitList.getByPosition(2))
 
-        ChangeHabitCategoryCommand(habitList, listOf(c), "").run()
+        ChangeHabitCategoryCommand(habitList, listOf(c), emptyList()).run()
 
-        assertEquals("", c.category)
+        assertEquals(emptyList<String>(), c.categories.map { it.name })
         assertEquals(a, habitList.getByPosition(0))
         assertEquals(c, habitList.getByPosition(1))
         assertEquals(b, habitList.getByPosition(2))

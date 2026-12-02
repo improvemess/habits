@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.ui.screens.habits.show.views
 
 import org.isoron.platform.time.TruncateField
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.countSkippedDays
@@ -35,6 +36,7 @@ data class TargetCardState(
     val intervals: List<Int> = listOf(),
     /** One flag per row: the value is over the limit of a habit the user wants to quit. */
     val exceeded: List<Boolean> = listOf(),
+    val isDuration: Boolean = false,
     val theme: Theme
 )
 
@@ -106,8 +108,8 @@ class TargetCardPresenter {
             val monthsInQuarter = 3
             val monthsInYear = 12
 
-            val denominator = habit.effectiveFrequency.denominator
-            val dailyTarget = habit.targetValue / habit.effectiveFrequency.denominator
+            val denominator = habit.valuePeriodDays
+            val dailyTarget = habit.targetValue / denominator
 
             var targetToday = dailyTarget
             var targetThisWeek = when (denominator) {
@@ -125,6 +127,7 @@ class TargetCardPresenter {
                 else -> dailyTarget * daysInQuarter
             }
             var targetThisYear = when (denominator) {
+                Frequency.YEAR_DAYS -> habit.targetValue
                 30 -> habit.targetValue * monthsInYear
                 7 -> habit.targetValue * weeksInYear
                 else -> dailyTarget * daysInYear
@@ -167,6 +170,7 @@ class TargetCardPresenter {
                 } else {
                     emptyList()
                 },
+                isDuration = habit.isDuration,
                 theme = theme
             )
         }

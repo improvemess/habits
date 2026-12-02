@@ -30,6 +30,7 @@ import android.view.MotionEvent
 import android.view.View
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
@@ -38,6 +39,7 @@ import org.isoron.uhabits.utils.InterfaceUtils.getDimension
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.drawNotesIndicator
 import org.isoron.uhabits.utils.getFontAwesome
+import org.isoron.uhabits.utils.sp
 import org.isoron.uhabits.utils.sres
 import java.text.DecimalFormat
 
@@ -48,7 +50,14 @@ data class NumberButtonState(
     val units: String,
     val notes: String,
     val isNegative: Boolean = false,
-    val zz: ZzState = ZzState.NONE
+    val zz: ZzState = ZzState.NONE,
+    /** Habit without a target: a value is shown in the habit color, there is no goal to reach. */
+    val recordOnly: Boolean = false,
+    val isDuration: Boolean = false,
+    /** An empty day that a cheat day bridged: shown with the outlined check instead of the value (see #180). */
+    val bridged: Boolean = false,
+    /** A time of day: an empty day shows a dash instead of 0 (see #165). */
+    val isTimeOfDay: Boolean = false
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -155,11 +164,43 @@ class NumberButtonView(
             mediumContrast = sres.getColor(R.attr.contrast60)
         }
 
+        /** The outlined check of a day that a cheat day bridged, like in the checkmark button (see #180). */
+        private fun drawBridged(canvas: Canvas) {
+            val check = resources.getString(R.string.fa_check)
+            val paint = TextPaint().apply {
+                typeface = getFontAwesome()
+                isAntiAlias = true
+                textAlign = Paint.Align.CENTER
+                textSize = sp(13.0f)
+                color = state.color
+                strokeWidth = 5f
+                style = Paint.Style.STROKE
+            }
+            rect.set(0f, 0f, width.toFloat(), height.toFloat())
+            rect.offset(0f, 0.5f * em)
+            canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
+            paint.color = sres.getColor(R.attr.cardBgColor)
+            paint.style = Paint.Style.FILL
+            canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
+            drawNotesIndicator(
+                pNotesIndicator = pNotesIndicator,
+                canvas = canvas,
+                color = state.color,
+                size = em,
+                notes = state.notes
+            )
+        }
+
         fun draw(canvas: Canvas) {
+            if (state.bridged && state.value <= 0.0 && state.value != Entry.SKIP.toDouble() / 1000) {
+                drawBridged(canvas)
+                return
+            }
             val isZz = state.zz != ZzState.NONE && state.value == Entry.SKIP.toDouble() / 1000
             val activeColor = when {
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrast
                 state.isNegative && !state.completed && state.value > 0.0 -> NEGATIVE_RED
+                state.recordOnly && state.value > 0.0 -> state.color
                 state.completed -> state.color
                 // A day without entry and an entry reset to 0 look the same
                 state.value <= 0.0 -> lowContrast
@@ -184,26 +225,50 @@ class NumberButtonView(
                     typeface = getFontAwesome()
                 }
 
-                state.value >= 0 -> {
-                    label = state.value.toShortString()
+                state.value > 0 || (state.value == 0.0 && !state.isTimeOfDay) -> {
+                    label = if (state.isDuration) DurationFormat.format(state.value) else state.value.toShortString()
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
 
                 else -> {
-                    label = "0"
+                    label = if (state.isTimeOfDay) "–" else "0"
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
             }
 
+            // Marker at the upper right of the number: cross when a limit is exceeded,
+            // check mark when a goal is reached (so it is visible without color)
+            val isNumber = !isZz && state.value >= 0 && state.value != Entry.SKIP.toDouble() / 1000
+            val marker: String? = when {
+                !isNumber -> null
+                state.isNegative && !state.completed && state.value > 0.0 -> resources.getString(R.string.fa_times)
+                !state.isNegative && state.completed && state.value > 0.0 -> resources.getString(R.string.fa_check)
+                else -> null
+            }
+            val markerPaint = TextPaint(pNumber).apply {
+                this.typeface = getFontAwesome()
+                this.textSize = 0.75f * dim(R.dimen.smallerTextSize)
+                textAlign = Paint.Align.LEFT
+            }
+
             pNumber.textSize = textSize
-            pNumber.color = activeColor
             pNumber.typeface = typeface
+            // The number is centered, so it must fit into half the width together with the marker:
+            // shrink it instead of cutting it off
+            val markerSpace = if (marker != null) markerPaint.measureText(marker) + 0.15f * em else 0f
+            val maxHalfWidth = width * 0.5f - 0.1f * em
+            while (pNumber.textSize > 0.6f * textSize &&
+                pNumber.measureText(label) / 2f + markerSpace > maxHalfWidth
+            ) {
+                pNumber.textSize = pNumber.textSize * 0.95f
+            }
+            pNumber.color = activeColor
             pUnit.color = activeColor
 
             // A "zz" day shows only the "zz", centered and without the unit
-            if (state.units.isBlank() || isZz) {
+            if (state.units.isBlank() || state.isDuration || isZz) {
                 // Draw number without units
                 rect.set(0f, 0f, width.toFloat(), height.toFloat())
                 rect.offset(0f, 0.5f * em)
@@ -223,19 +288,14 @@ class NumberButtonView(
                 canvas.drawText(trimmedUnits, rect.centerX(), rect.centerY(), pUnit)
             }
 
-            if (state.isNegative && !state.completed && state.value > 0.0) {
-                // Small cross at the upper right of the exceeded number
-                val crossPaint = TextPaint(pNumber).apply {
-                    this.typeface = getFontAwesome()
-                    this.textSize = 0.75f * dim(R.dimen.smallerTextSize)
-                    textAlign = Paint.Align.LEFT
-                }
+            if (marker != null) {
                 val numberWidth = pNumber.measureText(label)
+                markerPaint.color = activeColor
                 canvas.drawText(
-                    resources.getString(R.string.fa_times),
+                    marker,
                     width / 2f + numberWidth / 2f + 0.15f * em,
                     height / 2f - 0.55f * em,
-                    crossPaint
+                    markerPaint
                 )
             }
 

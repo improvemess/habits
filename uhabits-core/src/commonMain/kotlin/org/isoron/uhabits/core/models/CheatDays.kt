@@ -26,7 +26,7 @@ import org.isoron.platform.time.LocalDate
  * (day, week or month) is missed: the streak survives, but the number does not grow. Cheat days are
  * earned by done units, up to [cap]; a new streak starts with [startCheatDays].
  *
- * [earnEvery] holds the number of done units that earn one cheat day, for days, weeks and months.
+ * [earnEvery] holds the number of done units that earn one cheat day, for days, weeks, months and years.
  */
 enum class CheatDayLevel(
     val id: Int,
@@ -35,11 +35,11 @@ enum class CheatDayLevel(
     private val earnEvery: List<Int>
 ) {
     /** No cheat days: a miss breaks the streak. */
-    STRICT(0, 0, 0, listOf(0, 0, 0)),
+    STRICT(0, 0, 0, listOf(0, 0, 0, 0)),
 
-    BALANCED(1, 1, 2, listOf(14, 4, 3)),
+    BALANCED(1, 1, 2, listOf(14, 4, 3, 1)),
 
-    RELAXED(2, 2, 3, listOf(7, 3, 2));
+    RELAXED(2, 2, 3, listOf(7, 3, 2, 1));
 
     /** Done units that earn one cheat day in [unit]; 0 if the level has no cheat days. */
     fun earnEvery(unit: StreakUnit): Int = earnEvery[unit.id]
@@ -101,7 +101,12 @@ data class CheatDayHistory(val changes: List<CheatDayChange> = emptyList()) {
 }
 
 /** What happened in one due unit. Units that were not due are left out. */
-data class UnitOutcome(val date: LocalDate, val done: Boolean, val counts: Boolean)
+data class UnitOutcome(val date: LocalDate, val done: Boolean, val counts: Boolean, val start: LocalDate = date)
+
+/** A due unit (a day, or a whole week, month or year) that a cheat day bridged: [start]..[end], inclusive. */
+data class BridgedUnit(val start: LocalDate, val end: LocalDate) {
+    operator fun contains(date: LocalDate): Boolean = !date.isOlderThan(start) && !date.isNewerThan(end)
+}
 
 /**
  * Result of walking through the due units: the streak [count] (only units with [UnitOutcome.counts]),
@@ -116,7 +121,9 @@ data class CheatDayResult(
     val used: Boolean,
     val cheatDays: Int,
     val atRisk: Boolean,
-    val untilNext: Int? = null
+    val untilNext: Int? = null,
+    /** Every unit a cheat day was used on, oldest first. Display only: these units never count (see #180). */
+    val bridged: List<BridgedUnit> = emptyList()
 )
 
 object CheatDayEvaluator {
@@ -134,6 +141,7 @@ object CheatDayEvaluator {
         var count = 0
         var alive = false
         var used = false
+        val bridged = mutableListOf<BridgedUnit>()
         var cheatDays = 0
         var progress = 0
         var level: CheatDayLevel? = null
@@ -164,6 +172,7 @@ object CheatDayEvaluator {
                 if (cheatDays > 0) {
                     cheatDays--
                     used = true
+                    bridged.add(BridgedUnit(outcome.start, outcome.date))
                 } else {
                     alive = false
                     used = false
@@ -172,7 +181,7 @@ object CheatDayEvaluator {
                 }
             }
         }
-        val current = level ?: return CheatDayResult(0, false, false, 0, false)
+        val current = level ?: return CheatDayResult(0, false, false, 0, false, bridged = bridged)
         val every = current.earnEvery(unit)
         val untilNext = if (alive && every > 0 && cheatDays < current.cap) every - progress else null
         return CheatDayResult(
@@ -181,7 +190,8 @@ object CheatDayEvaluator {
             used = used && alive,
             cheatDays = if (alive) cheatDays else 0,
             atRisk = alive && cheatDays == 0 && current.cap > 0,
-            untilNext = untilNext
+            untilNext = untilNext,
+            bridged = bridged
         )
     }
 
@@ -213,15 +223,15 @@ object CheatDayEvaluator {
             }
             return result
         }
-        val den = habit.effectiveFrequency.denominator
-        val matchesGoal = (unit == StreakUnit.WEEKS && den == 7) || (unit == StreakUnit.MONTHS && (den == 30 || den == 31))
+        val matchesGoal = StreakUnit.matchesGoal(habit.effectiveFrequency, unit)
         val goal = maxOf(1, habit.effectiveFrequency.numerator)
         for ((start, end) in periodsOf(habit, unit, first, today, firstWeekday, matchesGoal)) {
             val last = if (end.isNewerThan(today)) today else end
             var performed = 0
             var completed = 0
             var missed = 0
-            var day = if (start.isOlderThan(first)) first else start
+            val unitStart = if (start.isOlderThan(first)) first else start
+            var day = unitStart
             while (!day.isNewerThan(last)) {
                 val entry = habit.computedEntries.get(day)
                 if (entry.value != Entry.SKIP) {
@@ -233,9 +243,9 @@ object CheatDayEvaluator {
             val done = if (matchesGoal) performed >= goal else missed == 0 && completed > 0
             val over = !end.isNewerThan(today)
             if (done) {
-                result.add(UnitOutcome(last, true, true))
+                result.add(UnitOutcome(last, true, true, unitStart))
             } else if (over && (completed + missed) > 0) {
-                result.add(UnitOutcome(last, false, false))
+                result.add(UnitOutcome(last, false, false, unitStart))
             }
         }
         return result
@@ -256,14 +266,22 @@ object CheatDayEvaluator {
     ): List<Pair<LocalDate, LocalDate>> {
         val periods = mutableListOf<Pair<LocalDate, LocalDate>>()
         if (EntryList.isCalendarPeriod(habit.effectiveFrequency, habit.calendarPeriod)) {
-            var start = if (unit == StreakUnit.WEEKS) first.startOfWeek(firstWeekday) else first.startOfMonth()
+            var start = when (unit) {
+                StreakUnit.WEEKS -> first.startOfWeek(firstWeekday)
+                StreakUnit.YEARS -> first.startOfYear()
+                else -> first.startOfMonth()
+            }
             while (!start.isNewerThan(today)) {
-                val end = if (unit == StreakUnit.WEEKS) start.plus(6) else start.plus(start.monthLength - 1)
+                val end = when (unit) {
+                    StreakUnit.WEEKS -> start.plus(6)
+                    StreakUnit.YEARS -> start.plus(start.yearLength - 1)
+                    else -> start.plus(start.monthLength - 1)
+                }
                 if (!start.isOlderThan(first) || matchesGoal) periods.add(start to end)
                 start = end.plus(1)
             }
         } else {
-            val length = if (unit == StreakUnit.WEEKS) 7 else 30
+            val length = unit.days
             var end = today
             while (!end.isOlderThan(first)) {
                 val start = end.minus(length - 1)

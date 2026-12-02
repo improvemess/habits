@@ -20,11 +20,13 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
+import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
+import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakUnit
@@ -179,7 +181,7 @@ class ListHabitsPresenterTest : BaseUnitTest() {
         habit.name = name
         habit.color = color
         habit.position = position
-        habit.category = category
+        habit.categories = listOfNotNull(category.takeIf { it.isNotBlank() }?.let { Category(name = it) })
         habit.isArchived = archived
         val today = getToday()
         for (offset in completedOffsets) {
@@ -206,6 +208,24 @@ class ListHabitsPresenterTest : BaseUnitTest() {
             sharedHabits = setOf(shared.uuid!!)
         )
         assertEquals(mapOf(shared.id!! to true, other.id!! to false), state.items.associate { it.id to it.isShared })
+    }
+
+    @Test
+    fun testRecordOnlyHabitsHaveNoTarget() {
+        val recorded = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        recorded.recordOnly = true
+        habitList.add(recorded)
+        val normal = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habitList.add(normal)
+        val state = ListHabitsPresenter.buildState(
+            allHabits = habitList,
+            filter = null,
+            primaryOrder = Order.BY_POSITION,
+            secondaryOrder = Order.BY_NAME_ASC,
+            checkmarkCount = checkmarkCount,
+            theme = theme
+        )
+        assertEquals(mapOf(recorded.id!! to false, normal.id!! to true), state.items.associate { it.id to it.hasTarget })
     }
 
     @Test

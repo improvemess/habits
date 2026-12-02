@@ -25,6 +25,13 @@
             android:title="@string/interface_preferences">
 
         <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_save_time_of_day"
+                android:summary="@string/pref_save_time_of_day_description"
+                android:title="@string/pref_save_time_of_day_title"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
                 android:defaultValue="false"
                 android:key="pref_short_toggle"
                 android:summary="@string/pref_toggle_description_2"
@@ -32,17 +39,10 @@
                 app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="pref_midnight_delay"
             android:summary="@string/pref_midnight_delay_description"
             android:title="@string/pref_midnight_delay_title"
-            app:iconSpaceReserved="false" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="pref_skip_enabled"
-            android:summary="@string/pref_skip_description"
-            android:title="@string/pref_skip_title"
             app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
@@ -87,6 +87,15 @@
         <ListPreference
                 android:key="pref_first_weekday"
                 android:title="@string/first_day_of_the_week"
+                app:iconSpaceReserved="false" />
+
+        <ListPreference
+                android:defaultValue="0"
+                android:entries="@array/time_format_entries"
+                android:entryValues="@array/time_format_values"
+                android:key="pref_time_format"
+                android:title="@string/pref_time_format_title"
+                android:summary="%s"
                 app:iconSpaceReserved="false" />
 
     </PreferenceCategory>
@@ -155,6 +164,12 @@
                 android:key="publicBackupFolder"
                 android:title="@string/select_public_backup_folder"
                 android:summary="@string/no_public_backup_folder_selected"
+                app:iconSpaceReserved="false" />
+
+        <Preference
+                android:key="deleteAllData"
+                android:summary="@string/delete_all_data_summary"
+                android:title="@string/delete_all_data"
                 app:iconSpaceReserved="false" />
 
     </PreferenceCategory>

@@ -119,7 +119,8 @@ open class NotificationTray(
 
         override fun onPostExecute() {
             systemTray.log("Showing notification for habit=" + habit.id)
-            if (isCompleted && habit.targetType != NumericalHabitType.AT_MOST) {
+            // "At the latest" of a time-of-day habit is a deadline, not a limit that stays open all day
+            if (isCompleted && (habit.isTimeOfDay || habit.targetType != NumericalHabitType.AT_MOST)) {
                 systemTray.log("Habit ${habit.id} already checked. Skipping.")
                 return
             }

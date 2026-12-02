@@ -29,6 +29,7 @@ import android.view.ViewGroup
 import org.isoron.platform.gui.toInt
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.habits.list.views.toShortString
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.ui.views.FAILED_RED
 import org.isoron.uhabits.utils.InterfaceUtils.dpToPixels
 import org.isoron.uhabits.utils.InterfaceUtils.getDimension
@@ -46,6 +47,7 @@ class TargetChart : View {
     private val rect = RectF()
     private val barRect = RectF()
     private var values = emptyList<Double>()
+    var isDuration = false
     private var labels = emptyList<String>()
     private var targets = emptyList<Double>()
     private var exceeded = emptyList<Boolean>()
@@ -143,8 +145,8 @@ class TargetChart : View {
         paint!!.textAlign = Paint.Align.CENTER
         yTextAdjust = (paint!!.descent() + paint!!.ascent()) / 2.0f
         val remaining = targets[row] - values[row]
-        val completedText = values[row].toShortString()
-        val remainingText = remaining.toShortString()
+        val completedText = format(values[row])
+        val remainingText = format(remaining)
         if (completedWidth > paint!!.measureText(completedText) + 2 * padding) {
             paint!!.color = highContrastReverseTextColor
             canvas.drawText(
@@ -177,6 +179,8 @@ class TargetChart : View {
         highContrastReverseTextColor = res.getColor(R.attr.contrast0)
         tinyTextSize = getDimension(context, R.dimen.tinyTextSize)
     }
+
+    private fun format(value: Double) = if (isDuration) DurationFormat.format(value) else value.toShortString()
 
     fun setValues(values: List<Double>) {
         this.values = values

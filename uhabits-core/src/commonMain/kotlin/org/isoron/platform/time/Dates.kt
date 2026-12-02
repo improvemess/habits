@@ -263,3 +263,17 @@ fun countWeekdayOccurrencesInMonth(startOfMonth: LocalDate): Array<Int> {
     }
     return freq
 }
+
+private var fixedTimeOfDay: Int? = null
+
+/**
+ * Current local time of day as minutes since midnight (0..1439). Can be pinned for tests with
+ * [setTimeOfDay].
+ */
+fun getTimeOfDay(): Int = fixedTimeOfDay ?: getSystemTimeOfDay()
+
+fun setTimeOfDay(minutes: Int?) {
+    fixedTimeOfDay = minutes
+}
+
+expect fun getSystemTimeOfDay(): Int

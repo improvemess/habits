@@ -56,11 +56,14 @@
     <string name="quit_per_day">Pro Tag</string>
     <string name="quit_per_week">Pro Woche</string>
     <string name="quit_per_month">Pro Monat</string>
+    <string name="quit_per_year">Pro Jahr</string>
     <string name="quit_target_example">z.B. 3</string>
     <string name="goal_build">Ich will mir etwas aneignen</string>
     <string name="goal_build_example">z.B. Sport, Lesen, Meditieren</string>
     <string name="goal_quit">Ich will mir etwas abgewöhnen</string>
     <string name="goal_quit_example">z.B. Rauchen, Süßigkeiten, Social Media</string>
+    <string name="goal_record">Ich will nur Werte erfassen</string>
+    <string name="goal_record_example">z.B. Gewicht, Schlaf, Stimmung</string>
     <string name="toast_habit_paused">Pause hinzugefügt</string>
     <string name="toast_pause_removed">Pause entfernt</string>
     <string name="pause_period">%1$s: %2$s – %3$s</string>
@@ -87,6 +90,35 @@
     <string name="long_press_to_toggle">Tippe und halte um aus- bzw. abzuwählen</string>
     <string name="reminder_off">Aus</string>
     <string name="create_habit">Gewohnheit erstellen</string>
+    <string name="editor_direction_build">Aneignen</string>
+    <string name="editor_direction_quit">Abgewöhnen</string>
+    <string name="editor_kind_pill">%1$s · %2$s</string>
+    <string name="editor_more">Mehr</string>
+    <string name="editor_close">Schließen</string>
+    <string name="create_back">Zurück</string>
+    <string name="create_goal_title">Neue Gewohnheit</string>
+    <string name="create_goal_subtitle">Was hast du vor?</string>
+    <string name="create_goal_build_body">Etwas aufbauen oder öfter tun</string>
+    <string name="create_goal_quit_body">Etwas weniger tun oder lassen</string>
+    <string name="create_goal_record_title">Werte erfassen</string>
+    <string name="create_goal_record_body">Eine Zahl ohne Ziel festhalten</string>
+    <string name="create_kind_title">Wie wird sie erfasst?</string>
+    <string name="create_yes_no_body_build">Erledigt oder nicht</string>
+    <string name="create_yes_no_body_quit">Passiert oder nicht</string>
+    <string name="create_yes_no_example_build">z. B. Zähne putzen, Fenster lüften</string>
+    <string name="create_yes_no_example_quit">z. B. Alkohol, Fast Food</string>
+    <string name="create_measurable_body">Eine Anzahl, Menge oder Dauer</string>
+    <string name="create_measurable_example_build">z. B. 5 km joggen, 3-mal Tabletten, 30 Min. lesen</string>
+    <string name="create_measurable_example_quit">z. B. höchstens 5 Zigaretten, 2 Kaffee, 1:30 h Social Media</string>
+    <string name="time_of_day_kind">Uhrzeit</string>
+    <string name="time_of_day_short_example">z. B. Aufstehen</string>
+    <string name="time_of_day_target">Uhrzeit</string>
+    <string name="time_at_latest">Spätestens</string>
+    <string name="time_at_earliest">Frühestens</string>
+    <string name="time_of_day_pick">Uhrzeit wählen</string>
+    <string name="time_of_day_midnight_hint">Zeiten nach Mitternacht zählen für den neuen Tag. Damit sie noch für den Vortag zählen, schalte in den Einstellungen &quot;Verlängere den Tag um ein paar Stunden nach Mitternacht&quot; ein (hier tippen).</string>
+    <string name="create_time_of_day_body">Die Uhrzeit, zu der etwas passiert</string>
+    <string name="create_time_of_day_example">z. B. bis 6:45 aufstehen, letzte Mahlzeit vor 20:00</string>
     <string name="edit_habit">Gewohnheit bearbeiten</string>
     <string name="check">Abhaken</string>
     <string name="snooze">Später</string>
@@ -146,22 +178,30 @@
     <string name="every_day">Jeden Tag</string>
     <string name="every_week">Jede Woche</string>
     <string name="times">mal</string>
+    <string name="days">Tage</string>
     <string name="times_per_day">mal pro Tag</string>
     <string name="x_times_per_day">%d mal pro Tag</string>
     <string name="per_rolling_week">pro rollierender Woche</string>
     <string name="per_calendar_week">pro Kalenderwoche</string>
     <string name="per_rolling_month">pro rollierendem Monat</string>
     <string name="per_calendar_month">pro Kalendermonat</string>
+    <string name="per_rolling_year">pro rollierendem Jahr</string>
+    <string name="per_calendar_year">pro Kalenderjahr</string>
     <string name="every_rolling_week">Jede rollierende Woche</string>
     <string name="every_calendar_week">Jede Kalenderwoche</string>
     <string name="every_rolling_month">Jeder rollierende Monat</string>
     <string name="every_calendar_month">Jeder Kalendermonat</string>
+    <string name="every_rolling_year">Jedes rollierende Jahr</string>
+    <string name="every_calendar_year">Jedes Kalenderjahr</string>
     <string name="quit_per_rolling_week">Pro rollierender Woche</string>
     <string name="quit_per_calendar_week">Pro Kalenderwoche</string>
     <string name="quit_per_rolling_month">Pro rollierendem Monat</string>
     <string name="quit_per_calendar_month">Pro Kalendermonat</string>
+    <string name="quit_per_rolling_year">Pro rollierendem Jahr</string>
+    <string name="quit_per_calendar_year">Pro Kalenderjahr</string>
     <string name="x_times_per_calendar_week">%d mal pro Kalenderwoche</string>
     <string name="x_times_per_calendar_month">%d mal pro Kalendermonat</string>
+    <string name="x_times_per_calendar_year">%d mal pro Kalenderjahr</string>
     <string name="help">Hilfe &amp; FAQ</string>
     <string name="could_not_export">Fehler beim Exportieren der Daten.</string>
     <string name="could_not_import">Fehler beim Importieren der Daten.</string>
@@ -194,6 +234,9 @@
     <string name="score">Wertung</string>
     <string name="reminder_sound">Erinnerungston</string>
     <string name="none">Keiner</string>
+    <string name="category">Kategorie</string>
+    <string name="category_new">Neue Kategorie</string>
+    <string name="add_habit_to_category">Gewohnheit zu dieser Kategorie hinzufügen</string>
     <string name="filter">Filter</string>
     <string name="hide_completed">Erledigte verbergen</string>
     <string name="hide_entered" comment="&quot;Hide entered&quot; appears in place of &quot;hide completed&quot; if the user has enabled the question marks option. This option hides all habits that have any data entered, not just the ones that have been completed. This allows the user to hide habits that have already failed early in the day.">Eingegebenes ausblenden</string>
@@ -219,6 +262,12 @@
     <string name="value">Wert</string>
     <string name="calendar">Kalender</string>
     <string name="unit">Einheit</string>
+    <string name="unit_kind">Einheitenart</string>
+    <string name="unit_kind_own">Eigene Einheit</string>
+    <string name="unit_kind_duration">Dauer (h:mm)</string>
+    <string name="step_size_minutes">Schrittweite (Minuten)</string>
+    <string name="duration_hours_hint">Stunden</string>
+    <string name="duration_minutes_hint">Minuten</string>
     <string name="step_size">Schrittweite</string>
     <string name="step_size_example">z.B. 200</string>
     <string name="counter_now_at">Jetzt: %1$s</string>
@@ -226,6 +275,13 @@
     <string name="target_type">Zieltyp</string>
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
+    <string name="count_days_frequency">In welchem Zeitraum</string>
+    <string name="days_per_rolling_week">Tage pro rollierender Woche</string>
+    <string name="days_per_calendar_week">Tage pro Kalenderwoche</string>
+    <string name="days_per_rolling_month">Tage pro rollierendem Monat</string>
+    <string name="days_per_calendar_month">Tage pro Kalendermonat</string>
+    <string name="days_per_rolling_year">Tage pro rollierendem Jahr</string>
+    <string name="days_per_calendar_year">Tage pro Kalenderjahr</string>
     <string name="target">Ziel</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
@@ -234,23 +290,64 @@
     <string name="pref_view_privacy">Datenschutzrichtlinie anzeigen</string>
     <string name="view_all_contributors">Alle Mitwirkende anzeigen&#8230;</string>
     <string name="database">Datenbank</string>
+    <string name="delete_all_data">Alle Daten löschen</string>
+    <string name="delete_all_data_summary">Löscht alle Gewohnheiten und Einstellungen endgültig, auch aus dem Cloud-Backup</string>
+    <string name="delete_all_data_intro_title">Alle Daten löschen?</string>
+    <string name="delete_all_data_intro_message">Dies löscht alle Gewohnheiten, Einträge, Notizen, Erinnerungen und Einstellungen von diesem Gerät.\n\nWir empfehlen, vorher ein vollständiges Backup zu exportieren. Nur damit lassen sich die Daten danach wiederherstellen.</string>
+    <string name="delete_all_data_export_first">Zuerst exportieren</string>
+    <string name="delete_all_data_continue">Weiter</string>
+    <string name="delete_all_data_final_title">Wirklich alles löschen?</string>
+    <string name="delete_all_data_final_message">Alle Gewohnheiten, Einträge, Notizen, Erinnerungen und Einstellungen werden unwiderruflich gelöscht, einschließlich des Cloud-Backups.\n\nAndroid ersetzt das Cloud-Backup verzögert und nur, wenn das Google-Backup aktiviert ist; es verschwindet also nicht sofort. Danach lassen sich deine Daten nur noch aus einem zuvor erstellten Export wiederherstellen.</string>
+    <string name="delete_all_data_confirm">Alles endgültig löschen</string>
     <string name="widget_opacity_title">Widget Deckkraft</string>
     <string name="widget_opacity_description">Stellt die Durchsichtigkeit des Hintergrundes der Widgets auf dem Startbildschirm ein.</string>
     <string name="first_day_of_the_week">Erster Tag der Woche</string>
     <string name="notes">Notiz</string>
+    <string name="time_of_day_add">Uhrzeit hinzufügen</string>
+    <string name="time_of_day_clear">Uhrzeit entfernen</string>
+    <string name="time_of_day_format">%s Uhr</string>
+    <string name="pref_time_format_title">Zeitformat</string>
+    <string name="time_format_system">Systemstandard</string>
+    <string name="time_format_24h">24 Stunden</string>
+    <string name="time_format_12h">12 Stunden (AM/PM)</string>
+    <string name="pref_save_time_of_day_title">Uhrzeit speichern</string>
+    <string name="pref_save_time_of_day_description">Speichert beim Abhaken für heute die aktuelle Uhrzeit. Im Notiz-Dialog lässt sie sich ändern.</string>
     <string name="example_notes">(Optional)</string>
     <string name="yes_or_no_example">z.B. Bist du heute früh wach geworden? Hast du trainiert? Hast du Schach gespielt?</string>
     <string name="measurable">Messbar</string>
     <string name="measurable_example">z.B. Wie viele Kilometer bist du heute gelaufen? Wie viele Seiten hast du gelesen?</string>
     <string name="x_times_per_week">%d mal pro Woche</string>
     <string name="x_times_per_month">%d mal pro Monat</string>
+    <string name="x_times_per_year">%d mal pro Jahr</string>
     <string name="x_times_per_y_days">%d Mal in %d Tagen</string>
+    <string name="x_times_in_y">%d Mal in %d</string>
+    <string name="free_every">alle</string>
+    <string name="free_days_in">Tage in</string>
+    <string name="unit_days">Tagen</string>
+    <string name="unit_weeks">Wochen</string>
+    <string name="unit_months">Monaten</string>
+    <string name="unit_years">Jahren</string>
+    <string name="free_rolling">Rollierende Zeiträume</string>
+    <string name="free_calendar">Kalenderzeiträume</string>
+    <string name="free_days_rolling">Tage, die das Ziel erreichen, rollierend</string>
+    <string name="free_days_calendar">Tage, die das Ziel erreichen, Kalender</string>
+    <string name="x_times_in_n_weeks">%1$d Mal in %2$d Wochen</string>
+    <string name="x_times_in_n_months">%1$d Mal in %2$d Monaten</string>
+    <string name="x_times_in_n_years">%1$d Mal in %2$d Jahren</string>
+    <string name="every_n_weeks">Alle %d Wochen</string>
+    <string name="every_n_months">Alle %d Monate</string>
+    <string name="every_n_years">Alle %d Jahre</string>
+    <string name="days_in_n_weeks">%1$d Tage in %2$d Wochen</string>
+    <string name="days_in_n_months">%1$d Tage in %2$d Monaten</string>
+    <string name="days_in_n_years">%1$d Tage in %2$d Jahren</string>
+    <string name="with_calendar_periods">%s, Kalender</string>
     <string name="yes_or_no_short_example">z.B. Übung</string>
     <string name="color">Farbe</string>
     <string name="example_target">z.B. 15</string>
     <string name="measurable_short_example">z.B. Laufen</string>
     <string name="measurable_units_example">z.B. Kilometer</string>
     <string name="every_month">Monatlich</string>
+    <string name="every_year">Jährlich</string>
     <string name="validation_cannot_be_blank">Darf nicht leer sein</string>
     <string name="today">Heute</string>
     <string name="enter">Eingeben</string>
@@ -264,7 +361,7 @@
     <string name="you_are_now_a_developer">Du bist nun ein Entwickler</string>
     <string name="activity_not_found">Für diese Aktion wurde keine App gefunden.</string>
     <string name="pref_midnight_delay_title">Verlängere den Tag um ein paar Stunden nach Mitternacht</string>
-    <string name="pref_midnight_delay_description">Bis 3:00 Uhr warten, bevor ein neuer Tag angezeigt wird. Nützlich, wenn du normalerweise nach Mitternacht schlafen gehst. Benötigt einen Neustart der App.</string>
+    <string name="pref_midnight_delay_description">Bis 3:00 Uhr warten, bevor ein neuer Tag angezeigt wird. Nützlich, wenn du normalerweise nach Mitternacht schlafen gehst. Gilt auch für Tageszeit-Habits: eine Zeit wie 00:30 zählt dann noch für den Vortag. Benötigt einen Neustart der App.</string>
     <string name="select_public_backup_folder">Öffentlichen Backup-Ordner auswählen</string>
     <string name="no_public_backup_folder_selected">Kein Ordner ausgewählt</string>
     <string name="share_with_friends">Mit Freunden teilen</string>
@@ -302,10 +399,11 @@
     <string name="pref_sharing_server_invalid">Das ist keine gültige Server-Adresse. Verwende https://, z. B. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">Der Server zum Teilen ist erreichbar (uhabits-server %1$s).</string>
     <string name="streak_unit">Streak-Einheit</string>
-    <string name="streak_unit_auto">Automatisch (%s)</string>
+    <string name="streak_unit_default">%s (Standard)</string>
     <string name="streak_unit_days">Tage</string>
     <string name="streak_unit_weeks">Wochen</string>
     <string name="streak_unit_months">Monate</string>
+    <string name="streak_unit_years">Jahre</string>
     <string name="streak_unit_days_short">T</string>
     <string name="streak_unit_weeks_short">W</string>
     <string name="cheat_days_strict">Streng</string>
@@ -327,11 +425,16 @@
         <item quantity="one">Nächster Cheat Day nach %d weiterer erledigter Woche.</item>
         <item quantity="other">Nächster Cheat Day nach %d weiteren erledigten Wochen.</item>
     </plurals>
+    <plurals name="cheat_days_next_years">
+        <item quantity="one">Nächster Cheat Day nach %d weiterem erledigten Jahr.</item>
+        <item quantity="other">Nächster Cheat Day nach %d weiteren erledigten Jahren.</item>
+    </plurals>
     <plurals name="cheat_days_next_months">
         <item quantity="one">Nächster Cheat Day nach %d weiterem erledigten Monat.</item>
         <item quantity="other">Nächster Cheat Day nach %d weiteren erledigten Monaten.</item>
     </plurals>
     <string name="streak_unit_months_short">M</string>
+    <string name="streak_unit_years_short">J</string>
     <string name="friends">Freunde</string>
     <string name="friends_empty">Noch teilt kein Freund eine Gewohnheit mit dir. Wenn dir jemand einen Einladungslink schickt, öffne ihn, oder kopiere ihn und wähle hier „Einladung annehmen“.</string>
     <string name="friends_loading">Gewohnheit von %1$s wird geladen …</string>
@@ -350,4 +453,69 @@
     <string name="accept_invite_incompatible">Der Server dieser Einladung ist kein passender Server zum Teilen.</string>
     <string name="accept_invite_gone">Diese Einladung wurde schon benutzt oder ist abgelaufen. Bitte deinen Freund um eine neue.</string>
     <string name="refresh">Aktualisieren</string>
+    <!-- Schedule wording, see #168 -->
+    <string name="schedule_daily">Täglich</string>
+    <string name="schedule_daily_quit">Täglich verzichten</string>
+    <string name="schedule_weekdays">An bestimmten Wochentagen</string>
+    <string name="schedule_weekdays_quit">An bestimmten Wochentagen verzichten</string>
+    <string name="schedule_record_only">Nur erfassen, ohne Ziel</string>
+    <string name="schedule_from_last">%s, ab letztem Mal</string>
+    <plurals name="schedule_days_per">
+        <item quantity="one">An %1$d Tag pro %2$s</item>
+        <item quantity="other">An %1$d Tagen pro %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_per_quit">
+        <item quantity="one">An %1$d Tag pro %2$s verzichten</item>
+        <item quantity="other">An %1$d Tagen pro %2$s verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_per">
+        <item quantity="one">Je an %1$d Tag pro %2$s</item>
+        <item quantity="other">Je an %1$d Tagen pro %2$s</item>
+    </plurals>
+    <string name="schedule_sum_per">In Summe pro %s</string>
+    <plurals name="schedule_days_in_last">
+        <item quantity="one">An %1$d Tag in den letzten %2$d Tagen</item>
+        <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen</item>
+    </plurals>
+    <plurals name="schedule_days_in_last_quit">
+        <item quantity="one">An %1$d Tag in den letzten %2$d Tagen verzichten</item>
+        <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_in_last">
+        <item quantity="one">Je an %1$d Tag in den letzten %2$d Tagen</item>
+        <item quantity="other">Je an %1$d Tagen in den letzten %2$d Tagen</item>
+    </plurals>
+    <string name="schedule_sum_last">In Summe der letzten %d Tage</string>
+    <plurals name="schedule_every_days">
+        <item quantity="one">Jeden Tag</item>
+        <item quantity="other">Alle %d Tage</item>
+    </plurals>
+    <plurals name="schedule_every_weeks">
+        <item quantity="one">Jede Woche</item>
+        <item quantity="other">Alle %d Wochen</item>
+    </plurals>
+    <plurals name="schedule_every_months">
+        <item quantity="one">Jeden Monat</item>
+        <item quantity="other">Alle %d Monate</item>
+    </plurals>
+    <plurals name="schedule_every_years">
+        <item quantity="one">Jedes Jahr</item>
+        <item quantity="other">Alle %d Jahre</item>
+    </plurals>
+    <plurals name="schedule_period_days">
+        <item quantity="one">Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_weeks">
+        <item quantity="one">Kalenderwoche</item>
+        <item quantity="other">%d Kalenderwochen</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_months">
+        <item quantity="one">Kalendermonat</item>
+        <item quantity="other">%d Kalendermonate</item>
+    </plurals>
+    <plurals name="schedule_period_calendar_years">
+        <item quantity="one">Kalenderjahr</item>
+        <item quantity="other">%d Kalenderjahre</item>
+    </plurals>
 </resources>

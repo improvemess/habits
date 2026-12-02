@@ -25,18 +25,23 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.DueDays
+import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.ModelObservable
+import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.test.HabitFixtures
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SQLiteHabitListTest : BaseUnitTest() {
     private lateinit var repository: HabitRepository
@@ -298,5 +303,81 @@ class SQLiteHabitListTest : BaseUnitTest() {
         habit.createdOn = null
         habitList.update(habit)
         assertNull(repository.findAll().first { it.id == habit.id }.createdOn)
+    }
+
+    @Test
+    fun testCountDays_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.countDays = true
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.countDays)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertTrue(restored.countDays)
+    }
+
+    @Test
+    fun testRecordOnly_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.recordOnly = true
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.recordOnly)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertTrue(restored.recordOnly)
+    }
+
+    @Test
+    fun testDurationUnit_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.unitKind = UnitKind.DURATION
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.unitKind)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertEquals(UnitKind.DURATION, restored.unitKind)
+    }
+
+    @Test
+    fun testPeriodUnit_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.frequency = Frequency(3, 14, PeriodUnit.WEEK)
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(PeriodUnit.WEEK.id, data.freqUnit)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertEquals(Frequency(3, 14, PeriodUnit.WEEK), restored.frequency)
+        assertEquals(2, restored.frequency.periodCount)
+    }
+
+    @Test
+    fun testIntervalMode_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        habit.frequency = Frequency(1, 6, PeriodUnit.DAY)
+        habit.intervalMode = IntervalMode.FROM_LAST
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(IntervalMode.FROM_LAST.id, data.intervalMode)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertEquals(IntervalMode.FROM_LAST, restored.intervalMode)
+        assertEquals(Frequency(1, 6, PeriodUnit.DAY), restored.frequency)
+    }
+
+    @Test
+    fun testPlainHabit_storesNoIntervalMode() = dbTest {
+        assertEquals(0, repository.findAll().first { it.id == habitsArray[0].id }.intervalMode)
+    }
+
+    @Test
+    fun testPlainFrequency_storesNoUnit() = dbTest {
+        val habit = habitsArray[2]
+        habit.frequency = Frequency(3, 7)
+        habitList.update(habit)
+        assertNull(repository.findAll().first { it.id == habit.id }.freqUnit)
     }
 }

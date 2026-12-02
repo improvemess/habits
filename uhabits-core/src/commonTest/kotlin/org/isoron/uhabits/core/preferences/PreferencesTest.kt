@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.preferences
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.TimeFormat
 import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.ui.ThemeSwitcher
 import kotlin.test.BeforeTest
@@ -149,7 +150,12 @@ class PreferencesTest : BaseUnitTest() {
 
     @Test
     fun testMidnightDelay() {
+        // On by default, so that a time after midnight counts for the previous day (see #173)
+        assertTrue(prefs.isMidnightDelayEnabled)
+        assertEquals(3, prefs.midnightDelayHours)
+        prefs.isMidnightDelayEnabled = false
         assertFalse(prefs.isMidnightDelayEnabled)
+        assertEquals(0, prefs.midnightDelayHours)
         prefs.isMidnightDelayEnabled = true
         assertTrue(prefs.isMidnightDelayEnabled)
     }
@@ -171,5 +177,16 @@ class PreferencesTest : BaseUnitTest() {
         assertEquals(SharingServers.DEFAULT, prefs.sharingServerUrl)
         storage.putString(Preferences.SHARING_SERVER_KEY, "")
         assertEquals(SharingServers.DEFAULT, prefs.sharingServerUrl)
+    }
+
+    @Test
+    fun testTimeFormat() {
+        assertEquals(TimeFormat.SYSTEM, prefs.timeFormat)
+        storage.putString("pref_time_format", "2")
+        assertEquals(TimeFormat.HOUR_12, prefs.timeFormat)
+        prefs.timeFormat = TimeFormat.HOUR_24
+        assertEquals("1", storage.getString("pref_time_format", ""))
+        storage.putString("pref_time_format", "garbage")
+        assertEquals(TimeFormat.SYSTEM, prefs.timeFormat)
     }
 }

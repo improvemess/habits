@@ -41,7 +41,10 @@ data class PaletteColor(val paletteIndex: Int) {
             "#5D4037", // 16 brown
             "#303030", // 17 dark grey
             "#757575", // 18 grey
-            "#aaaaaa" // 19 light grey
+            "#aaaaaa", // 19 light grey
+            "#09594F", // 20 turquoise (build, see #193)
+            "#3E3382", // 21 purple (break)
+            "#5C657B" // 22 slate grey (track only)
         )[paletteIndex]
     }
 

@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.models.memory
 
 import org.isoron.platform.Synchronized
+import org.isoron.uhabits.core.models.CategoryList
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
@@ -46,13 +47,14 @@ open class MemoryHabitList : HabitList {
         }
 
     private val categoryComparator: Comparator<Habit> = Comparator { h1, h2 ->
-        val c1 = h1.category.trim()
-        val c2 = h2.category.trim()
+        val c1 = h1.categories.firstOrNull()
+        val c2 = h2.categories.firstOrNull()
         when {
-            c1.isEmpty() && c2.isEmpty() -> 0
-            c1.isEmpty() -> -1
-            c2.isEmpty() -> 1
-            else -> c1.lowercase().compareTo(c2.lowercase())
+            c1 == null && c2 == null -> 0
+            c1 == null -> -1
+            c2 == null -> 1
+            c1.position != c2.position -> c1.position.compareTo(c2.position)
+            else -> c1.name.lowercase().compareTo(c2.name.lowercase())
         }
     }
 
@@ -60,13 +62,24 @@ open class MemoryHabitList : HabitList {
         getComposedComparatorByOrder(primaryOrder, secondaryOrder)
     private var parent: MemoryHabitList? = null
 
-    constructor() : super()
+    final override val categories: CategoryList
+
+    constructor() : super() {
+        categories = CategoryList()
+    }
+
+    /** Creates a list that shares [categories], for lists that are a cache of a persistent list. */
+    constructor(categories: CategoryList) : super() {
+        this.categories = categories
+    }
+
     constructor(
         matcher: HabitMatcher,
         comparator: Comparator<Habit>?,
         parent: MemoryHabitList
     ) : super(matcher) {
         this.parent = parent
+        this.categories = parent.categories
         this.comparator = comparator
         primaryOrder = parent.primaryOrder
         secondaryOrder = parent.secondaryOrder

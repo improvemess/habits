@@ -110,7 +110,8 @@ class HistoryEditorDialog : AppCompatDialogFragment(), CommandRunner.Listener {
         val model = HistoryCardPresenter.buildState(
             habit,
             preferences.firstWeekday,
-            theme = LightTheme()
+            theme = LightTheme(),
+            cheatDayHistory = preferences.cheatDayHistory
         )
         chart?.series = model.series
         chart?.defaultSquare = model.defaultSquare
