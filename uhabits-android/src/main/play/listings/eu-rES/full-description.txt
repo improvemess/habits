@@ -1,4 +1,4 @@
-Loop Habit Tracker aplikazioak epe luzeko ohitura positiboak sortzen eta mantentzen laguntzen dizu. Grafiko xehatuek eta estatistikek zure ohiturak denboran zehar nola hobetu diren azaltzen dute. Aplikazioa erabat iragarki gabekoa da, kode irekikoa da eta zure pribatutasuna errespetatzen du.
+Improvemess Habits aplikazioak epe luzeko ohitura positiboak sortzen eta mantentzen laguntzen dizu. Grafiko xehatuek eta estatistikek zure ohiturak denboran zehar nola hobetu diren azaltzen dute. Aplikazioa erabat iragarki gabekoa da, kode irekikoa da eta zure pribatutasuna errespetatzen du.
 
 <b>Interfaze ederra, minimalista eta arina</b>
 Loop-ek interfaze dotorea eta minimalista du, oso erraza da erabiltzeko, baita lehen aldiz erabiltzen dutenentzat. Abiadura oso optimizatuta, aplikazioak ondo funtzionatzen du telefono zaharretan ere.

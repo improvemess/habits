@@ -1,4 +1,4 @@
-Loop Habit Tracker vám pomáha vytvárať a udržiavať dlhodobé pozitívne návyky vo vašom živote. Podrobné grafy a štatistiky vám poskytujú jasný obraz o tom, ako sa vaše návyky v priebehu času zlepšili. Aplikácia je úplne bez reklám, s otvoreným zdrojovým kódom a rešpektuje vaše súkromie.
+Improvemess Habits vám pomáha vytvárať a udržiavať dlhodobé pozitívne návyky vo vašom živote. Podrobné grafy a štatistiky vám poskytujú jasný obraz o tom, ako sa vaše návyky v priebehu času zlepšili. Aplikácia je úplne bez reklám, s otvoreným zdrojovým kódom a rešpektuje vaše súkromie.
 
 <b>Krásne, minimalistické a prehľadné rozhranie</b>
 Loop má elegantné a minimalistické rozhranie, ktoré sa veľmi ľahko používa, dokonca aj pre začínajúcich používateľov. Aplikácia je vysoko optimalizovaná na rýchlosť a funguje dobre aj na starších telefónoch.
