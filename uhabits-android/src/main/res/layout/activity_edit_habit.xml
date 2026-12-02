@@ -257,6 +257,15 @@
                         android:id="@+id/targetTypePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
+                <TextView
+                    android:id="@+id/timeOfDayHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="12dp"
+                    android:text="@string/time_of_day_midnight_hint"
+                    android:textColor="?attr/editorMuted"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Reminder -->

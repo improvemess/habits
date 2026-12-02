@@ -33,6 +33,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.tasks.ExportCSVTask
 import org.isoron.uhabits.core.tasks.Task
@@ -63,7 +64,7 @@ open class ListHabitsBehavior(
             screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
                 var value = (newValue * 1000).roundToInt()
                 // Midnight would read as "no time"; store one minute past it instead
-                if (habit.isTimeOfDay && value == 0) value = 1000
+                if (habit.isTimeOfDay && value >= 0) value = timeOfDayForStorage(value / 1000, prefs.midnightDelayHours).coerceAtLeast(1) * 1000
                 commandRunner.run(CreateRepetitionCommand(habitList, habit, date, value, newNotes, timeOfDay = newTime, captureTime = prefs.saveTimeOfDay))
             }
         } else {
@@ -116,7 +117,7 @@ open class ListHabitsBehavior(
             return
         }
         // Midnight would read as "no time"; store one minute past it instead
-        val minutes = getTimeOfDay().coerceAtLeast(1)
+        val minutes = timeOfDayForStorage(getTimeOfDay(), prefs.midnightDelayHours).coerceAtLeast(1)
         commandRunner.run(CreateRepetitionCommand(habitList, habit, date, minutes * 1000, entry.notes))
     }
 

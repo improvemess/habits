@@ -156,7 +156,8 @@ class NumberDialog : AppCompatDialogFragment() {
     }
 
     private fun pickTime() {
-        val h = view.hours.text.toString().toIntOrNull() ?: 6
+        // A stored time after midnight is above 24:00 (see #173); the picker works on the clock
+        val h = (view.hours.text.toString().toIntOrNull() ?: 6) % 24
         val m = view.minutes.text.toString().toIntOrNull() ?: 0
         TimePickerDialog(
             requireContext(),
