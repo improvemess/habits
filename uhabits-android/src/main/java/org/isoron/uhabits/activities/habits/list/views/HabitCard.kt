@@ -113,6 +113,14 @@ class HabitCardView(
                 else -> View.GONE
             }
         }
+        // Green for habits to build, red for habits to break, neutral grey for tracking (see #187)
+        columnsDivider.setBackgroundColor(
+            when {
+                r.isNegative -> sres.getColor(R.attr.kindQuitLine)
+                r.hasTarget -> sres.getColor(R.attr.kindBuildLine)
+                else -> sres.getColor(R.attr.contrast40)
+            }
+        )
         checkmarkPanel.visibility = when (r.isNumerical) {
             true -> View.GONE
             false -> View.VISIBLE
