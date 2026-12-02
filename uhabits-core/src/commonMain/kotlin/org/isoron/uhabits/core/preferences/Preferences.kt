@@ -190,7 +190,7 @@ open class Preferences(private val storage: Storage) {
         }
 
     open var isMidnightDelayEnabled: Boolean
-        get() = storage.getBoolean("pref_midnight_delay", false)
+        get() = storage.getBoolean("pref_midnight_delay", true)
         set(enabled) {
             storage.putBoolean("pref_midnight_delay", enabled)
             for (l in listeners) l.onCheckmarkSequenceChanged()

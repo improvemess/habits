@@ -39,7 +39,7 @@
                 app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="pref_midnight_delay"
             android:summary="@string/pref_midnight_delay_description"
             android:title="@string/pref_midnight_delay_title"

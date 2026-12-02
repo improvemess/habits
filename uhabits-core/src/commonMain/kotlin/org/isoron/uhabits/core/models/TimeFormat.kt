@@ -36,3 +36,16 @@ fun formatTimeOfDay(minutes: Int, is24Hour: Boolean): String {
     val hour12 = if (hour % 12 == 0) 12 else hour % 12
     return "$hour12:$mm ${if (hour < 12) "AM" else "PM"}"
 }
+
+/**
+ * Maps a time picked on the clock (0..1439) to the value stored for a time-of-day habit. With the day
+ * extended past midnight by [delayHours], the hours between midnight and the end of the day still
+ * belong to the previous day and are stored as 24:30 and so on (1470 minutes), so that "at the latest
+ * 23:00" compares correctly. Without a delay the time stays as picked. Values that are already past
+ * 24:00 are kept.
+ */
+fun timeOfDayForStorage(minutes: Int, delayHours: Int): Int =
+    if (delayHours > 0 && minutes in 0 until delayHours * 60) minutes + 24 * 60 else minutes
+
+/** Maps a stored time of day back to the clock (0..1439), e.g. 1470 to 30. */
+fun timeOfDayOnClock(minutes: Int): Int = ((minutes % 1440) + 1440) % 1440

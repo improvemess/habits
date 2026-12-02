@@ -35,7 +35,14 @@ class LoopDBImporterTimeOfDayTest : BaseUnitTest() {
         assertNull(entry.timeOfDay)
     }
 
-    private suspend fun importBackup(time: String): String {
+    @Test
+    fun testTimeAfterMidnightPastTwentyFourHoursKeepsItsValue() = runTest {
+        // 00:30 of an extended day is stored as 24:30 = 1470 minutes (see #173)
+        val uuid = importBackup(time = "NULL", value = 1_470_000)
+        assertEquals(1_470_000, habitList.getByUUID(uuid)!!.originalEntries.get(date).value)
+    }
+
+    private suspend fun importBackup(time: String, value: Int = 2): String {
         val userFile: UserFile = copyResourceToTempFile("loop.db")
         val db = databaseOpener().open(userFile.pathString)
         db.migrateTo(DATABASE_VERSION) { TestDatabaseHelper.loadMigrationSQL(it) }
@@ -44,7 +51,7 @@ class LoopDBImporterTimeOfDayTest : BaseUnitTest() {
         db.run("DELETE FROM Repetitions WHERE habit = $habitId")
         db.run(
             "INSERT INTO Repetitions(habit, timestamp, value, notes, time_of_day) " +
-                "VALUES ($habitId, ${date.unixTime}, 2, '', $time)"
+                "VALUES ($habitId, ${date.unixTime}, $value, '', $time)"
         )
         db.close()
         LoopDBImporter(

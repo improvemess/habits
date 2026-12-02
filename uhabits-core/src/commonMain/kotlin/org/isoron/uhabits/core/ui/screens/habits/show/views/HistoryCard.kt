@@ -33,6 +33,7 @@ import org.isoron.uhabits.core.models.Entry.Companion.YES_MANUAL
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.callbacks.CheckMarkDialogCallback
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
@@ -153,7 +154,10 @@ class HistoryCardPresenter(
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay
         ) { newValue: Double, newNotes: String, newTime: Int? ->
-            val thousands = (newValue * 1000).roundToInt()
+            var thousands = (newValue * 1000).roundToInt()
+            if (habit.isTimeOfDay && thousands >= 0) {
+                thousands = timeOfDayForStorage(thousands / 1000, preferences.midnightDelayHours).coerceAtLeast(1) * 1000
+            }
             commandRunner.run(
                 CreateRepetitionCommand(
                     habitList,

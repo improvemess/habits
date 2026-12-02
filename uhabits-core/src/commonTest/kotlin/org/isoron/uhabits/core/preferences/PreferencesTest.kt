@@ -150,7 +150,12 @@ class PreferencesTest : BaseUnitTest() {
 
     @Test
     fun testMidnightDelay() {
+        // On by default, so that a time after midnight counts for the previous day (see #173)
+        assertTrue(prefs.isMidnightDelayEnabled)
+        assertEquals(3, prefs.midnightDelayHours)
+        prefs.isMidnightDelayEnabled = false
         assertFalse(prefs.isMidnightDelayEnabled)
+        assertEquals(0, prefs.midnightDelayHours)
         prefs.isMidnightDelayEnabled = true
         assertTrue(prefs.isMidnightDelayEnabled)
     }

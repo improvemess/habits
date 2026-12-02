@@ -306,6 +306,7 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         habit.type = HabitType.TIME_OF_DAY
         habit.targetType = NumericalHabitType.AT_MOST
         habit.targetValue = 7 * 60.0
+        every { prefs.midnightDelayHours } returns 0
         habitList.add(habit)
         return habit
     }
@@ -342,5 +343,49 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         behavior.onIncrement(habit.id!!, getToday().minus(1), 0f, 0f)
         verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any()) }
         assertEquals(Entry.UNKNOWN, habit.computedEntries.get(getToday().minus(1)).value)
+    }
+
+    @Test
+    fun testDoubleTapAfterMidnightBelongsToThePreviousDayWhenTheDayIsExtended() {
+        val habit = timeHabit()
+        habit.targetValue = 25 * 60.0
+        every { prefs.midnightDelayHours } returns 3
+        setTimeOfDay(30)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        // 00:30 is stored as 24:30
+        assertEquals(1470_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testDoubleTapAfterMidnightStaysWhenTheDayIsNotExtended() {
+        val habit = timeHabit()
+        every { prefs.midnightDelayHours } returns 0
+        setTimeOfDay(30)
+        try {
+            behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        } finally {
+            setTimeOfDay(null)
+        }
+        assertEquals(30_000, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testPickedTimeAfterMidnightIsStoredPastTwentyFourHours() {
+        val habit = timeHabit()
+        habit.targetValue = 24 * 60.0
+        every { prefs.midnightDelayHours } returns 3
+        every { prefs.saveTimeOfDay } returns false
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { args ->
+            args.arg<NumberPickerCallback>(6).onNumberPicked(30.0, "", null)
+            Unit
+        }
+        behavior.onEdit(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(1470_000, habit.computedEntries.get(getToday()).value)
+        // 24:30 is later than the target of 24:00, 23:00 is not
+        assertFalse(habit.isCompletedToday())
     }
 }

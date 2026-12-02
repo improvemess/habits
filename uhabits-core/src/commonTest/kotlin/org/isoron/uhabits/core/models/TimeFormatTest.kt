@@ -42,3 +42,33 @@ class TimeFormatTest {
         assertEquals(TimeFormat.SYSTEM, TimeFormat.fromValue(99))
     }
 }
+
+class TimeOfDayStorageTest {
+    @Test
+    fun timesBeforeTheEndOfTheExtendedDayAreStoredPastTwentyFourHours() {
+        assertEquals(24 * 60, timeOfDayForStorage(0, 3))
+        assertEquals(24 * 60 + 30, timeOfDayForStorage(30, 3))
+        assertEquals(24 * 60 + 179, timeOfDayForStorage(179, 3))
+    }
+
+    @Test
+    fun otherTimesStayAsPicked() {
+        assertEquals(180, timeOfDayForStorage(180, 3))
+        assertEquals(23 * 60, timeOfDayForStorage(23 * 60, 3))
+        // Values that are already past 24:00 are kept
+        assertEquals(24 * 60 + 30, timeOfDayForStorage(24 * 60 + 30, 3))
+    }
+
+    @Test
+    fun withoutTheExtendedDayTimesStayAsPicked() {
+        assertEquals(30, timeOfDayForStorage(30, 0))
+        assertEquals(0, timeOfDayForStorage(0, 0))
+    }
+
+    @Test
+    fun storedTimesMapBackToTheClock() {
+        assertEquals(30, timeOfDayOnClock(24 * 60 + 30))
+        assertEquals(23 * 60, timeOfDayOnClock(23 * 60))
+        assertEquals("00:30", formatTimeOfDay(24 * 60 + 30, true))
+    }
+}

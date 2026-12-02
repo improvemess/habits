@@ -122,6 +122,7 @@
     <string name="time_at_latest">At the latest</string>
     <string name="time_at_earliest">At the earliest</string>
     <string name="time_of_day_pick">Set time</string>
+    <string name="time_of_day_midnight_hint">Times after midnight count for the new day. To count them for the previous day, turn on &quot;Extend day a few hours past midnight&quot; in the settings (tap here).</string>
     <string name="create_time_of_day_body">The time something happens</string>
     <string name="create_time_of_day_example">e.g. get up by 6:45, last meal before 20:00</string>
     <string name="edit_habit">Edit habit</string>
@@ -436,7 +437,7 @@
     <string name="you_are_now_a_developer">You are now a developer</string>
     <string name="activity_not_found">No app was found to support this action</string>
     <string name="pref_midnight_delay_title">Extend day a few hours past midnight</string>
-    <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Requires app restart.</string>
+    <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Also applies to time-of-day habits: a time like 00:30 then counts for the previous day. Requires app restart.</string>
     <string name="pref_streak_flame_title">Show streak flame</string>
     <string name="pref_streak_flame_description">Show a flame with the number of days you completed the habit in a row instead of the score circle. Days off allowed by the habit frequency keep the streak alive without adding to the number.</string>
     <string name="share_with_friends">Share with friends</string>

@@ -20,6 +20,7 @@
 package org.isoron.uhabits.activities.habits.edit
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Html
@@ -49,6 +50,7 @@ import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.FrequencyPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
 import org.isoron.uhabits.activities.common.views.nameRes
+import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
@@ -64,6 +66,7 @@ import org.isoron.uhabits.core.models.ScheduleDescription
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -238,6 +241,13 @@ class EditHabitActivity : AppCompatActivity() {
         updateFrequencyVisibility()
         updateRecordOnlyVisibility()
         populateTargetTime()
+        if (habitType == HabitType.TIME_OF_DAY && !component.preferences.isMidnightDelayEnabled) {
+            // Without the extended day, a time after midnight belongs to the new day (see #173)
+            binding.timeOfDayHint.visibility = View.VISIBLE
+            binding.timeOfDayHint.setOnClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
         binding.targetTimePicker.setOnClickListener {
             val hours = binding.targetHours.text.toString().toIntOrNull()
             val minutes = binding.targetMinutes.text.toString().toIntOrNull()
@@ -256,7 +266,7 @@ class EditHabitActivity : AppCompatActivity() {
                         populateTargetTime()
                     }
                 },
-                hours ?: 6,
+                if (hours == null) 6 else hours % 24,
                 minutes ?: 0,
                 DateFormat.is24HourFormat(this),
                 androidColor
@@ -503,7 +513,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.unitKind = UnitKind.OWN
             habit.unit = ""
             habit.stepSize = 1.0
-            habit.targetValue = durationTarget()
+            habit.targetValue = timeOfDayForStorage(durationTarget().toInt(), component.preferences.midnightDelayHours).toDouble()
             habit.targetType = targetType
             habit.recordOnly = false
         } else if (habitType == HabitType.NUMERICAL) {
