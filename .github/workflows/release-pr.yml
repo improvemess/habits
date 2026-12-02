@@ -1,0 +1,62 @@
+name: Release PR
+
+# Öffnet (und aktualisiert) automatisch den Release-PR dev → main, sobald dev
+# main voraus ist. Ohne diesen Workflow musste der Release-PR bisher von Hand
+# angelegt werden; der eigentliche Release (release.yml) läuft erst, wenn
+# dieser PR gemergt wird. Der Merge selbst bleibt bewusst manuell: main ist
+# per Ruleset nur per PR beschreibbar, und das ist der letzte menschliche
+# Checkpoint vor einem signierten Release.
+#
+# Zum Anlegen des PRs braucht es einen Token, mit dem GitHub die Events
+# "pull_request" auslöst (für die Pflicht-Checks "Validate PR title" und
+# "Quality gate" auf main) – mit dem Standard-GITHUB_TOKEN bliebe der PR ohne
+# Checks stehen (siehe Doku zu GITHUB_TOKEN und Workflow-Rekursion). Secret
+# RELEASE_PR_TOKEN: Personal Access Token (fine-grained) auf dieses Repo mit
+# Berechtigung "Pull requests: Read and write" und "Contents: Read".
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open-pr:
+    name: Open release PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check whether dev is ahead of main
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AHEAD=$(gh api "repos/${{ github.repository }}/compare/main...dev" --jq '.ahead_by')
+          echo "dev ist main um $AHEAD Commit(s) voraus."
+          echo "ahead=$AHEAD" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update release PR dev -> main
+        if: steps.diff.outputs.ahead != '0'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Secret RELEASE_PR_TOKEN fehlt, siehe Kommentar im Workflow."
+            exit 1
+          fi
+
+          EXISTING=$(gh pr list --repo "${{ github.repository }}" --base main --head dev --state open --json number --jq '.[0].number // empty')
+          if [[ -n "$EXISTING" ]]; then
+            echo "Release-PR #$EXISTING ist bereits offen, nichts zu tun."
+            exit 0
+          fi
+
+          gh pr create --repo "${{ github.repository }}" --base main --head dev \
+            --title "chore(release): dev → main" \
+            --body "Automatisch erzeugt, sobald \`dev\` \`main\` voraus ist. Ablauf: docs/RELEASE.md."
