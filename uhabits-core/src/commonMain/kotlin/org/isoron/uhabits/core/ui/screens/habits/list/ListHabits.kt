@@ -94,10 +94,7 @@ object ListHabitsPresenter {
         val dateFrom = today.minus(checkmarkCount - 1)
         val score = habit.scores[today].value
         val streakUnit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        val cheatDays = CheatDayEvaluator.evaluate(
-            CheatDayEvaluator.unitsOf(habit, streakUnit, today, getFirstWeekday()),
-            streakUnit
-        ) { cheatDayHistory.levelOn(it) }
+        val cheatDays = CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, getFirstWeekday())
         val streak = cheatDays.count
         // A manually skipped day keeps the streak alive, but it is not "done". During a pause
         // the flame stays colored (if there is a streak); on the first day after the pause it

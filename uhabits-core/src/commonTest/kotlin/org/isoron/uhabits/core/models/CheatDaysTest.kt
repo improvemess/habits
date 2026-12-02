@@ -213,12 +213,57 @@ class CheatDaysTest : BaseUnitTest() {
 
     @Test
     fun testBridgedUnitsKeepEarlierUsesWhenTheStreakBreaksLater() {
-        // The miss on day 1 was bridged; the one on day 3 breaks the streak and is not bridged
+        // The miss on day 1 was bridged and a done day followed; the one on day 3 breaks the streak
         val r = eval("x.x.", CheatDayLevel.BALANCED)
         assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), r.bridged)
+    }
+
+    @Test
+    fun testBridgedUnitsAfterTheLastDoneUnitAreDroppedWhenTheStreakBreaks() {
+        // The start cheat day went to day 1, day 2 broke the streak: nothing was saved, nothing is marked
         val broken = eval("x..", CheatDayLevel.BALANCED)
         assertFalse(broken.alive)
-        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), broken.bridged)
+        assertTrue(broken.bridged.isEmpty())
+        // Still alive: the cheat day on day 1 stays marked
+        assertEquals(1, eval("x.", CheatDayLevel.BALANCED).bridged.size)
+    }
+
+    @Test
+    fun testStartCheatDayIsGrantedAtCreation() {
+        // Created on day 0, nothing done yet: the start cheat day is already there
+        val fresh = CheatDayEvaluator.evaluate(emptyList(), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertTrue(fresh.alive)
+        assertEquals(1, fresh.cheatDays)
+        assertEquals(0, fresh.count)
+        // Day 0 is missed and uses it; ticking later does not grant a second one
+        val r = CheatDayEvaluator.evaluate(units(".x"), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertEquals(1, r.count)
+        assertEquals(0, r.cheatDays)
+        assertEquals(listOf(BridgedUnit(LocalDate(0), LocalDate(0))), r.bridged)
+        // Two misses after creation break the streak, a later tick starts a new one with a start cheat day
+        val again = CheatDayEvaluator.evaluate(units("..x"), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertEquals(1, again.count)
+        assertEquals(1, again.cheatDays)
+        assertTrue(again.bridged.isEmpty())
+    }
+
+    @Test
+    fun testHabitStreakStartsAtItsCreationDay() {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        habit.createdOn = today.minus(3)
+        habit.originalEntries.add(Entry(today.minus(3), Entry.YES_MANUAL))
+        habit.recompute()
+        // Done 3 days ago, missed 2 days ago and yesterday: the streak is broken, no cheat day, no marker
+        val r = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertFalse(r.alive)
+        assertEquals(0, r.cheatDays)
+        assertTrue(r.bridged.isEmpty())
+        // A habit without any entry yet already holds its start cheat day
+        val fresh = fixtures.createEmptyHabit()
+        fresh.createdOn = today
+        fresh.recompute()
+        assertEquals(1, CheatDayEvaluator.forHabit(fresh, CheatDayHistory(), today, DayOfWeek.MONDAY).cheatDays)
     }
 
     @Test
