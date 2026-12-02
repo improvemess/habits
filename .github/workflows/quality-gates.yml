@@ -341,6 +341,115 @@ jobs:
           path: instrumented-output/
           if-no-files-found: ignore
 
+  # Baut aus den von "instrumented" hochgeladenen test-screenshots (nur bei
+  # assertRenders-Mismatches vorhanden) ein Vorher/Nachher/Diff-Bild pro Test
+  # und postet es als PR-Kommentar, damit ein golden-image-Update nicht lokal
+  # nachvollzogen werden muss. Läuft nur für Pull Requests, nicht für Pushes
+  # auf dev/main (dort gibt es keine PR zum Kommentieren).
+  screenshot-report:
+    name: Screenshot diff report
+    needs: [changes, instrumented]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.instrumented == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      has_diff: ${{ steps.diff.outputs.has_diff }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch instrumented results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: instrumented-results-*
+          path: downloaded
+
+      - name: Build diff images
+        id: diff
+        run: |
+          tools/ci/screenshot-diff.sh downloaded screenshot-diffs
+          if [ -s screenshot-diffs/manifest.tsv ]; then
+            echo "has_diff=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_diff=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload diff images
+        if: steps.diff.outputs.has_diff == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-diffs
+          path: screenshot-diffs/
+          retention-days: 30
+
+      # Inline-Vorschauen im PR-Kommentar brauchen eine öffentlich erreichbare
+      # URL; dafür werden die Bilder auf einen eigenen Branch gepusht und von
+      # dort über raw.githubusercontent.com eingebettet. Nur möglich, wenn der
+      # PR aus diesem Repo kommt: der GITHUB_TOKEN eines Fork-PRs darf nicht
+      # schreiben.
+      - name: Publish images for inline preview
+        id: publish
+        if: steps.diff.outputs.has_diff == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BRANCH: screenshot-review/pr-${{ github.event.pull_request.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "$BRANCH"
+          git rm -rf . > /dev/null
+          cp -r screenshot-diffs/. .
+          git add -A
+          git commit -m "Screenshot diff for PR #${{ github.event.pull_request.number }}"
+          git push --force origin "HEAD:$BRANCH"
+          echo "base_url=https://raw.githubusercontent.com/${{ github.repository }}/$BRANCH/" >> "$GITHUB_OUTPUT"
+
+      - name: Post comment
+        if: steps.diff.outputs.has_diff == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BASE_URL: ${{ steps.publish.outputs.base_url || '' }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          tools/ci/post-screenshot-comment.sh screenshot-diffs/manifest.tsv "$BASE_URL" "$RUN_URL" > comment-body.md
+          existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.body | startswith("<!-- screenshot-diff-report -->"))][-1].id // empty')
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/$existing" -f body=@comment-body.md
+          else
+            gh api --method POST "repos/${{ github.repository }}/issues/$PR/comments" -f body=@comment-body.md
+          fi
+
+      # Nichts mehr zu zeigen (z.B. ein späterer Push hat die Bilder schon
+      # korrigiert): ein veraltetes Kommentar entfernen statt es stehen zu lassen.
+      - name: Remove stale comment
+        if: steps.diff.outputs.has_diff == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.body | startswith("<!-- screenshot-diff-report -->"))][-1].id // empty')
+          if [ -n "$existing" ]; then
+            gh api --method DELETE "repos/${{ github.repository }}/issues/comments/$existing"
+          fi
+
+  # Reiner Review-Gate: pausiert (über das Environment "screenshot-review" mit
+  # Required Reviewers, einmalig in den Repo-Einstellungen anzulegen), bis
+  # jemand den im PR geposteten Bild-Diff bestätigt hat. Ändert nichts selbst;
+  # "Quality gate" hängt nicht von diesem Job ab, ein offenes Review blockiert
+  # also keinen Merge, der ohnehin schon an "instrumented" scheitert.
+  screenshot-gate:
+    name: Review screenshot diff
+    needs: [screenshot-report]
+    if: needs.screenshot-report.outputs.has_diff == 'true'
+    runs-on: ubuntu-latest
+    environment: screenshot-review
+    steps:
+      - run: echo "Screenshot diff reviewed, see the PR comment."
+
   # Release-Variante mit R8 (Minify), wie F-Droid sie baut: unsigniert, ohne
   # LOOP_KEY_*. Baut sie und prüft sie auf dem Emulator mit einem Smoke-Test
   # (Start + monkey), da die Instrumentation-Tests nur die Debug-Variante
