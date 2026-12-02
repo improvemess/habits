@@ -45,9 +45,6 @@
     <attr name="createQuitSoft" format="reference|color"/>
     <attr name="createQuitInk" format="reference|color"/>
 
-    <!-- Line between the name and the day columns: green for habits to build, red for habits to break (see #187) -->
-    <attr name="kindBuildLine" format="reference|color"/>
-    <attr name="kindQuitLine" format="reference|color"/>
 
     <attr name="iconAdd" format="reference"/>
     <attr name="iconArchive" format="reference"/>

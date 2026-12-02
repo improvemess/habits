@@ -113,11 +113,11 @@ class HabitCardView(
                 else -> View.GONE
             }
         }
-        // Green for habits to build, red for habits to break, neutral grey for tracking (see #187)
+        // Teal for habits to build, purple for habits to break (the colors of the create flow), neutral grey for tracking (see #187)
         columnsDivider.setBackgroundColor(
             when {
-                r.isNegative -> sres.getColor(R.attr.kindQuitLine)
-                r.hasTarget -> sres.getColor(R.attr.kindBuildLine)
+                r.isNegative -> sres.getColor(R.attr.createQuitInk)
+                r.hasTarget -> sres.getColor(R.attr.createBuildInk)
                 else -> sres.getColor(R.attr.contrast40)
             }
         )
