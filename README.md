@@ -118,11 +118,23 @@ backup).
 The fork has its own application ID, `com.improvemess.habits`, so it can be
 installed next to the original Loop. Releases up to 2.26 used upstream's ID
 (`org.isoron.uhabits`); the new version does not update them but is installed
-as a separate app. To move your data, export a database backup in the old app
-(*Settings → Export full backup*), import it in the new one, and then uninstall
-the old app. Afterwards, set up widgets again and, if you use it, the Home
-Assistant integration (its token is not part of the backup, and automations
-that name the package must use `com.improvemess.habits`).
+as a separate app. This also applies if you are coming from the genuine
+upstream app (also `org.isoron.uhabits`), not just from an old fork release.
+To move your data:
+
+1. In the old app, go to *Settings → Export full backup* and save the `.db`
+   file somewhere the new app can read it from (e.g. the Downloads folder).
+2. Install this fork, `com.improvemess.habits`, from the [releases page][releases].
+3. In the new app, go to *Settings → Import data* and pick that file. Habits,
+   entries, notes, pauses, fixed weekdays, categories and shared-habit keys
+   all come back identical; reminders are rescheduled automatically the next
+   time the app is opened (granting the notification permission if asked).
+4. Re-add any home screen widgets: they are tied to the app that created
+   them, so widgets pointing at `org.isoron.uhabits` do not carry over.
+5. If you use the Home Assistant integration, set it up again in the new app
+   (its token is not part of the backup), and update automations that name
+   the package to `com.improvemess.habits`.
+6. Once the new app has everything, uninstall the old one.
 
 To build the app from the source code, see the [build instructions][build].
 
