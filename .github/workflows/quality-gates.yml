@@ -289,6 +289,8 @@ jobs:
     if: needs.changes.outputs.instrumented == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # only to publish screenshots of failed tests (see the step below)
     # Die Tests werden per AndroidJUnitRunner-Sharding auf mehrere Emulatoren
     # verteilt (tools/ci/run-instrumented-tests.sh). Bei Änderung der Anzahl
     # auch NUM_SHARDS anpassen.
@@ -340,6 +342,25 @@ jobs:
           name: instrumented-results-${{ matrix.shard }}
           path: instrumented-output/
           if-no-files-found: ignore
+
+      # Screenshot tests that fail show the CI rendering in test-screenshots/. The artifact
+      # storage is not reachable from every network, so the images are also pushed to a
+      # branch of this repository (only for PRs from this repository, never from forks).
+      # Take the images from there as the new reference images, then delete the branch.
+      - name: Publish screenshots of failed tests
+        if: ${{ failure() && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('instrumented-output/test-screenshots/**') != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH: ci-screenshots/run-${{ github.run_id }}-shard-${{ matrix.shard }}
+        run: |
+          dir=$(mktemp -d)
+          cp -r instrumented-output/test-screenshots/. "$dir"
+          cd "$dir"
+          git init -q
+          git checkout -q -b "$BRANCH"
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Screenshots of failed tests"
+          git push -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
 
   # Release-Variante mit R8 (Minify), wie F-Droid sie baut: unsigniert, ohne
   # LOOP_KEY_*. Baut sie und prüft sie auf dem Emulator mit einem Smoke-Test
