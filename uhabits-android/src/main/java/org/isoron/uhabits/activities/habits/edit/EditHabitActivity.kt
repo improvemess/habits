@@ -34,11 +34,13 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
+import androidx.health.connect.client.PermissionController
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
 import org.isoron.platform.gui.toInt
@@ -60,6 +62,7 @@ import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
@@ -75,6 +78,10 @@ import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
+import org.isoron.uhabits.healthconnect.HealthConnectAvailability
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
+import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.readPermission
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -132,6 +139,22 @@ class EditHabitActivity : AppCompatActivity() {
     var targetType = NumericalHabitType.AT_LEAST
     var isNegative = false
     var negativeSince: LocalDate? = null
+    var healthConnectDataType: HealthConnectDataType? = null
+
+    private val requestHealthConnectPermission =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+            val requested = pendingHealthConnectRequest ?: return@registerForActivityResult
+            pendingHealthConnectRequest = null
+            if (requested.readPermission() in granted) {
+                healthConnectDataType = requested
+            } else {
+                Toast.makeText(this, R.string.health_connect_permission_denied, Toast.LENGTH_LONG).show()
+            }
+            updateHealthConnectSource()
+        }
+
+    /** The data type a permission request was just made for, until the result comes back. */
+    private var pendingHealthConnectRequest: HealthConnectDataType? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -178,6 +201,7 @@ class EditHabitActivity : AppCompatActivity() {
             targetType = habit.targetType
             negativeSince = habit.negativeSince
             isNegative = habit.isNegative
+            healthConnectDataType = habit.healthConnectDataType
             habit.reminder?.let {
                 reminderHour = it.hour
                 reminderMin = it.minute
@@ -228,6 +252,7 @@ class EditHabitActivity : AppCompatActivity() {
             reminderMin = state.getInt("reminderMin")
             reminderDays = WeekdayList(state.getInt("reminderDays"))
             isNegative = state.getBoolean("isNegative")
+            healthConnectDataType = HealthConnectDataType.fromId(state.getString("healthConnectDataType"))
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
         }
         populateCategories()
@@ -326,6 +351,8 @@ class EditHabitActivity : AppCompatActivity() {
             }
             builder.create().dismissCurrentAndShow()
         }
+        updateHealthConnectSource()
+        binding.healthConnectSourcePicker.setOnClickListener { showHealthConnectSourcePicker() }
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -501,6 +528,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.targetValue = timeOfDayForStorage(durationTarget().toInt(), component.preferences.midnightDelayHours).toDouble()
             habit.targetType = targetType
             habit.recordOnly = false
+            habit.healthConnectDataType = null
         } else if (habitType == HabitType.NUMERICAL) {
             habit.unitKind = unitKind
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
@@ -508,6 +536,9 @@ class EditHabitActivity : AppCompatActivity() {
             habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
             habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
+            habit.healthConnectDataType = healthConnectDataType
+        } else {
+            habit.healthConnectDataType = null
         }
         habit.type = habitType
         habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
@@ -528,6 +559,11 @@ class EditHabitActivity : AppCompatActivity() {
             )
         }
         component.commandRunner.run(command)
+        // Backfills right away instead of waiting for the next periodic run (see #235).
+        if (habit.healthConnectDataType != null && habit.healthConnectDataType != original?.healthConnectDataType) {
+            HealthConnectSyncWork.schedulePeriodicSync(this)
+            HealthConnectSyncWork.syncNow(this)
+        }
         setResult(RESULT_OK)
         finish()
     }
@@ -886,6 +922,81 @@ class EditHabitActivity : AppCompatActivity() {
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
 
+    /** The "Source" row (see #236): only for measurable habits, like the unit and target above it. */
+    private fun updateHealthConnectSource() {
+        binding.healthConnectOuterBox.visibility = if (habitType == HabitType.NUMERICAL) View.VISIBLE else View.GONE
+        binding.healthConnectSourcePicker.text = when (healthConnectDataType) {
+            null -> getString(R.string.source_manual)
+            HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
+            HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
+        }
+    }
+
+    /**
+     * "Manual" plus one entry per [HealthConnectDataType]. "Manual" (unlinking) always works, even
+     * if Health Connect itself is not available right now: a habit linked earlier must stay
+     * switchable back without that being blocked by Health Connect's current state.
+     */
+    private fun showHealthConnectSourcePicker() {
+        val options = listOf(null, HealthConnectDataType.STEPS, HealthConnectDataType.SLEEP_DURATION)
+        val labels = arrayOf(
+            getString(R.string.source_manual),
+            getString(R.string.source_health_connect_steps),
+            getString(R.string.source_health_connect_sleep_duration)
+        )
+        AlertDialog.Builder(this)
+            .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
+                selectHealthConnectSource(options[which])
+                dialog.dismiss()
+            }
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /**
+     * Unlinking (null) needs no permission and no availability check. Linking checks that Health
+     * Connect itself is usable first; if it is, a short rationale is shown before the permission
+     * is requested.
+     */
+    private fun selectHealthConnectSource(type: HealthConnectDataType?) {
+        if (type == null) {
+            healthConnectDataType = null
+            updateHealthConnectSource()
+            return
+        }
+        val availability = healthConnectAvailability(this)
+        if (availability != HealthConnectAvailability.AVAILABLE) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.health_connect_unavailable_title)
+                .setMessage(
+                    if (availability == HealthConnectAvailability.NEEDS_UPDATE) {
+                        R.string.health_connect_needs_update_message
+                    } else {
+                        R.string.health_connect_unavailable_message
+                    }
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        val explanation = getString(
+            if (type == HealthConnectDataType.STEPS) {
+                R.string.health_connect_permission_rationale_steps
+            } else {
+                R.string.health_connect_permission_rationale_sleep_duration
+            }
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.health_connect_permission_rationale_title)
+            .setMessage(getString(R.string.health_connect_permission_rationale_message, explanation))
+            .setPositiveButton(R.string.health_connect_permission_continue) { _, _ ->
+                pendingHealthConnectRequest = type
+                requestHealthConnectPermission.launch(setOf(type.readPermission()))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
@@ -980,6 +1091,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("reminderMin", reminderMin)
             putInt("reminderDays", reminderDays.toInteger())
             putBoolean("isNegative", isNegative)
+            putString("healthConnectDataType", healthConnectDataType?.id)
             putStringArray("categoryNames", categoryNames.toTypedArray())
             putBoolean("moreExpanded", moreExpanded)
         }

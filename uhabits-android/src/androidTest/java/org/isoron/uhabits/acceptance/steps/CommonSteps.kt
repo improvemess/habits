@@ -184,6 +184,14 @@ object CommonSteps : BaseUserInterfaceTest() {
         device.waitForIdle()
     }
 
+    /** In the habit type dialog: a habit to build, answered with a measurable value. */
+    fun chooseMeasurableHabitToBuild() {
+        clickText(R.string.editor_direction_build)
+        device.waitForIdle()
+        clickText(R.string.measurable)
+        device.waitForIdle()
+    }
+
     fun createHabit(habitName: String) {
         ListHabitsSteps.clickMenu(ListHabitsSteps.MenuItem.ADD)
         verifyShowsScreen(Screen.SELECT_HABIT_TYPE)

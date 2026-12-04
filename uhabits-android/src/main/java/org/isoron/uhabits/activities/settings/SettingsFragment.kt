@@ -32,6 +32,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.health.connect.client.HealthConnectClient
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -54,11 +56,16 @@ import org.isoron.uhabits.activities.habits.list.RESULT_EXPORT_CSV
 import org.isoron.uhabits.activities.habits.list.RESULT_EXPORT_DB
 import org.isoron.uhabits.activities.habits.list.RESULT_IMPORT_DATA
 import org.isoron.uhabits.activities.habits.list.RESULT_REPAIR_DB
+import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.core.ui.NotificationTray
+import org.isoron.uhabits.healthconnect.HealthConnectAvailability
+import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.readPermission
 import org.isoron.uhabits.notifications.AndroidNotificationTray.Companion.createAndroidNotificationChannel
 import org.isoron.uhabits.notifications.RingtoneManager
 import org.isoron.uhabits.sharing.serverCheckMessage
@@ -74,6 +81,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
     private lateinit var prefs: Preferences
     private var widgetUpdater: WidgetUpdater? = null
     private var sharingService: SharingService? = null
+    private var habitList: HabitList? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     @Deprecated("Deprecated in Java")
@@ -105,6 +113,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
             prefs = appContext.component.preferences
             widgetUpdater = appContext.component.widgetUpdater
             sharingService = appContext.component.sharingService
+            habitList = appContext.component.habitList
         }
         setResultOnPreferenceClick("importData", RESULT_IMPORT_DATA)
         setupSharingServerPreference()
@@ -174,6 +183,10 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
                 startActivityForResult(intent, PUBLIC_BACKUP_REQUEST_CODE)
                 return true
             }
+            "healthConnectDisconnect" -> {
+                confirmDisconnectHealthConnect()
+                return true
+            }
         }
         return super.onPreferenceTreeClick(preference)
     }
@@ -189,6 +202,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         updateWeekdayPreference()
         updatePublicBackupFolderSummary()
+        updateHealthConnectStatus()
 
         findPreference("reminderSound").isVisible = false
     }
@@ -314,6 +328,58 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
             }
             "file" -> java.io.File(uri.path!!).absolutePath
             else -> null
+        }
+    }
+
+    /** Availability, granted permission and linked habits, in one line (see #236). */
+    private fun updateHealthConnectStatus() {
+        val statusPref = findPreference("healthConnectStatus")
+        val disconnectPref = findPreference("healthConnectDisconnect")
+        val context = requireContext().applicationContext
+        val linked = habitList?.count { it.healthConnectDataType != null } ?: 0
+        when (healthConnectAvailability(context)) {
+            HealthConnectAvailability.UNAVAILABLE -> {
+                statusPref.summary = getString(R.string.health_connect_status_unavailable)
+                disconnectPref.isEnabled = false
+            }
+            HealthConnectAvailability.NEEDS_UPDATE -> {
+                statusPref.summary = getString(R.string.health_connect_status_needs_update)
+                disconnectPref.isEnabled = false
+            }
+            HealthConnectAvailability.AVAILABLE -> scope.launch {
+                val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+                val connected = linked > 0 || HealthConnectDataType.entries.any { it.readPermission() in granted }
+                statusPref.summary = when {
+                    linked == 1 -> getString(R.string.health_connect_status_connected_one)
+                    linked > 1 -> getString(R.string.health_connect_status_connected_many, linked)
+                    else -> getString(R.string.health_connect_status_not_connected)
+                }
+                disconnectPref.isEnabled = connected
+            }
+        }
+    }
+
+    private fun confirmDisconnectHealthConnect() {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.health_connect_disconnect_confirm_title)
+            .setMessage(R.string.health_connect_disconnect_confirm_message)
+            .setPositiveButton(R.string.health_connect_disconnect) { _, _ -> disconnectHealthConnect() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Revokes the Health Connect permission and unlinks every habit; past entries stay as they are. */
+    private fun disconnectHealthConnect() {
+        val context = requireContext().applicationContext
+        val list = habitList
+        scope.launch {
+            runCatching { HealthConnectClient.getOrCreate(context).permissionController.revokeAllPermissions() }
+            list?.filter { it.healthConnectDataType != null }?.forEach {
+                it.healthConnectDataType = null
+                list.update(it)
+            }
+            Toast.makeText(context, R.string.health_connect_disconnect_done, Toast.LENGTH_SHORT).show()
+            updateHealthConnectStatus()
         }
     }
 
