@@ -270,6 +270,8 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Best streaks")
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
+        // Same steps as the other edit tests: change the name, which also closes the keyboard
+        typeName("Take a walk")
         toggleShowStreak()
         clickSave()
         verifyShowsScreen(SHOW_HABIT)
