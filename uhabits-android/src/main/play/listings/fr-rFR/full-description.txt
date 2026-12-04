@@ -1,4 +1,4 @@
-Loop Habit Tracker vous aide à développer et à maintenir des habitudes positives à long terme dans votre vie. Des graphiques et des statistiques détaillés vous donnent des images claires de l'amélioration de vos habitudes au fil du temps. L'application ne présente aucune publicité, elle est open source et elle respecte votre vie privée.
+Improvemess Habits vous aide à développer et à maintenir des habitudes positives à long terme dans votre vie. Des graphiques et des statistiques détaillés vous donnent des images claires de l'amélioration de vos habitudes au fil du temps. L'application ne présente aucune publicité, elle est open source et elle respecte votre vie privée.
 
 <b>Interface magnifique, minimaliste et légère</b>
 Loop a une interface élégante et minimaliste qui est très facile à utiliser, même pour les nouveaux utilisateurs. Hautement optimisée pour la vitesse, l'application fonctionne bien même sur les téléphones plus anciens.

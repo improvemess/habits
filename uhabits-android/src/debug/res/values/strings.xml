@@ -2,5 +2,5 @@
 <!-- Nur Debug-Builds: Name der App im Launcher, damit sie sich von der
      Production-App unterscheidet (#126). -->
 <resources>
-    <string name="app_label_debug" translatable="false">Habits (Debug)</string>
+    <string name="app_label_debug" translatable="false">Improvemess Habits (Debug)</string>
 </resources>

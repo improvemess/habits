@@ -62,8 +62,10 @@ android {
         // Für XML-Ressourcen, die die Paket-ID brauchen (preferences.xml: targetPackage).
         // Debug-Builds überschreiben den Wert mit ihrer Endung (siehe buildTypes).
         resValue("string", "application_id", applicationId!!)
-        // Name der App im Launcher und in "Letzte Apps" (AndroidManifest.xml)
-        manifestPlaceholders["appLabel"] = "@string/main_activity_title"
+        // Name der App im Launcher, in "Letzte Apps" und im Tasker/Locale-Plugin
+        // (AndroidManifest.xml): app_name statt main_activity_title, damit der Fork
+        // nicht mit "Loop Habit Tracker" verwechselt wird, auch nicht in F-Droid (#105).
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -142,6 +144,7 @@ dependencies {
     implementation(libs.jsr305)
     implementation(libs.kotlin.inject.runtime)
     implementation(libs.guava)
+    implementation(libs.health.connect.client)
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.jackson)

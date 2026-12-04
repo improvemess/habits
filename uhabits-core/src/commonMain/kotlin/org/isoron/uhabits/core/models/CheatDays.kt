@@ -323,3 +323,31 @@ object CheatDayEvaluator {
     private fun isPerformed(habit: Habit, entry: Entry): Boolean =
         if (habit.isNumerical) entry.completed && entry.value != Entry.SKIP else entry.value == Entry.YES_MANUAL
 }
+
+/** Cheat days that were used for [habit] and not announced yet; [units] are oldest first. */
+data class CheatDayUse(val habit: Habit, val units: List<BridgedUnit>)
+
+/** Finds the cheat days that were used since the user was last told about them (see #210). */
+object CheatDayNotices {
+    /**
+     * The units that a cheat day bridged for each of [habits] and that ended after [notifiedUntil]
+     * (exclusive) and before [today]. Habits without such units are left out. Today is never part of
+     * it: a unit is only judged once it is over.
+     */
+    fun newUses(
+        habits: List<Habit>,
+        history: CheatDayHistory,
+        today: LocalDate,
+        firstWeekday: DayOfWeek,
+        notifiedUntil: LocalDate
+    ): List<CheatDayUse> {
+        val result = mutableListOf<CheatDayUse>()
+        for (habit in habits) {
+            if (habit.isNegative) continue
+            val units = CheatDayEvaluator.forHabit(habit, history, today, firstWeekday).bridged
+                .filter { it.end.isNewerThan(notifiedUntil) && it.end.isOlderThan(today) }
+            if (units.isNotEmpty()) result.add(CheatDayUse(habit, units))
+        }
+        return result
+    }
+}

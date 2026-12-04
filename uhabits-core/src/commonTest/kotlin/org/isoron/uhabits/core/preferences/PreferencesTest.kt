@@ -189,4 +189,20 @@ class PreferencesTest : BaseUnitTest() {
         storage.putString("pref_time_format", "garbage")
         assertEquals(TimeFormat.SYSTEM, prefs.timeFormat)
     }
+
+    @Test
+    fun testCheatDayNotifiedUntil() {
+        assertNull(prefs.cheatDayNotifiedUntil)
+        prefs.cheatDayNotifiedUntil = LocalDate(1234)
+        assertEquals(LocalDate(1234), prefs.cheatDayNotifiedUntil)
+        prefs.cheatDayNotifiedUntil = null
+        assertNull(prefs.cheatDayNotifiedUntil)
+    }
+
+    @Test
+    fun testCheatDayNoticeIsOnByDefault() {
+        assertTrue(prefs.isCheatDayNoticeEnabled)
+        prefs.isCheatDayNoticeEnabled = false
+        assertFalse(prefs.isCheatDayNoticeEnabled)
+    }
 }

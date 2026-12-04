@@ -22,7 +22,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="MissingTranslation">
 
-    <string name="app_name" >Loop Habit Tracker</string>
+    <string name="app_name" >Improvemess Habits</string>
     <string name="main_activity_title">Habits</string>
     <string name="action_settings">Settings</string>
     <string name="edit">Edit</string>
@@ -352,10 +352,13 @@
     <string name="streak_unit_weeks_short">w</string>
     <string name="streak_unit_months_short">mo</string>
     <string name="streak_unit_years_short">y</string>
+    <string name="cheat_day_notice_title">A cheat day was used for these habits:</string>
     <string name="cheat_days_strict">Strict</string>
     <string name="cheat_days_balanced">Balanced</string>
     <string name="cheat_days_relaxed">Relaxed</string>
     <string name="pref_cheat_days_title">Cheat days</string>
+    <string name="pref_cheat_day_notice_title">Cheat day notice</string>
+    <string name="pref_cheat_day_notice_description">Show a dialog when the app is opened after a cheat day was used, listing the habits and the bridged days.</string>
     <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. Strict: none. Balanced: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. Relaxed: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
     <string name="cheat_days_title">Cheat days</string>
     <string name="cheat_days_count">%1$d of %2$d</string>
