@@ -96,6 +96,33 @@ class HabitsTest : BaseUserInterfaceTest() {
 
     @Test
     @Throws(Exception::class)
+    fun shouldNotAcceptLineBreaksInTextFields() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        chooseYesOrNoHabitToBuild()
+        verifyShowsScreen(EDIT_HABIT)
+
+        // Pasted text: line breaks become spaces
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.notesInput))
+            .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Line break")))
+        Espresso.onView(ViewMatchers.withId(R.id.notesInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("First Second")))
+
+        // Typing Enter does not insert a line break
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .perform(ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Typed")))
+    }
+
+    @Test
+    @Throws(Exception::class)
     fun shouldGoBackOneStepInCreateFlow() {
         launchApp()
         verifyShowsScreen(LIST_HABITS)

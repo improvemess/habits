@@ -102,9 +102,10 @@
                         android:id="@+id/nameInput"
                         style="@style/EditorInput"
                         android:hint="@string/yes_or_no_short_example"
-                        android:inputType="textCapSentences|textMultiLine"
+                        android:imeOptions="actionNext"
+                        android:inputType="textCapSentences"
                         android:maxLength="50"
-                        android:maxLines="2" />
+                        android:maxLines="1" />
                 </LinearLayout>
 
                 <FrameLayout
@@ -162,6 +163,8 @@
                         style="@style/EditorInput"
                         android:ems="10"
                         android:hint="@string/measurable_units_example"
+                        android:imeOptions="actionNext"
+                        android:inputType="text"
                         android:maxLines="1" />
                 </LinearLayout>
 
@@ -299,7 +302,8 @@
                         android:id="@+id/notesInput"
                         style="@style/EditorInput"
                         android:hint="@string/example_notes"
-                        android:inputType="textCapSentences|textMultiLine" />
+                        android:imeOptions="actionDone"
+                        android:inputType="textCapSentences" />
                 </LinearLayout>
 
                 <LinearLayout style="@style/EditorRow">
