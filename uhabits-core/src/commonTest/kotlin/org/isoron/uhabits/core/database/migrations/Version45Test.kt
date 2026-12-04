@@ -39,6 +39,7 @@ class Version45Test : BaseUnitTest() {
             it.getTextOrNull(0)
         }
         assertNull(value)
+        db.close()
     }
 
     @Test
@@ -53,5 +54,6 @@ class Version45Test : BaseUnitTest() {
             it.getTextOrNull(0)
         }
         assertEquals("steps", value)
+        db.close()
     }
 }
