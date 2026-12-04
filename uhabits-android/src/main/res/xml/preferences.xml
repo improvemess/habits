@@ -69,6 +69,13 @@
                 app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_cheat_day_notice"
+                android:summary="@string/pref_cheat_day_notice_description"
+                android:title="@string/pref_cheat_day_notice_title"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
                 android:defaultValue="false"
                 android:key="pref_pure_black"
                 android:summary="@string/pure_black_description"

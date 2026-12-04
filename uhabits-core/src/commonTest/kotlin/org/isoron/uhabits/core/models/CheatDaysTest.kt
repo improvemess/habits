@@ -345,4 +345,64 @@ class CheatDaysTest : BaseUnitTest() {
         val plain = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme(), strict).series
         assertEquals(0, plain.count { it == HistoryChart.Square.BRIDGED })
     }
+
+    private fun habitWithMiss(missedDaysAgo: Int): Habit {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        for (i in 0..9) if (i != missedDaysAgo) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testNoticeListsOnlyUsesAfterTheNotifiedDay() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        val all = CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30))
+        assertEquals(1, all.size)
+        assertEquals(listOf(BridgedUnit(today.minus(3), today.minus(3))), all[0].units)
+        // Already announced up to the day of the miss: nothing new
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(3)).isEmpty())
+        // Announced up to the day before: still new
+        assertEquals(1, CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(4)).size)
+    }
+
+    @Test
+    fun testNoticeNeverIncludesTodayAndSkipsStrict() {
+        val today = getToday()
+        val habit = fixtures.createEmptyHabit()
+        for (i in 1..9) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        // Today is still pending, so it is never bridged
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+        val strict = CheatDayHistory().changedFrom(today.minus(30), CheatDayLevel.STRICT)
+        assertTrue(CheatDayNotices.newUses(listOf(habitWithMiss(3)), strict, today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testNoticeGroupsSeveralHabits() {
+        val today = getToday()
+        val uses = CheatDayNotices.newUses(
+            listOf(habitWithMiss(3), habitWithMiss(5)),
+            CheatDayHistory(),
+            today,
+            DayOfWeek.MONDAY,
+            today.minus(30)
+        )
+        assertEquals(2, uses.size)
+    }
+
+    @Test
+    fun testNoticeForAWeekCoversTheWholeUnit() {
+        val habit = fixtures.createEmptyHabit()
+        habit.frequency = Frequency(1, 7)
+        habit.streakUnit = StreakUnit.WEEKS
+        val today = getToday()
+        habit.originalEntries.add(Entry(today.minus(21), Entry.YES_MANUAL))
+        habit.originalEntries.add(Entry(today.minus(7), Entry.YES_MANUAL))
+        habit.recompute()
+        val uses = CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30))
+        assertEquals(1, uses.size)
+        assertEquals(6, uses[0].units[0].start.daysUntil(uses[0].units[0].end))
+    }
 }
