@@ -287,6 +287,39 @@ class CheatDaysTest : BaseUnitTest() {
         assertFalse(LocalDate(14) in r.bridged[0])
     }
 
+    private fun weeks(missing: Int, level: CheatDayLevel = CheatDayLevel.RELAXED): CheatDayResult {
+        val empty = (7..13).map { LocalDate(it) }
+        val units = listOf(
+            UnitOutcome(LocalDate(6), true, true, LocalDate(0)),
+            UnitOutcome(LocalDate(13), false, false, LocalDate(7), missing, empty),
+            UnitOutcome(LocalDate(20), true, true, LocalDate(14))
+        )
+        return CheatDayEvaluator.evaluate(units, StreakUnit.WEEKS) { level }
+    }
+
+    @Test
+    fun testMissingRepetitionsNeedOneCheatDayEach() {
+        // Relaxed starts with 2 cheat days: 2 missing repetitions use both, the streak survives
+        val r = weeks(missing = 2)
+        assertTrue(r.alive)
+        assertEquals(2, r.count)
+        // Only the replaced days are marked, not every empty day of the week
+        assertEquals(listOf(LocalDate(7), LocalDate(8)), r.bridged[0].days)
+        assertTrue(LocalDate(8) in r.bridged[0])
+        assertFalse(LocalDate(9) in r.bridged[0])
+    }
+
+    @Test
+    fun testNotEnoughCheatDaysBreakTheStreakAndUseNone() {
+        // Balanced has 1 cheat day, 2 repetitions are missing: the week counts as missed
+        val r = weeks(missing = 2, level = CheatDayLevel.BALANCED)
+        assertTrue(r.alive) // the later done week starts a new streak
+        assertEquals(1, r.count)
+        assertTrue(r.bridged.isEmpty())
+        // The cheat day of the new streak is untouched
+        assertEquals(1, r.cheatDays)
+    }
+
     @Test
     fun testBridgedWeekFromAHabit() {
         val habit = fixtures.createEmptyHabit()
