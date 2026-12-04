@@ -44,6 +44,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
@@ -257,6 +258,24 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Track time")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplayGraphs()
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldHideStreakCardWhenStreakIsTurnedOffForHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickText("Track time")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("Best streaks")
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        // Same steps as the other edit tests: change the name, which also closes the keyboard
+        typeName("Take a walk")
+        toggleShowStreak()
+        clickSave()
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDoesNotDisplayText("Best streaks")
     }
 
     @Test
