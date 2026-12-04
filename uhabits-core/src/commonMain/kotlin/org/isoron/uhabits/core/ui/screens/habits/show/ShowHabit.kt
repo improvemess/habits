@@ -52,6 +52,8 @@ data class ShowHabitState(
     val title: String = "",
     val isNumerical: Boolean = false,
     val hasTarget: Boolean = true,
+    /** False when the streak is hidden for this habit (see #227): no flame, the score ring shows instead. */
+    val hasStreak: Boolean = true,
     val color: PaletteColor = PaletteColor(1),
     val cheatDays: CheatDaysCardState,
     val subtitle: SubtitleCardState,
@@ -104,6 +106,7 @@ class ShowHabitPresenter(
                 // The target card sums values per period, which a time of day cannot do (see #165)
                 isNumerical = habit.isNumerical && !habit.isTimeOfDay,
                 hasTarget = habit.hasTarget,
+                hasStreak = habit.hasStreak,
                 theme = theme,
                 pauses = habit.pauses.getAll().filter { !it.end.isOlderThan(getToday()) },
                 cheatDays = CheatDaysCardPresenter.buildState(

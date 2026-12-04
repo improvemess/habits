@@ -351,6 +351,17 @@
                         android:id="@+id/streakUnitPicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/showStreakOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/show_streak" />
+                    <TextView
+                        android:id="@+id/showStreakPicker"
+                        style="@style/EditorValue" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

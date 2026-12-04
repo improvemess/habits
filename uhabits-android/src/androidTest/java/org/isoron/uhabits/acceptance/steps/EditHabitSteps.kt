@@ -62,6 +62,12 @@ object EditHabitSteps {
             .click()
     }
 
+    /** Flips the "Show streak" option of the editor (see #227). */
+    fun toggleShowStreak() {
+        Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
+            .perform(ViewActions.scrollTo(), ViewActions.click())
+    }
+
     fun typeName(name: String) {
         typeTextWithId(R.id.nameInput, name)
     }

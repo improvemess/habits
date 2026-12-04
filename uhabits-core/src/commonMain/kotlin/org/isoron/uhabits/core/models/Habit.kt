@@ -69,6 +69,8 @@ data class Habit(
      * days without an entry as "zz" instead of 0 (see #220). For state values such as body weight.
      */
     var trackProgression: Boolean = false,
+    /** Whether the streak is shown for this habit; off hides the flame, streak card and cheat days (see #227). */
+    var showStreak: Boolean = true,
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -116,7 +118,7 @@ data class Habit(
 
     /** Whether the habit has a streak, and with it cheat days (see #226). */
     val hasStreak: Boolean
-        get() = !isRecordOnly
+        get() = !isRecordOnly && showStreak
 
     /** Whether the values are minutes shown as h:mm: durations, and the times of a time-of-day habit. */
     val isDuration: Boolean
@@ -480,6 +482,7 @@ data class Habit(
         this.intervalMode = other.intervalMode
         this.healthConnectDataType = other.healthConnectDataType
         this.trackProgression = other.trackProgression
+        this.showStreak = other.showStreak
     }
 
     override fun equals(other: Any?): Boolean {
@@ -512,6 +515,7 @@ data class Habit(
         if (intervalMode != other.intervalMode) return false
         if (healthConnectDataType != other.healthConnectDataType) return false
         if (trackProgression != other.trackProgression) return false
+        if (showStreak != other.showStreak) return false
 
         return true
     }
@@ -543,6 +547,7 @@ data class Habit(
         result = 31 * result + intervalMode.hashCode()
         result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
         result = 31 * result + trackProgression.hashCode()
+        result = 31 * result + showStreak.hashCode()
         return result
     }
 }
