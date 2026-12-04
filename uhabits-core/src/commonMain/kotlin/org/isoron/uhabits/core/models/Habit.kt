@@ -62,6 +62,13 @@ data class Habit(
     var dueDays: DueDays = DueDays(),
     /** Whether [frequency] means "once every n units" instead of "x times in n days" (see #164). */
     var intervalMode: IntervalMode = IntervalMode.NONE,
+    /** Health Connect record type this habit is filled in from automatically; null means manual (see #234). */
+    var healthConnectDataType: HealthConnectDataType? = null,
+    /**
+     * Measurable habit: proposes the last recorded value (gray, adopted by the first double tap) and shows
+     * days without an entry as "zz" instead of 0 (see #220). For state values such as body weight.
+     */
+    var trackProgression: Boolean = false,
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -85,8 +92,30 @@ data class Habit(
     val isRecordOnly: Boolean
         get() = isNumerical && recordOnly
 
+    /**
+     * Whether the last recorded value is proposed and days without an entry show as "zz" instead of 0
+     * (see #220). Only for measurable habits with a plain number (not times of day).
+     */
+    val tracksProgression: Boolean
+        get() = trackProgression && type == HabitType.NUMERICAL
+
+    /**
+     * The last value that was recorded before [date], or null if there is none. Days that were only
+     * skipped or reset to "no entry" do not count.
+     */
+    fun lastValueBefore(date: LocalDate): Double? {
+        val entry = originalEntries.getKnown().firstOrNull {
+            date.isNewerThan(it.date) && it.value >= 0 && it.value != Entry.SKIP
+        }
+        return entry?.let { it.value / 1000.0 }
+    }
+
     /** Whether completion, score and streak exist for this habit. */
     val hasTarget: Boolean
+        get() = !isRecordOnly
+
+    /** Whether the habit has a streak, and with it cheat days (see #226). */
+    val hasStreak: Boolean
         get() = !isRecordOnly
 
     /** Whether the values are minutes shown as h:mm: durations, and the times of a time-of-day habit. */
@@ -449,6 +478,8 @@ data class Habit(
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
         this.intervalMode = other.intervalMode
+        this.healthConnectDataType = other.healthConnectDataType
+        this.trackProgression = other.trackProgression
     }
 
     override fun equals(other: Any?): Boolean {
@@ -479,6 +510,8 @@ data class Habit(
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
         if (intervalMode != other.intervalMode) return false
+        if (healthConnectDataType != other.healthConnectDataType) return false
+        if (trackProgression != other.trackProgression) return false
 
         return true
     }
@@ -508,6 +541,8 @@ data class Habit(
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
         result = 31 * result + intervalMode.hashCode()
+        result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
+        result = 31 * result + trackProgression.hashCode()
         return result
     }
 }

@@ -34,6 +34,7 @@ import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.Pause
@@ -44,6 +45,7 @@ import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -81,6 +83,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(45, duration.reminder?.minute)
         assertEquals(listOf(Pause(pauseStart, pauseEnd, "Vacation")), duration.pauses.getAll())
         assertEquals(60000, duration.originalEntries.get(created).value)
+        assertEquals(HealthConnectDataType.STEPS, duration.healthConnectDataType)
 
         val timeOfDay = habitList.getByUUID("uuid-time")!!
         assertEquals(HabitType.TIME_OF_DAY, timeOfDay.type)
@@ -104,6 +107,11 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
 
+        // Track progression survives the backup, and is off for every other habit (see #220)
+        assertTrue(habitList.getByUUID("uuid-progression")!!.trackProgression)
+        assertFalse(habitList.getByUUID("uuid-plain")!!.trackProgression)
+        assertFalse(duration.trackProgression)
+
         val quit = habitList.getByUUID("uuid-quit")!!
         assertEquals(created, quit.negativeSince)
         assertTrue(quit.isNegative)
@@ -112,6 +120,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertNull(plain.negativeSince)
         assertNull(plain.reminder)
         assertNull(plain.createdOn)
+        assertNull(plain.healthConnectDataType)
         assertEquals(IntervalMode.NONE, plain.intervalMode)
         assertEquals(UnitKind.OWN, plain.unitKind)
         assertEquals(Frequency.DAILY, plain.frequency)
@@ -159,6 +168,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(UnitKind.DURATION, duration.unitKind)
         assertEquals(1, duration.pauses.getAll().size)
         assertEquals(Frequency(3, 14, PeriodUnit.WEEK), duration.frequency)
+        assertEquals(HealthConnectDataType.STEPS, duration.healthConnectDataType)
     }
 
     private suspend fun writeBackup(): UserFile {
@@ -191,7 +201,8 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 reminderHour = 6,
                 reminderMin = 45,
                 reminderDays = 127,
-                position = 0
+                position = 0,
+                healthConnectDataType = HealthConnectDataType.STEPS.id
             )
         )
         entries.insert(EntryData(habitId = duration, timestamp = created.unixTime, value = 60000))
@@ -256,6 +267,16 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             )
         )
         val plain = habits.insert(HabitData(name = "Plain", uuid = "uuid-plain", position = 6))
+        habits.insert(
+            HabitData(
+                name = "Weight",
+                uuid = "uuid-progression",
+                type = HabitType.NUMERICAL.value,
+                unit = "kg",
+                trackProgression = 1,
+                position = 7
+            )
+        )
         // "Zeta" comes before "Alpha" on purpose: the order is the backup's, not alphabetical.
         db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (1, 'Zeta', 0, 0)")
         db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (2, 'Alpha', 1, 1)")

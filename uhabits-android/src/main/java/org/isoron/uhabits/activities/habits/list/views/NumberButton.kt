@@ -57,7 +57,9 @@ data class NumberButtonState(
     /** An empty day that a cheat day bridged: shown with the outlined check instead of the value (see #180). */
     val bridged: Boolean = false,
     /** A time of day: an empty day shows a dash instead of 0 (see #165). */
-    val isTimeOfDay: Boolean = false
+    val isTimeOfDay: Boolean = false,
+    /** Last value before today, shown in gray on a day without entry (see #220). */
+    val proposal: Double? = null
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -192,13 +194,24 @@ class NumberButtonView(
         }
 
         fun draw(canvas: Canvas) {
+            // A day without entry of a habit that tracks its progression shows the last value in gray
+            val isProposal = this@NumberButtonView.state.proposal != null &&
+                this@NumberButtonView.state.value == Entry.UNKNOWN.toDouble() / 1000
+            val state = if (isProposal) {
+                this@NumberButtonView.state.copy(value = this@NumberButtonView.state.proposal!!, bridged = false)
+            } else {
+                this@NumberButtonView.state
+            }
             if (state.bridged && state.value <= 0.0 && state.value != Entry.SKIP.toDouble() / 1000) {
                 drawBridged(canvas)
                 return
             }
-            val isZz = state.zz != ZzState.NONE && state.value == Entry.SKIP.toDouble() / 1000
+            // Skipped days, and with progression tracking days without entry, are shown as "zz"
+            val isZz = state.zz != ZzState.NONE &&
+                (state.value == Entry.SKIP.toDouble() / 1000 || state.value == Entry.UNKNOWN.toDouble() / 1000)
             val activeColor = when {
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrast
+                isProposal -> lowContrast
                 state.isNegative && !state.completed && state.value > 0.0 -> NEGATIVE_RED
                 state.recordOnly && state.value > 0.0 -> state.color
                 state.completed -> state.color

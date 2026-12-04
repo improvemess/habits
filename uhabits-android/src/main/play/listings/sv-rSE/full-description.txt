@@ -1,4 +1,4 @@
-Loop Habit Tracker hjälper dig att skapa och upprätthålla långsiktiga, gynnsamma vanor i ditt liv. Detaljrika diagram och statistik ger dig en tydlig bild av hur dina vanor har förbättrats med tiden. Appen är helt fri från annonser, har öppen källkod och respekterar din integritet.
+Improvemess Habits hjälper dig att skapa och upprätthålla långsiktiga, gynnsamma vanor i ditt liv. Detaljrika diagram och statistik ger dig en tydlig bild av hur dina vanor har förbättrats med tiden. Appen är helt fri från annonser, har öppen källkod och respekterar din integritet.
 
 <b>Vackert, minimalistiskt och stilrent gränssnitt</b>
 Loop har ett elegant och minimalistiskt gränssnitt som är mycket lättanvänt, även för förstagångsanvändare. Appen är optimerad för hastighet och fungerar bra även på äldre telefoner.

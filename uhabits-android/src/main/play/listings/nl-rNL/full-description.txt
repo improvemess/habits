@@ -1,4 +1,4 @@
-Loop Habit Tracker helpt je bij het creëren van positieve gewoontes in je leven en deze langdurig vast te houden. Gedetailleerde grafieken en statistieken geven je een duidelijk beeld van hoe je gewoontes in de loop van de tijd zijn verbeterd. De app is volledig advertentievrij, open source en respecteert je privacy.
+Improvemess Habits helpt je bij het creëren van positieve gewoontes in je leven en deze langdurig vast te houden. Gedetailleerde grafieken en statistieken geven je een duidelijk beeld van hoe je gewoontes in de loop van de tijd zijn verbeterd. De app is volledig advertentievrij, open source en respecteert je privacy.
 
 <b>Mooi, minimalistisch met een simpele database-achtige interface</b>
 Loop heeft een elegante en simpele interface die erg makkelijk in gebruik is, zelfs voor beginners. De app is zeer geoptimaliseerd voor snelheid en werkt zelfs goed op oudere telefoons.

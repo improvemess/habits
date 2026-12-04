@@ -90,6 +90,57 @@ class LoopDBImporterOwnerIdentityTest : BaseUnitTest() {
         assertEquals(local, ownerIdentityStore.load())
     }
 
+    @Test
+    fun testBackupWithShareIsImported() = runTest {
+        initStores()
+        val key = ShareKey.generate()
+        importBackup { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            ShareStore(db).insert("s1", "h1", "https://a", key, LocalDate(2026, 11, 24), 42)
+        }
+        val imported = shareStore.findByShareId("s1")
+        assertEquals("h1", imported?.habitUuid)
+        assertEquals("https://a", imported?.serverUrl)
+        assertEquals(key, imported?.key)
+        assertEquals(LocalDate(2026, 11, 24), imported?.historyStart)
+        assertEquals(false, imported?.ended)
+    }
+
+    @Test
+    fun testBackupWithEndedShareIsImportedAsEnded() = runTest {
+        initStores()
+        importBackup { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            val share = ShareStore(db).insert("s1", "h1", "https://a", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
+            ShareStore(db).markEnded(share.id)
+        }
+        assertEquals(true, shareStore.findByShareId("s1")?.ended)
+    }
+
+    @Test
+    fun testImportingTheSameBackupTwiceDoesNotDuplicateShares() = runTest {
+        initStores()
+        val prepare: (Database) -> Unit = { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            ShareStore(db).insert("s1", "h1", "https://a", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
+        }
+        importBackup(prepare)
+        importBackup(prepare)
+        assertEquals(1, shareStore.findAll().size)
+    }
+
+    @Test
+    fun testBackupSharesAreNotImportedWhileLocalIdentityIsKept() = runTest {
+        initStores()
+        ownerIdentityStore.getOrCreate()
+        shareStore.insert("local", "h1", "https://a", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
+        importBackup { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            ShareStore(db).insert("backup", "h2", "https://b", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
+        }
+        assertEquals(null, shareStore.findByShareId("backup"))
+    }
+
     /** Migrates a copy of loop.db to the current version, lets [prepare] change it, imports it. */
     private suspend fun importBackup(prepare: (Database) -> Unit) {
         val userFile: UserFile = copyResourceToTempFile("loop.db")

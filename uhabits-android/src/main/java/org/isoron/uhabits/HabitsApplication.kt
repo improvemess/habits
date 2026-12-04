@@ -28,6 +28,7 @@ import org.isoron.uhabits.core.database.UnsupportedDatabaseVersionException
 import org.isoron.uhabits.core.events.HabitEventPublisher
 import org.isoron.uhabits.core.reminders.ReminderScheduler
 import org.isoron.uhabits.core.ui.NotificationTray
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
 import org.isoron.uhabits.sharing.ShareSyncWork
@@ -112,6 +113,7 @@ class HabitsApplication : Application() {
             ShareSyncWork.scheduleHeartbeat(this)
             if (component.shareStore.sharesWithPending().isNotEmpty()) ShareSyncWork.scheduleSync(this)
             if (component.friendsService.friendShares().isNotEmpty()) ShareSyncWork.scheduleFriendsSync(this)
+            if (habitList.any { it.healthConnectDataType != null }) HealthConnectSyncWork.schedulePeriodicSync(this)
         }
 
         val taskRunner = component.taskRunner

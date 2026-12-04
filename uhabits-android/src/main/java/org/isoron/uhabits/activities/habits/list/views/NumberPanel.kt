@@ -39,7 +39,9 @@ data class NumberPanelState(
     val recordOnly: Boolean = false,
     val isDuration: Boolean = false,
     val bridged: List<Boolean> = emptyList(),
-    val isTimeOfDay: Boolean = false
+    val isTimeOfDay: Boolean = false,
+    /** Last value before today, shown in gray on a day without entry (see #220). */
+    val proposal: Double? = null
 )
 
 class NumberPanelView(
@@ -103,7 +105,8 @@ class NumberPanelView(
                     state.recordOnly,
                     state.isDuration,
                     state.bridged.getOrElse(index + dataOffset) { false },
-                    state.isTimeOfDay
+                    state.isTimeOfDay,
+                    if (index + dataOffset == 0) state.proposal else null
                 )
             )
             button.onEdit = { onEdit(date) }

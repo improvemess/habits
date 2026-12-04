@@ -42,6 +42,7 @@ import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
+import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.utils.isSQLite3File
 
@@ -126,7 +127,7 @@ class LoopDBImporter(
             habit.recompute()
         }
         habitList.resort()
-        importOwnerIdentity(db)
+        if (importOwnerIdentity(db)) importShares(db)
         db.close()
     }
 
@@ -192,20 +193,51 @@ class LoopDBImporter(
      *
      * While this device has active shares under another identity, that
      * identity is kept: replacing it would orphan the shares on their servers.
+     *
+     * @return whether the backup's identity is now the local one, so [importShares]
+     * only restores shares that this device can actually keep writing to.
      */
-    private fun importOwnerIdentity(db: Database) {
+    private fun importOwnerIdentity(db: Database): Boolean {
         val imported = OwnerIdentityStore(db).load()
         if (imported == null) {
             logger.info("Backup has no valid owner identity, keeping the local one")
-            return
+            return false
         }
         val local = ownerIdentityStore.load()
         if (local != null && local.ownerId != imported.ownerId && shareStore.activeServers().isNotEmpty()) {
             logger.info("Keeping the local owner identity: this device has active shares")
-            return
+            return false
         }
         ownerIdentityStore.save(imported)
         logger.info("Imported owner identity ${imported.ownerId}")
+        return true
+    }
+
+    /**
+     * Restores the shares of the backup's `Shares` table, keyed on [Database]
+     * so that a restored device can keep writing to them, same as the owner
+     * identity they depend on. Shares that already exist locally (matched by
+     * their server-assigned [share_id][org.isoron.uhabits.core.sharing.Share.shareId])
+     * are left alone, so importing the same backup twice does not duplicate
+     * anything. Only called once the backup's owner identity is the local one
+     * (see [importOwnerIdentity]): a share authenticates to its server as that
+     * owner, so importing it under a different local identity could never sync.
+     */
+    private fun importShares(db: Database) {
+        db.query(
+            "SELECT share_id, habit_uuid, server_url, share_key, history_start, ended, created_at FROM Shares"
+        ) { stmt ->
+            val shareId = stmt.getTextOrNull(0) ?: return@query
+            val habitUuid = stmt.getTextOrNull(1) ?: return@query
+            val serverUrl = stmt.getTextOrNull(2) ?: return@query
+            val key = stmt.getTextOrNull(3)?.let { ShareKey.decodeOrNull(it) } ?: return@query
+            val historyStart = stmt.getLongOrNull(4) ?: return@query
+            val ended = stmt.getIntOrNull(5) ?: 0
+            val createdAt = stmt.getLongOrNull(6) ?: return@query
+            if (shareStore.findByShareId(shareId) != null) return@query
+            val share = shareStore.insert(shareId, habitUuid, serverUrl, key, LocalDate.fromUnixTime(historyStart), createdAt)
+            if (ended != 0) shareStore.markEnded(share.id)
+        }
     }
 
     private fun loadHabits(db: Database): List<HabitData> {
@@ -213,7 +245,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -245,7 +277,9 @@ class LoopDBImporter(
                     recordOnly = stmt.getIntOrNull(24) ?: 0,
                     unitKind = stmt.getIntOrNull(25) ?: 0,
                     freqUnit = stmt.getIntOrNull(26),
-                    intervalMode = stmt.getIntOrNull(27) ?: 0
+                    intervalMode = stmt.getIntOrNull(27) ?: 0,
+                    healthConnectDataType = stmt.getTextOrNull(28),
+                    trackProgression = stmt.getIntOrNull(29) ?: 0
                 )
             )
         }
