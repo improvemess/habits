@@ -57,7 +57,9 @@ object EditHabitSteps {
     }
 
     fun pickColor(color: Int) {
-        Espresso.onView(ViewMatchers.withId(R.id.colorButton)).perform(ViewActions.click())
+        // The editor is longer than the screen: scroll to the button first (see #227)
+        Espresso.onView(ViewMatchers.withId(R.id.colorButton))
+            .perform(ViewActions.scrollTo(), ViewActions.click())
         BaseUserInterfaceTest.device.findObject(By.descStartsWith(String.format("Color %d", color)))
             .click()
     }
@@ -65,7 +67,7 @@ object EditHabitSteps {
     /** Flips the "Show streak" option of the editor (see #227). */
     fun toggleShowStreak() {
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .perform(ViewActions.scrollTo(), ViewActions.click())
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
     }
 
     fun typeName(name: String) {
