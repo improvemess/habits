@@ -127,13 +127,11 @@ To move your data:
    file somewhere the new app can read it from (e.g. the Downloads folder).
 2. Install this fork, `com.improvemess.habits`, from the [releases page][releases].
 3. In the new app, go to *Settings → Import data* and pick that file. Habits,
-   entries, notes, pauses, fixed weekdays, categories and the owner identity
-   all come back identical; reminders are rescheduled automatically the next
-   time the app is opened (granting the notification permission if asked).
-   Habits that were actively shared with friends are **not** currently
-   restored as shared (the share itself is lost, though the habit and its
-   data are not); re-share them from the new app and have your friends
-   accept a new invite ([#229][issue-229]).
+   entries, notes, pauses, fixed weekdays, categories, the owner identity and
+   habits actively shared with friends all come back identical, and friends
+   keep seeing updates without re-accepting anything; reminders are
+   rescheduled automatically the next time the app is opened (granting the
+   notification permission if asked).
 4. Re-add any home screen widgets: they are tied to the app that created
    them, so widgets pointing at `org.isoron.uhabits` do not carry over.
 5. If you use the Home Assistant integration, set it up again in the new app
