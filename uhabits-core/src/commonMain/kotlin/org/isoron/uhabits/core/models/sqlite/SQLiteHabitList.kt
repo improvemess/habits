@@ -306,7 +306,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 countDays = if (habit.countDays) 1 else 0,
                 recordOnly = if (habit.recordOnly) 1 else 0,
                 freqUnit = habit.frequency.unit?.id,
-                intervalMode = habit.intervalMode.id
+                intervalMode = habit.intervalMode.id,
+                trackProgression = if (habit.trackProgression) 1 else 0
             )
         }
 
@@ -330,6 +331,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.countDays = data.countDays != 0
             habit.recordOnly = data.recordOnly != 0
             habit.intervalMode = IntervalMode.fromId(data.intervalMode)
+            habit.trackProgression = data.trackProgression != 0
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }

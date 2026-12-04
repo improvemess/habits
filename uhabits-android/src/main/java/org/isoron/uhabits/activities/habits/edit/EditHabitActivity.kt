@@ -171,6 +171,7 @@ class EditHabitActivity : AppCompatActivity() {
             categoryNames = habit.categories.map { it.name }
             binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
+            binding.progressionSwitch.isChecked = habit.trackProgression
             binding.targetInput.setText(habit.targetValue.toString())
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
@@ -224,6 +225,7 @@ class EditHabitActivity : AppCompatActivity() {
             HabitType.YES_NO -> {
                 binding.unitOuterBox.visibility = View.GONE
                 binding.stepOuterBox.visibility = View.GONE
+                binding.progressionOuterBox.visibility = View.GONE
                 binding.targetOuterBox.visibility = View.GONE
                 binding.targetTypeOuterBox.visibility = View.GONE
             }
@@ -240,6 +242,7 @@ class EditHabitActivity : AppCompatActivity() {
                 binding.nameInput.hint = getString(R.string.time_of_day_short_example)
                 binding.unitOuterBox.visibility = View.GONE
                 binding.stepOuterBox.visibility = View.GONE
+                binding.progressionOuterBox.visibility = View.GONE
                 binding.targetLabel.text = getString(R.string.time_of_day_target)
             }
         }
@@ -531,6 +534,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
         habit.type = habitType
+        habit.trackProgression = habitType == HabitType.NUMERICAL && !counted && binding.progressionSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) habit.createdOn = getToday()
 

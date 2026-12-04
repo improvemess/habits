@@ -60,7 +60,9 @@ open class ListHabitsBehavior(
         val habit = habitList.getById(habitId) ?: return
         val entry = habit.computedEntries.get(date)
         if (habit.isNumerical) {
-            val oldValue = entry.value.toDouble() / 1000
+            // A habit that tracks its progression starts from the last value before this day (see #220)
+            val proposal = if (habit.tracksProgression && entry.value == Entry.UNKNOWN) habit.lastValueBefore(date) else null
+            val oldValue = proposal ?: (entry.value.toDouble() / 1000)
             screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
                 var value = (newValue * 1000).roundToInt()
                 // Midnight would read as "no time"; store one minute past it instead
@@ -96,7 +98,9 @@ open class ListHabitsBehavior(
         val oldRaw = entry.value
         val oldValue = if (oldRaw < 0 || oldRaw == Entry.SKIP) 0.0 else oldRaw.toDouble() / 1000
         val step = if (habit.stepSize > 0) habit.stepSize else 1.0
-        val newValue = oldValue + step
+        // First tap on a day without value of a habit that tracks its progression: adopt the last value
+        val proposal = if (habit.tracksProgression && oldRaw == Entry.UNKNOWN) habit.lastValueBefore(date) else null
+        val newValue = proposal ?: (oldValue + step)
         commandRunner.run(
             CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes, captureTime = prefs.saveTimeOfDay)
         )

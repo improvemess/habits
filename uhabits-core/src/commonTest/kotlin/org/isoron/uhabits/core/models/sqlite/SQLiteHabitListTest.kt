@@ -330,6 +330,19 @@ class SQLiteHabitListTest : BaseUnitTest() {
     }
 
     @Test
+    fun testTrackProgression_isPersistedAndRestored() = dbTest {
+        val habit = habitsArray[2]
+        assertEquals(0, repository.findAll().first { it.id == habit.id }.trackProgression)
+        habit.trackProgression = true
+        habitList.update(habit)
+        val data = repository.findAll().first { it.id == habit.id }
+        assertEquals(1, data.trackProgression)
+        val restored = modelFactory.buildHabit()
+        SQLiteHabitList.copyTo(data, restored)
+        assertTrue(restored.trackProgression)
+    }
+
+    @Test
     fun testDurationUnit_isPersistedAndRestored() = dbTest {
         val habit = habitsArray[2]
         habit.unitKind = UnitKind.DURATION
