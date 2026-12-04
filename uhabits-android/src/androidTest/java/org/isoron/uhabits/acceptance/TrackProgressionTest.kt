@@ -110,7 +110,7 @@ class TrackProgressionTest : BaseUserInterfaceTest() {
             .perform(ViewActions.click())
             .check(ViewAssertions.matches(ViewMatchers.isChecked()))
         Espresso.onView(ViewMatchers.withId(R.id.targetInput))
-            .perform(ViewActions.replaceText("60"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("60"), ViewActions.closeSoftKeyboard())
         clickSave()
         verifyShowsScreen(LIST_HABITS)
         assertTrue(habitList.getByPosition(habitList.size() - 1).trackProgression)

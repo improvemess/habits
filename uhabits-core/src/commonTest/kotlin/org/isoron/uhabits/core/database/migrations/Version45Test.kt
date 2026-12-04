@@ -17,12 +17,17 @@ class Version45Test : BaseUnitTest() {
     @Test
     fun testExistingHabitsDoNotTrackProgression() = runTest {
         val db = openDatabaseResource("/databases/022.db")
-        db.migrateTo(45) { loadMigration(it) }
-        var count = 0
-        db.query("select track_progression from Habits") { stmt ->
-            count++
-            assertEquals(0, stmt.getInt(0))
+        try {
+            db.migrateTo(45) { loadMigration(it) }
+            var count = 0
+            db.query("select track_progression from Habits") { stmt ->
+                count++
+                assertEquals(0, stmt.getInt(0))
+            }
+            assertTrue(count > 0)
+        } finally {
+            // sql.js keeps every open database in one WebAssembly heap (see ShareStoreTest)
+            db.close()
         }
-        assertTrue(count > 0)
     }
 }
