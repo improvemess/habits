@@ -62,6 +62,8 @@ data class Habit(
     var dueDays: DueDays = DueDays(),
     /** Whether [frequency] means "once every n units" instead of "x times in n days" (see #164). */
     var intervalMode: IntervalMode = IntervalMode.NONE,
+    /** Health Connect record type this habit is filled in from automatically; null means manual (see #234). */
+    var healthConnectDataType: HealthConnectDataType? = null,
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -449,6 +451,7 @@ data class Habit(
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
         this.intervalMode = other.intervalMode
+        this.healthConnectDataType = other.healthConnectDataType
     }
 
     override fun equals(other: Any?): Boolean {
@@ -479,6 +482,7 @@ data class Habit(
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
         if (intervalMode != other.intervalMode) return false
+        if (healthConnectDataType != other.healthConnectDataType) return false
 
         return true
     }
@@ -508,6 +512,7 @@ data class Habit(
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
         result = 31 * result + intervalMode.hashCode()
+        result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
         return result
     }
 }

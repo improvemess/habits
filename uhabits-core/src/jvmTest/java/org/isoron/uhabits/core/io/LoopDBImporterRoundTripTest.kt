@@ -34,6 +34,7 @@ import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.Pause
@@ -81,6 +82,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(45, duration.reminder?.minute)
         assertEquals(listOf(Pause(pauseStart, pauseEnd, "Vacation")), duration.pauses.getAll())
         assertEquals(60000, duration.originalEntries.get(created).value)
+        assertEquals(HealthConnectDataType.STEPS, duration.healthConnectDataType)
 
         val timeOfDay = habitList.getByUUID("uuid-time")!!
         assertEquals(HabitType.TIME_OF_DAY, timeOfDay.type)
@@ -112,6 +114,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertNull(plain.negativeSince)
         assertNull(plain.reminder)
         assertNull(plain.createdOn)
+        assertNull(plain.healthConnectDataType)
         assertEquals(IntervalMode.NONE, plain.intervalMode)
         assertEquals(UnitKind.OWN, plain.unitKind)
         assertEquals(Frequency.DAILY, plain.frequency)
@@ -159,6 +162,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(UnitKind.DURATION, duration.unitKind)
         assertEquals(1, duration.pauses.getAll().size)
         assertEquals(Frequency(3, 14, PeriodUnit.WEEK), duration.frequency)
+        assertEquals(HealthConnectDataType.STEPS, duration.healthConnectDataType)
     }
 
     private suspend fun writeBackup(): UserFile {
@@ -191,7 +195,8 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 reminderHour = 6,
                 reminderMin = 45,
                 reminderDays = 127,
-                position = 0
+                position = 0,
+                healthConnectDataType = HealthConnectDataType.STEPS.id
             )
         )
         entries.insert(EntryData(habitId = duration, timestamp = created.unixTime, value = 60000))
