@@ -18,7 +18,7 @@
   ~ with this program. If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Śledzenie Nawyków Loop</string>
+    <string name="app_name">Improvemess Habits</string>
     <string name="main_activity_title">Nawyki</string>
     <string name="action_settings">Ustawienia</string>
     <string name="edit">Edytuj</string>

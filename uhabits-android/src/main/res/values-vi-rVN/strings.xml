@@ -18,7 +18,7 @@
   ~ with this program. If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Trình theo dõi thói quen Loop</string>
+    <string name="app_name">Improvemess Habits</string>
     <string name="main_activity_title">Thói quen</string>
     <string name="action_settings">Cài đặt</string>
     <string name="edit">Chỉnh sửa</string>
