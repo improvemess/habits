@@ -96,8 +96,8 @@ class HabitCardView(
             setPrecision(1.0f / 16)
             setColor(c)
             visibility = when {
-                !r.hasTarget -> View.INVISIBLE
                 newState.showStreak -> View.GONE
+                !r.hasTarget -> View.INVISIBLE
                 else -> View.VISIBLE
             }
         }
@@ -108,9 +108,9 @@ class HabitCardView(
             unitLabel = context.getString(r.streakUnit.shortRes)
             isActive = r.streakDoneToday
             visibility = when {
+                !newState.showStreak -> View.GONE
                 !r.hasTarget -> View.INVISIBLE
-                newState.showStreak -> View.VISIBLE
-                else -> View.GONE
+                else -> View.VISIBLE
             }
         }
         checkmarkPanel.visibility = when (r.isNumerical) {

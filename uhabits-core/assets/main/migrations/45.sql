@@ -1,1 +1,1 @@
-alter table Habits add column track_progression integer not null default 0;
+alter table Habits add column health_connect_data_type text;

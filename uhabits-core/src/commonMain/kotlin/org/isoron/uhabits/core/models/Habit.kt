@@ -62,6 +62,8 @@ data class Habit(
     var dueDays: DueDays = DueDays(),
     /** Whether [frequency] means "once every n units" instead of "x times in n days" (see #164). */
     var intervalMode: IntervalMode = IntervalMode.NONE,
+    /** Health Connect record type this habit is filled in from automatically; null means manual (see #234). */
+    var healthConnectDataType: HealthConnectDataType? = null,
     /**
      * Measurable habit: proposes the last recorded value (gray, adopted by the first double tap) and shows
      * days without an entry as "zz" instead of 0 (see #220). For state values such as body weight.
@@ -472,6 +474,7 @@ data class Habit(
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
         this.intervalMode = other.intervalMode
+        this.healthConnectDataType = other.healthConnectDataType
         this.trackProgression = other.trackProgression
     }
 
@@ -503,6 +506,7 @@ data class Habit(
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
         if (intervalMode != other.intervalMode) return false
+        if (healthConnectDataType != other.healthConnectDataType) return false
         if (trackProgression != other.trackProgression) return false
 
         return true
@@ -533,6 +537,7 @@ data class Habit(
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
         result = 31 * result + intervalMode.hashCode()
+        result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
         result = 31 * result + trackProgression.hashCode()
         return result
     }
