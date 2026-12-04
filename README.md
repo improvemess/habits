@@ -66,7 +66,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Check mark on reached goals** (#47). A measurable habit whose goal is reached shows a small check mark at the upper right of its number in the habit list, so success is recognizable without color (like the cross of an exceeded limit on habits to quit, which is unchanged; habits to quit get no check mark). If the number plus the mark would not fit into the column, the number is shown a bit smaller instead of being cut off; this also applies to the cross. Purely visual: no setting, no data change, so nothing for backup, import or export.
 * **Back in the "new habit" flow** (#60). Back now goes exactly one step: from the habit editor to the choice between yes/no and measurable, from there to the choice between building and quitting, and only from the first choice out of the flow. Saving the habit still closes the whole flow. No data change, so nothing for backup, import or export.
 * **Clearer scroll edges** (#141). You can no longer swipe past today (no more glitchy shift when already at today). The fade of the outer day columns is much stronger, and a clear line separates the habit names from the day columns (in the header and in every row). Purely visual, nothing for backup, import or export.
-* **Own application ID** (#104, #119, #120). The app is `com.improvemess.habits` instead of upstream's `org.isoron.uhabits`, a prerequisite for F-Droid. It installs next to the original Loop and does not update fork releases up to 2.26; data moves over with a database backup (see [Installing](#installing)). Intent actions (widgets, Tasker, Home Assistant `org.isoron.uhabits.SET_ENTRY` and `HABIT_EVENT`) keep their names; only automations that name the package have to change. Release APKs are named `com.improvemess.habits.<version>.apk` (before: `loop-<version>.apk`), the debug APKs of pull requests `com.improvemess.habits.debug.<version>-<commit>.apk` (#137; before: `com.improvemess.habits.<version>-debug-<commit>.apk`).
+* **Own application ID** (#104, #119, #120, #218). The app is `com.improvemess.habits` instead of upstream's `org.isoron.uhabits`, a prerequisite for F-Droid. It installs next to the original Loop and does not update fork releases up to 2.26; data moves over with a database backup, in step-by-step instructions covering both old fork releases and the genuine upstream app (see [Installing](#installing)). Intent actions (widgets, Tasker, Home Assistant `org.isoron.uhabits.SET_ENTRY` and `HABIT_EVENT`) keep their names; only automations that name the package have to change. Release APKs are named `com.improvemess.habits.<version>.apk` (before: `loop-<version>.apk`), the debug APKs of pull requests `com.improvemess.habits.debug.<version>-<commit>.apk` (#137; before: `com.improvemess.habits.<version>-debug-<commit>.apk`).
 * **Build and release** (#9, #10, #17, #18, #59, #89, #90, #130, #132, #134, #137, #143, #152). CI quality gates (ktlint, core and Android tests, lint, instrumented tests on an emulator) on every pull request, run as parallel jobs; only the jobs a change needs run, so a pull request with documentation only runs none of them and one that only touches the app skips the core tests, while `main` and release pull requests always run everything (#152) so the emulator tests start as soon as the APKs are built; the instrumented tests are split across three emulators; the quality gates also run after each merge to `dev`, which fills the build cache for pull requests; debug APKs with a stable signing key, and automatic releases via semantic-release with Conventional Commit titles. `dev` is the development branch; releases are made from `main` (#130): a release pull request `dev → main` (merge commit, no squash) triggers the release, and the release commit is then merged back into `dev` automatically. Merges to `dev` alone no longer create a release. The quality gates also run after each push to `main`, and pull requests into `main` must come from `dev` with a `chore(release): …` title (#134). The process is described in [docs/RELEASE.md](docs/RELEASE.md). Debug builds (the APKs of pull requests and local builds) have their own application ID `com.improvemess.habits.debug`, version suffix `-debug` and the name *Habits (Debug)*, so they install next to the released app instead of replacing it; their data is separate (move it with a database backup if needed) (#137). Releases keep `com.improvemess.habits`. Since 3.0, releases are release builds with R8, signed with the fork's own release key instead of the debug key (#143; updating from 2.27 or older needs a reinstall, see [Installing](#installing)). The release workflow checks that the APK carries exactly this certificate, and the R8 mapping file is attached to every release to decode stack traces. The release variant (with R8, as F-Droid builds it) is built in every pull request and checked on an emulator with a smoke test (start, creating and opening habits, random input via monkey); R8 is pinned to 8.13 because the version shipped with AGP 8.9 cannot read Kotlin 2.3 metadata.
 * **Delete all data** (#68). New entry *Delete all data* in the settings (database section). It deletes all habits with entries, notes, reminders and pauses, all settings, and the Home Assistant and sharing credentials, then shows the intro screen again. Two confirmation dialogs: the first recommends a full backup export (with a button to start it), the second states that everything is deleted irrevocably, including the cloud backup. Android offers no API to delete a cloud backup, so the app marks the now empty state as changed (`BackupManager.dataChanged`); Android replaces the backup with a delay and only if Google backup is enabled. Not included: a way to restore afterwards, except from an export made beforehand.
 * **Measurable habits without a target** (#166). New third choice *I just want to record values* next to build and quit when creating a habit. It creates a measurable habit without a target (the type of a habit cannot be switched afterwards). Such a habit only records values: no score, streak or completion state, the list shows the value in the habit color without a check mark, and the detail view hides target, score and streak cards while charts and history keep showing the values. The editor hides target, target type and streak unit. The setting is part of the database backup and of shared habits; older backups import as habits with a target.
@@ -119,11 +119,27 @@ backup).
 The fork has its own application ID, `com.improvemess.habits`, so it can be
 installed next to the original Loop. Releases up to 2.26 used upstream's ID
 (`org.isoron.uhabits`); the new version does not update them but is installed
-as a separate app. To move your data, export a database backup in the old app
-(*Settings → Export full backup*), import it in the new one, and then uninstall
-the old app. Afterwards, set up widgets again and, if you use it, the Home
-Assistant integration (its token is not part of the backup, and automations
-that name the package must use `com.improvemess.habits`).
+as a separate app. This also applies if you are coming from the genuine
+upstream app (also `org.isoron.uhabits`), not just from an old fork release.
+To move your data:
+
+1. In the old app, go to *Settings → Export full backup* and save the `.db`
+   file somewhere the new app can read it from (e.g. the Downloads folder).
+2. Install this fork, `com.improvemess.habits`, from the [releases page][releases].
+3. In the new app, go to *Settings → Import data* and pick that file. Habits,
+   entries, notes, pauses, fixed weekdays, categories and the owner identity
+   all come back identical; reminders are rescheduled automatically the next
+   time the app is opened (granting the notification permission if asked).
+   Habits that were actively shared with friends are **not** currently
+   restored as shared (the share itself is lost, though the habit and its
+   data are not); re-share them from the new app and have your friends
+   accept a new invite ([#229][issue-229]).
+4. Re-add any home screen widgets: they are tied to the app that created
+   them, so widgets pointing at `org.isoron.uhabits` do not carry over.
+5. If you use the Home Assistant integration, set it up again in the new app
+   (its token is not part of the backup), and update automations that name
+   the package to `com.improvemess.habits`.
+6. Once the new app has everything, uninstall the old one.
 
 To build the app from the source code, see the [build instructions][build].
 
@@ -169,3 +185,4 @@ are better reported [upstream](https://github.com/iSoron/uhabits/issues).
 [releases]: https://github.com/oliverlorenz/uhabits/releases
 [build]: docs/BUILD.md
 [server]: https://github.com/improvemess/habits-server
+[issue-229]: https://github.com/improvemess/habits/issues/229
