@@ -350,6 +350,7 @@
     <string name="streak_unit_weeks_short">w</string>
     <string name="streak_unit_months_short">mo</string>
     <string name="streak_unit_years_short">y</string>
+    <string name="cheat_day_notice_title">A cheat day was used for these habits:</string>
     <string name="cheat_days_strict">Strict</string>
     <string name="cheat_days_balanced">Balanced</string>
     <string name="cheat_days_relaxed">Relaxed</string>

@@ -105,6 +105,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     override fun onResume() {
         screen.refresh()
         screen.onAttached()
+        screen.showCheatDayNoticeIfNeeded()
         rootView.postInvalidate()
         midnightTimer.onResume()
 
