@@ -135,7 +135,8 @@ class HabitCardView(
                 !r.hasTarget,
                 r.isDuration,
                 r.bridged,
-                r.isTimeOfDay
+                r.isTimeOfDay,
+                r.proposal
             )
         )
         setSelected(newState.selected)

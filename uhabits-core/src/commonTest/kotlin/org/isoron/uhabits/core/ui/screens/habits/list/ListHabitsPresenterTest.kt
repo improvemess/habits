@@ -229,6 +229,51 @@ class ListHabitsPresenterTest : BaseUnitTest() {
     }
 
     @Test
+    fun testTrackProgressionProposesTheLastValueAndMarksEmptyPastDays() {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.trackProgression = true
+        habit.originalEntries.add(Entry(getToday().minus(2), 79_000))
+        habitList.add(habit)
+        habit.recompute()
+        val plain = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habitList.add(plain)
+        val state = ListHabitsPresenter.buildState(
+            allHabits = habitList,
+            filter = null,
+            primaryOrder = Order.BY_POSITION,
+            secondaryOrder = Order.BY_NAME_ASC,
+            checkmarkCount = checkmarkCount,
+            theme = theme
+        )
+        val card = state.items.first { it.id == habit.id }
+        assertEquals(79.0, card.proposal)
+        // Today stays open, the empty day before is "zz", the day with a value is not
+        assertEquals(listOf(ZzState.NONE, ZzState.GRAY, ZzState.NONE), card.zz.take(3))
+        val other = state.items.first { it.id == plain.id }
+        assertEquals(null, other.proposal)
+        assertEquals(emptyList(), other.zz)
+    }
+
+    @Test
+    fun testTrackProgressionDoesNotProposeOnceTodayHasAValue() {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.trackProgression = true
+        habit.originalEntries.add(Entry(getToday().minus(2), 79_000))
+        habit.originalEntries.add(Entry(getToday(), 78_000))
+        habitList.add(habit)
+        habit.recompute()
+        val state = ListHabitsPresenter.buildState(
+            allHabits = habitList,
+            filter = null,
+            primaryOrder = Order.BY_POSITION,
+            secondaryOrder = Order.BY_NAME_ASC,
+            checkmarkCount = checkmarkCount,
+            theme = theme
+        )
+        assertEquals(null, state.items.first { it.id == habit.id }.proposal)
+    }
+
+    @Test
     fun testStreakCountsOnlyPerformedDays() {
         // 3 times in 4 days: days between repetitions are not required (YES_AUTO)
         val habit = fixtures.createEmptyHabit()

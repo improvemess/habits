@@ -121,7 +121,8 @@ object ListHabitsPresenter {
             checkmarks = entries.map { it.value },
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
-            zz = zzStates(habit, dateFrom, today),
+            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(habit, dateFrom, today),
+            proposal = if (habit.tracksProgression && habit.computedEntries.get(today).value == Entry.UNKNOWN) habit.lastValueBefore(today) else null,
             // A relapse of a habit to quit stays visible in red, so only regular habits are marked
             bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
                 emptyList()
@@ -161,6 +162,8 @@ data class HabitCardState(
     val notes: List<String>,
     /** Per day: whether it is shown as "zz" (see [ZzState]); empty if no day is. */
     val zz: List<ZzState> = emptyList(),
+    /** Last value before today, shown in gray until a value is entered today; only for habits that track their progression (see #220). */
+    val proposal: Double? = null,
     /** Per day: a missed day (or unit) that a cheat day bridged, shown with an outlined check (see #180); empty if none is. */
     val bridged: List<Boolean> = emptyList(),
     /** Per day: lies before the creation day of the habit; empty when it has none (see #70). */
@@ -261,4 +264,14 @@ internal fun countStreak(habit: Habit, from: LocalDate, to: LocalDate, unit: Str
         calendar = calendar,
         firstWeekday = getFirstWeekday()
     )
+}
+
+/**
+ * [ZzState] of the days of a habit that tracks its progression (see #220): a past day without an
+ * entry is shown as a gray "zz" instead of 0. Today stays open, since a value can still be entered.
+ * Newest day first, like [entries]; empty if no day is "zz".
+ */
+internal fun progressionZz(entries: List<Entry>, today: LocalDate): List<ZzState> {
+    val result = entries.map { if (it.value == Entry.UNKNOWN && it.date != today) ZzState.GRAY else ZzState.NONE }
+    return if (result.any { it != ZzState.NONE }) result else emptyList()
 }

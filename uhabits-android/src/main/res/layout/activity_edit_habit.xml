@@ -269,6 +269,32 @@
                     android:textColor="?attr/editorMuted"
                     android:textSize="12sp"
                     android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/progressionOuterBox"
+                    style="@style/EditorRow"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/track_progression" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/track_progression_hint"
+                            android:textColor="?attr/editorMuted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/progressionSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/track_progression" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Reminder -->

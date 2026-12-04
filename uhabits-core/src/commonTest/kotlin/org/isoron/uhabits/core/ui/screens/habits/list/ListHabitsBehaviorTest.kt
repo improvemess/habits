@@ -128,6 +128,62 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         assertEquals(before, habit1.computedEntries.get(today).value)
     }
 
+    private fun progressionHabit(): Habit {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.trackProgression = true
+        habit.stepSize = 0.5
+        habit.originalEntries.add(Entry(getToday().minus(10), 80_000))
+        habit.originalEntries.add(Entry(getToday().minus(3), 79_000))
+        habitList.add(habit)
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testTrackProgression_firstDoubleTapAdoptsTheLastValueThenAddsSteps() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(79_000, habit.computedEntries.get(getToday()).value)
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(79_500, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testTrackProgression_pastDayAdoptsTheLastValueBeforeThatDay() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday().minus(5), 0f, 0f)
+        assertEquals(80_000, habit.computedEntries.get(getToday().minus(5)).value)
+    }
+
+    @Test
+    fun testTrackProgression_withoutEarlierValueBehavesAsBefore() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday().minus(20), 0f, 0f)
+        assertEquals(500, habit.computedEntries.get(getToday().minus(20)).value)
+    }
+
+    @Test
+    fun testTrackProgression_offByDefaultStartsFromZero() {
+        val habit = progressionHabit()
+        habit.trackProgression = false
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(500, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testTrackProgression_dialogProposesTheLastValueBeforeTheDay() {
+        val habit = progressionHabit()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onEdit(habit.id!!, getToday(), 0f, 0f)
+        verify { screen.showNumberPopup(79.0, "", false, null, false, false, any()) }
+        behavior.onEdit(habit.id!!, getToday().minus(5), 0f, 0f)
+        verify { screen.showNumberPopup(80.0, "", false, null, false, false, any()) }
+    }
+
     @Test
     fun testOnExportCSV() = runTest {
         val outputDir = createTempDir()
