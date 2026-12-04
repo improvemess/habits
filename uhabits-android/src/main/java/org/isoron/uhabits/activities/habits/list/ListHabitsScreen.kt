@@ -443,12 +443,13 @@ class ListHabitsScreen(
 
     /**
      * Tells the user once which habits used a cheat day since the last notice (see #210). On the first
-     * start nothing is announced: everything up to yesterday counts as seen.
+     * start nothing is announced: everything up to yesterday counts as seen. The same holds while the
+     * notice is switched off in the settings, so that switching it on does not announce old uses.
      */
     fun showCheatDayNoticeIfNeeded() {
         val yesterday = getToday().minus(1)
         val notified = preferences.cheatDayNotifiedUntil
-        if (notified == null) {
+        if (notified == null || !preferences.isCheatDayNoticeEnabled) {
             preferences.cheatDayNotifiedUntil = yesterday
             return
         }

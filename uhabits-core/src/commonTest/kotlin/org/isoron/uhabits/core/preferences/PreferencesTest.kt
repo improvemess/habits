@@ -198,4 +198,11 @@ class PreferencesTest : BaseUnitTest() {
         prefs.cheatDayNotifiedUntil = null
         assertNull(prefs.cheatDayNotifiedUntil)
     }
+
+    @Test
+    fun testCheatDayNoticeIsOnByDefault() {
+        assertTrue(prefs.isCheatDayNoticeEnabled)
+        prefs.isCheatDayNoticeEnabled = false
+        assertFalse(prefs.isCheatDayNoticeEnabled)
+    }
 }

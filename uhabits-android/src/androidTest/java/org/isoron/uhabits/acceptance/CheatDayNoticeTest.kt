@@ -32,6 +32,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.pressHome
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.core.models.Entry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,5 +80,22 @@ class CheatDayNoticeTest : BaseUserInterfaceTest() {
 
         launchApp()
         verifyDoesNotDisplayText(TITLE)
+    }
+
+    @Test
+    fun shouldNotAnnounceWhenTheNoticeIsSwitchedOff() {
+        val today = getToday()
+        val habit = HabitFixtures(component.modelFactory, component.habitList).createEmptyHabit()
+        habit.name = "Cheat notice habit"
+        for (i in 1..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        component.habitList.update(habit)
+        component.preferences.cheatDayNotifiedUntil = today.minus(30)
+        component.preferences.isCheatDayNoticeEnabled = false
+
+        launchApp()
+        verifyDoesNotDisplayText(TITLE)
+        // Switching it on again does not announce the uses from the time it was off
+        assertEquals(today.minus(1), component.preferences.cheatDayNotifiedUntil)
     }
 }

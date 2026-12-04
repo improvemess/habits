@@ -262,6 +262,13 @@ open class Preferences(private val storage: Storage) {
             storage.putInt("pref_cheat_days_notified_until", date?.daysSince2000 ?: NOT_SET)
         }
 
+    /** Whether a dialog tells which habits used a cheat day (see #210). On by default. */
+    open var isCheatDayNoticeEnabled: Boolean
+        get() = storage.getBoolean("pref_cheat_day_notice", true)
+        set(enabled) {
+            storage.putBoolean("pref_cheat_day_notice", enabled)
+        }
+
     /**
      * @return An integer representing the first day of the week. Sunday
      * corresponds to 1, Monday to 2, and so on, until Saturday, which is
