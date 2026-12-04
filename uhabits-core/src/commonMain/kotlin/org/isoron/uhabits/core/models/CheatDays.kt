@@ -100,12 +100,27 @@ data class CheatDayHistory(val changes: List<CheatDayChange> = emptyList()) {
     }
 }
 
-/** What happened in one due unit. Units that were not due are left out. */
-data class UnitOutcome(val date: LocalDate, val done: Boolean, val counts: Boolean, val start: LocalDate = date)
+/**
+ * What happened in one due unit. Units that were not due are left out. A missed unit needs [missing]
+ * cheat days, one per missing repetition (see #222); [emptyDays] are its days without an entry,
+ * oldest first, and the ones that a cheat day replaces are marked.
+ */
+data class UnitOutcome(
+    val date: LocalDate,
+    val done: Boolean,
+    val counts: Boolean,
+    val start: LocalDate = date,
+    val missing: Int = 1,
+    val emptyDays: List<LocalDate> = emptyList()
+)
 
-/** A due unit (a day, or a whole week, month or year) that a cheat day bridged: [start]..[end], inclusive. */
-data class BridgedUnit(val start: LocalDate, val end: LocalDate) {
-    operator fun contains(date: LocalDate): Boolean = !date.isOlderThan(start) && !date.isNewerThan(end)
+/**
+ * A due unit (a day, or a week, month or year) that cheat days bridged: [start]..[end], inclusive.
+ * If [days] is not empty, only these days of the unit were replaced by a cheat day; otherwise the whole range.
+ */
+data class BridgedUnit(val start: LocalDate, val end: LocalDate, val days: List<LocalDate> = emptyList()) {
+    operator fun contains(date: LocalDate): Boolean =
+        if (days.isNotEmpty()) date in days else !date.isOlderThan(start) && !date.isNewerThan(end)
 }
 
 /**
@@ -181,10 +196,12 @@ object CheatDayEvaluator {
                     }
                 }
             } else if (alive) {
-                if (cheatDays > 0) {
-                    cheatDays--
+                // One cheat day per missing repetition; if they do not suffice, none is used (see #222)
+                val needed = maxOf(1, outcome.missing)
+                if (cheatDays >= needed) {
+                    cheatDays -= needed
                     used = true
-                    bridged.add(BridgedUnit(outcome.start, outcome.date))
+                    bridged.add(BridgedUnit(outcome.start, outcome.date, outcome.emptyDays.take(needed)))
                     tail++
                 } else {
                     alive = false
@@ -257,12 +274,18 @@ object CheatDayEvaluator {
             var performed = 0
             var completed = 0
             var missed = 0
+            val emptyDays = mutableListOf<LocalDate>()
             val unitStart = if (start.isOlderThan(first)) first else start
             var day = unitStart
             while (!day.isNewerThan(last)) {
                 val entry = habit.computedEntries.get(day)
                 if (entry.value != Entry.SKIP) {
-                    if (entry.completed) completed++ else if (day != today) missed++
+                    if (entry.completed) {
+                        completed++
+                    } else if (day != today) {
+                        missed++
+                        emptyDays.add(day)
+                    }
                     if (entry.completed && isPerformed(habit, entry)) performed++
                 }
                 day = day.plus(1)
@@ -272,7 +295,9 @@ object CheatDayEvaluator {
             if (done) {
                 result.add(UnitOutcome(last, true, true, unitStart))
             } else if (over && (completed + missed) > 0) {
-                result.add(UnitOutcome(last, false, false, unitStart))
+                // With a matching goal each missing repetition needs a cheat day; otherwise each missed day does
+                val missing = if (matchesGoal) goal - performed else missed
+                result.add(UnitOutcome(last, false, false, unitStart, maxOf(1, missing), emptyDays))
             }
         }
         return result
