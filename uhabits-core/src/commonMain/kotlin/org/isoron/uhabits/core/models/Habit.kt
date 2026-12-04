@@ -91,6 +91,10 @@ data class Habit(
     val hasTarget: Boolean
         get() = !isRecordOnly
 
+    /** Whether the habit has a streak, and with it cheat days (see #226). */
+    val hasStreak: Boolean
+        get() = !isRecordOnly
+
     /** Whether the values are minutes shown as h:mm: durations, and the times of a time-of-day habit. */
     val isDuration: Boolean
         get() = isTimeOfDay || (isNumerical && unitKind == UnitKind.DURATION)

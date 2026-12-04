@@ -438,4 +438,52 @@ class CheatDaysTest : BaseUnitTest() {
         assertEquals(1, uses.size)
         assertEquals(6, uses[0].units[0].start.daysUntil(uses[0].units[0].end))
     }
+
+    /** A measurable habit that only records values has no streak (see #166, #226). */
+    private fun recordOnlyHabit(): Habit {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.recordOnly = true
+        val today = getToday()
+        for (i in 0..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), 5_000))
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testHabitWithoutStreakNeverUsesCheatDays() {
+        val habit = recordOnlyHabit()
+        assertFalse(habit.hasStreak)
+        val result = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), getToday(), DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(result.used)
+        assertEquals(0, result.cheatDays)
+        assertFalse(result.atRisk)
+    }
+
+    @Test
+    fun testHabitWithoutStreakHasNoCardMarkersOrNotice() {
+        val habit = recordOnlyHabit()
+        val today = getToday()
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+        assertTrue(ListHabitsPresenter.cardState(habit, 1, 6).bridged.isEmpty())
+        val series = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme()).series
+        assertEquals(0, series.count { it == HistoryChart.Square.BRIDGED })
+        assertTrue(CheatDayNotices.newUses(listOf(recordOnlyHabit()), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testStrictHidesEvenOlderMarkers() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Balanced back then (the miss was bridged), Strict since yesterday
+        val history = CheatDayHistory().changedFrom(today.minus(1), CheatDayLevel.STRICT)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        val result = CheatDayEvaluator.forHabit(habit, history, today, DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(result.used)
+        assertTrue(ListHabitsPresenter.cardState(habit, 1, 6, cheatDayHistory = history).bridged.isEmpty())
+        val series = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme(), history).series
+        assertEquals(0, series.count { it == HistoryChart.Square.BRIDGED })
+        assertTrue(CheatDayNotices.newUses(listOf(habit), history, today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
 }

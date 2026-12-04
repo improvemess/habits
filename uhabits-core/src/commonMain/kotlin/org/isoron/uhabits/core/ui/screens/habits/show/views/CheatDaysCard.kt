@@ -62,7 +62,7 @@ class CheatDaysCardPresenter {
         ): CheatDaysCardState {
             val today = getToday()
             val level = history.levelOn(today)
-            if (level.cap == 0) return CheatDaysCardState(visible = false, color = habit.color, theme = theme)
+            if (!habit.hasStreak || level.cap == 0) return CheatDaysCardState(visible = false, color = habit.color, theme = theme)
             val result = CheatDayEvaluator.forHabit(habit, history, today, firstWeekday)
             return CheatDaysCardState(
                 visible = true,

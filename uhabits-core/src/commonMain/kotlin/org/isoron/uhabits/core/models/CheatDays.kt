@@ -227,10 +227,18 @@ object CheatDayEvaluator {
         )
     }
 
-    /** Evaluates [habit] up to [today] in its streak unit, with the global level [history]. */
+    /**
+     * Evaluates [habit] up to [today] in its streak unit, with the global level [history]. Cheat days
+     * are not shown where they mean nothing (see #226): habits without a streak never use or earn one,
+     * and with the level Strict no bridged unit is reported, not even an older one.
+     */
     fun forHabit(habit: Habit, history: CheatDayHistory, today: LocalDate, firstWeekday: DayOfWeek): CheatDayResult {
         val unit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        return evaluate(unitsOf(habit, unit, today, firstWeekday), unit, streakStartOf(habit, today)) { history.levelOn(it) }
+        val units = unitsOf(habit, unit, today, firstWeekday)
+        val start = streakStartOf(habit, today)
+        if (!habit.hasStreak) return evaluate(units, unit, start) { CheatDayLevel.STRICT }
+        val result = evaluate(units, unit, start) { history.levelOn(it) }
+        return if (history.levelOn(today).cap == 0) result.copy(used = false, bridged = emptyList()) else result
     }
 
     /**
