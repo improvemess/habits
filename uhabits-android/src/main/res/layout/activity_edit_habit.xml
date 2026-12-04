@@ -153,6 +153,17 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/healthConnectOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/source" />
+                    <TextView
+                        android:id="@+id/healthConnectSourcePicker"
+                        style="@style/EditorValue" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/unitOuterBox"
                     style="@style/EditorRow">
                     <TextView
