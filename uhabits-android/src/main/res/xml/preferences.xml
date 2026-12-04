@@ -132,6 +132,24 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+            android:key="healthConnectCategory"
+            android:title="@string/health_connect_category">
+
+        <Preference
+                android:key="healthConnectStatus"
+                android:title="@string/health_connect_category"
+                android:selectable="false"
+                app:iconSpaceReserved="false" />
+
+        <Preference
+                android:key="healthConnectDisconnect"
+                android:summary="@string/health_connect_disconnect_summary"
+                android:title="@string/health_connect_disconnect"
+                app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
             android:key="sharingCategory"
             android:title="@string/pref_sharing_category">
 
