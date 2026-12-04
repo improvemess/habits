@@ -60,6 +60,8 @@ data class HabitSnapshot(
     val target: Double?,
     /** Target type (numerical habits only, null otherwise). */
     val targetType: HabitEvent.TargetType?,
+    /** Upper bound of a between target; [target] is the lower bound (see #224). */
+    val targetUpper: Double? = null,
     /** First day an avoided ("negative") habit counts as done; null for normal habits. */
     val negativeSince: LocalDate? = null,
     /** Weekly goals count per calendar week instead of per rolling 7 days. */

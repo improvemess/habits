@@ -310,7 +310,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 intervalMode = habit.intervalMode.id,
                 healthConnectDataType = habit.healthConnectDataType?.id,
                 trackProgression = if (habit.trackProgression) 1 else 0,
-                showStreak = if (habit.showStreak) 1 else 0
+                showStreak = if (habit.showStreak) 1 else 0,
+                targetValueUpper = habit.targetValueUpper
             )
         }
 
@@ -337,6 +338,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.healthConnectDataType = HealthConnectDataType.fromId(data.healthConnectDataType)
             habit.trackProgression = data.trackProgression != 0
             habit.showStreak = data.showStreak != 0
+            habit.targetValueUpper = data.targetValueUpper
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
             habit.showStreak = data.showStreak != 0
             habit.dueDays = DueDays.decode(data.dueDays)
