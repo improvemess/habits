@@ -144,6 +144,7 @@ dependencies {
     implementation(libs.jsr305)
     implementation(libs.kotlin.inject.runtime)
     implementation(libs.guava)
+    implementation(libs.health.connect.client)
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.jackson)
