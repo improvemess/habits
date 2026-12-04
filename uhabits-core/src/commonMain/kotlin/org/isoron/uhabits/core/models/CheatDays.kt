@@ -132,19 +132,30 @@ object CheatDayEvaluator {
      * breaks and the count falls to 0; cheat days may be used in a row. Done units earn cheat days (one
      * per `earnEvery`, never above the cap). A new streak starts with the start cheat days of its level.
      * When the level changes, the stock starts at zero, so a change never grants cheat days.
+     *
+     * With [streakStart] (the day the habit was created) the first streak begins right there, with the
+     * start cheat days, instead of with the first done unit. Cheat days that were used after the last
+     * done unit and then ran out (the streak broke) are not reported as bridged: they saved nothing.
      */
     fun evaluate(
         units: List<UnitOutcome>,
         unit: StreakUnit,
+        streakStart: LocalDate? = null,
         levelOn: (LocalDate) -> CheatDayLevel
     ): CheatDayResult {
         var count = 0
         var alive = false
         var used = false
         val bridged = mutableListOf<BridgedUnit>()
+        var tail = 0
         var cheatDays = 0
         var progress = 0
         var level: CheatDayLevel? = null
+        if (streakStart != null) {
+            level = levelOn(streakStart)
+            alive = true
+            cheatDays = level.startCheatDays
+        }
         for (outcome in units) {
             val unitLevel = levelOn(outcome.date)
             if (unitLevel != level) {
@@ -159,6 +170,7 @@ object CheatDayEvaluator {
                     progress = 0
                 }
                 used = false
+                tail = 0
                 if (outcome.counts) count++
                 val every = unitLevel.earnEvery(unit)
                 if (every > 0 && cheatDays < unitLevel.cap) {
@@ -173,11 +185,14 @@ object CheatDayEvaluator {
                     cheatDays--
                     used = true
                     bridged.add(BridgedUnit(outcome.start, outcome.date))
+                    tail++
                 } else {
                     alive = false
                     used = false
                     count = 0
                     progress = 0
+                    repeat(tail) { bridged.removeAt(bridged.lastIndex) }
+                    tail = 0
                 }
             }
         }
@@ -198,7 +213,19 @@ object CheatDayEvaluator {
     /** Evaluates [habit] up to [today] in its streak unit, with the global level [history]. */
     fun forHabit(habit: Habit, history: CheatDayHistory, today: LocalDate, firstWeekday: DayOfWeek): CheatDayResult {
         val unit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        return evaluate(unitsOf(habit, unit, today, firstWeekday), unit) { history.levelOn(it) }
+        return evaluate(unitsOf(habit, unit, today, firstWeekday), unit, streakStartOf(habit, today)) { history.levelOn(it) }
+    }
+
+    /**
+     * The day the first streak of [habit] begins: its creation day, or the oldest entry if that is
+     * older. Habits without a creation day (old imports) and habits to quit start with the first
+     * entry, as before. Null if there is nothing to evaluate yet.
+     */
+    fun streakStartOf(habit: Habit, today: LocalDate): LocalDate? {
+        val firstEntry = habit.computedEntries.getKnown().lastOrNull()?.date
+        val created = habit.createdOn?.takeIf { !habit.isNegative && !it.isNewerThan(today) }
+        val start = if (firstEntry == null || (created != null && created.isOlderThan(firstEntry))) created else firstEntry
+        return start?.takeIf { !it.isNewerThan(today) }
     }
 
     /**
@@ -207,7 +234,7 @@ object CheatDayEvaluator {
      * already done.
      */
     fun unitsOf(habit: Habit, unit: StreakUnit, today: LocalDate, firstWeekday: DayOfWeek): List<UnitOutcome> {
-        val first = habit.computedEntries.getKnown().lastOrNull()?.date ?: return emptyList()
+        val first = streakStartOf(habit, today) ?: return emptyList()
         if (first.isNewerThan(today)) return emptyList()
         val result = mutableListOf<UnitOutcome>()
         if (unit == StreakUnit.DAYS) {

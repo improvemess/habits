@@ -24,6 +24,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Html
+import android.text.InputFilter
 import android.text.InputType
 import android.text.Spanned
 import android.text.format.DateFormat
@@ -132,6 +133,12 @@ class EditHabitActivity : AppCompatActivity() {
         binding.root.applyBottomInset { imeVisible ->
             binding.buttonSave.visibility = if (imeVisible) View.GONE else View.VISIBLE
         }
+        // Single-line fields: pasted line breaks become spaces
+        listOf(binding.nameInput, binding.notesInput, binding.unitInput).forEach { input ->
+            input.filters += InputFilter { source, _, _, _, _, _ ->
+                if (source.any { it == LF || it == CR }) source.replace(LINE_BREAKS, " ") else null
+            }
+        }
         binding.toolbar.applyToolbarInsets()
         setContentView(binding.root)
 
@@ -159,10 +166,10 @@ class EditHabitActivity : AppCompatActivity() {
                 reminderMin = it.minute
                 reminderDays = it.days
             }
-            binding.nameInput.setText(habit.name)
-            binding.notesInput.setText(habit.description)
+            binding.nameInput.setText(habit.name.singleLine())
+            binding.notesInput.setText(habit.description.singleLine())
             categoryNames = habit.categories.map { it.name }
-            binding.unitInput.setText(habit.unit)
+            binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
             binding.targetInput.setText(habit.targetValue.toString())
             val targetMinutes = habit.targetValue.roundToInt()
@@ -480,8 +487,8 @@ class EditHabitActivity : AppCompatActivity() {
             habit.copyFrom(original)
         }
 
-        habit.name = binding.nameInput.text.trim().toString()
-        habit.description = binding.notesInput.text.trim().toString()
+        habit.name = binding.nameInput.text.toString().singleLine()
+        habit.description = binding.notesInput.text.toString().singleLine()
         habit.categories = categoryNames.mapNotNull { component.habitList.categories.getOrCreate(it) }.distinct()
         habit.color = color
         if (reminderHour >= 0) {
@@ -520,7 +527,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.unitKind = unitKind
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
             if (!habit.recordOnly) habit.targetType = targetType
-            habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.trim().toString()
+            habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
         habit.type = habitType
@@ -859,3 +866,10 @@ class EditHabitActivity : AppCompatActivity() {
         }
     }
 }
+
+private const val LF = '\n'
+private const val CR = '\r'
+private val LINE_BREAKS = Regex("[\r\n]+")
+
+/** Replaces line breaks with spaces and trims, for fields that are single-line by design. */
+fun String.singleLine(): String = replace(Regex("\\s*[\r\n]+\\s*"), " ").trim()
