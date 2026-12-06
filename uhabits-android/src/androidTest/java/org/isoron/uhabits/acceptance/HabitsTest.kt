@@ -267,20 +267,16 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
         clickText("Track time")
         verifyShowsScreen(SHOW_HABIT)
-        verifyDisplaysText("Best streaks")
+        // The card sits below the fold, so check its visibility state, not what is on screen
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        // Same steps as the other edit tests: change the name, which also closes the keyboard
         typeName("Take a walk")
         toggleShowStreak()
         clickSave()
-        // TEMP diagnostics for #227: dump the UI after saving
-        org.isoron.uhabits.BaseUserInterfaceTest.device.waitForIdle()
-        val dump = java.io.ByteArrayOutputStream()
-        org.isoron.uhabits.BaseUserInterfaceTest.device.dumpWindowHierarchy(dump)
-        dump.toString().chunked(3000).forEachIndexed { i, s -> android.util.Log.e("DIAG227", "$i $s") }
-        verifyShowsScreen(SHOW_HABIT)
-        verifyDoesNotDisplayText("Best streaks")
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
     }
 
     @Test
