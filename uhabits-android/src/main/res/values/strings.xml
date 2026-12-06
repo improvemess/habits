@@ -292,6 +292,11 @@
     <string name="target_type">Target Type</string>
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
+    <string name="target_type_between">Between</string>
+    <string name="target_from">From</string>
+    <string name="target_upper">Up to</string>
+    <string name="example_target_upper">e.g. 5</string>
+    <string name="validation_upper_below_lower">The upper bound must not be below the lower bound</string>
     <string name="count_days_frequency">In which period</string>
     <string name="days_per_rolling_week">days per rolling week</string>
     <string name="days_per_calendar_week">days per calendar week</string>

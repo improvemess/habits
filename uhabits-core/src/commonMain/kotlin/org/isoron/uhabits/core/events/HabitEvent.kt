@@ -45,6 +45,8 @@ data class HabitEvent(
     val target: Double?,
     /** Target type (numerical habits only, null otherwise). */
     val targetType: TargetType?,
+    /** Upper bound of a [TargetType.BETWEEN] target; [target] is the lower bound. */
+    val targetUpper: Double? = null,
     /** Whether the habit counts as completed on [date]. */
     val completed: Boolean,
     /** Length in days of the current streak, as of today. */
@@ -71,6 +73,7 @@ data class HabitEvent(
 
     enum class TargetType {
         AT_LEAST,
-        AT_MOST
+        AT_MOST,
+        BETWEEN
     }
 }

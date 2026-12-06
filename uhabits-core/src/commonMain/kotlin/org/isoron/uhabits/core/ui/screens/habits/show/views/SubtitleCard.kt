@@ -37,6 +37,8 @@ data class SubtitleCardState(
     val hasTarget: Boolean = true,
     val reminder: Reminder?,
     val targetValue: Double = 0.0,
+    /** Upper bound of a [NumericalHabitType.BETWEEN] target (see #224). */
+    val targetValueUpper: Double = 0.0,
     val targetType: NumericalHabitType = NumericalHabitType.AT_LEAST,
     val unit: String = "",
     val isDuration: Boolean = false,
@@ -60,6 +62,7 @@ class SubtitleCardPresenter {
             hasTarget = habit.hasTarget,
             reminder = habit.reminder,
             targetValue = habit.targetValue,
+            targetValueUpper = habit.targetValueUpper,
             targetType = habit.targetType,
             unit = habit.unit,
             isDuration = habit.isDuration,

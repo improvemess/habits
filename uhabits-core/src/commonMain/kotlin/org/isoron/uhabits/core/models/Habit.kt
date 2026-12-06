@@ -38,6 +38,8 @@ data class Habit(
     var stepSize: Double = 1.0,
     var targetType: NumericalHabitType = NumericalHabitType.AT_LEAST,
     var targetValue: Double = 0.0,
+    /** Upper bound (inclusive) of a [NumericalHabitType.BETWEEN] target; [targetValue] is the lower bound (see #224). */
+    var targetValueUpper: Double = 0.0,
     var type: HabitType = HabitType.YES_NO,
     var unit: String = "",
     /** What [unit] and the values mean; durations are stored as minutes (see #167). */
@@ -245,7 +247,7 @@ data class Habit(
         if (countsDays) {
             val days = EntryList()
             days.recomputeFrom(computeDayEntries(base), effectiveFrequency, false, calendarPeriod, periodAnchor)
-            days.recomputeCompletion(effectiveFrequency, false, targetType, targetValue, calendarPeriod, periodAnchor)
+            days.recomputeCompletion(effectiveFrequency, false, targetType, targetValue, calendarPeriod, periodAnchor, targetValueUpper)
             for (entry in computedEntries.getKnown()) {
                 val completed = days.get(entry.date).completed
                 if (entry.completed != completed) computedEntries.add(entry.copy(completed = completed))
@@ -269,6 +271,7 @@ data class Habit(
             isNumerical = isNumerical,
             targetType = targetType,
             targetValue = targetValue,
+            targetValueUpper = targetValueUpper,
             calendarPeriod = calendarPeriod,
             anchor = periodAnchor
         )
@@ -295,10 +298,7 @@ data class Habit(
         // A time of day of 0 is "no time": it must not count as being at the latest
         if (isTimeOfDay && rawValue <= 0) return false
         val value = max(0, rawValue) / 1000.0
-        return when (targetType) {
-            NumericalHabitType.AT_LEAST -> value >= targetValue
-            NumericalHabitType.AT_MOST -> value <= targetValue
-        }
+        return targetType.isMet(value, targetValue, targetValueUpper)
     }
 
     private fun recomputeScoresAndStreaks(entries: EntryList, numerical: Boolean) {
@@ -314,6 +314,7 @@ data class Habit(
             calendarPeriod = calendarPeriod,
             anchor = periodAnchor,
             targetValue = targetValue,
+            targetValueUpper = targetValueUpper,
             computedEntries = entries,
             from = from,
             to = to
@@ -468,6 +469,7 @@ data class Habit(
         this.stepSize = other.stepSize
         this.targetType = other.targetType
         this.targetValue = other.targetValue
+        this.targetValueUpper = other.targetValueUpper
         this.type = other.type
         this.unit = other.unit
         this.unitKind = other.unitKind
@@ -501,6 +503,7 @@ data class Habit(
         if (stepSize != other.stepSize) return false
         if (targetType != other.targetType) return false
         if (targetValue != other.targetValue) return false
+        if (targetValueUpper != other.targetValueUpper) return false
         if (type != other.type) return false
         if (unit != other.unit) return false
         if (unitKind != other.unitKind) return false
@@ -533,6 +536,7 @@ data class Habit(
         result = 31 * result + stepSize.hashCode()
         result = 31 * result + targetType.value
         result = 31 * result + targetValue.hashCode()
+        result = 31 * result + targetValueUpper.hashCode()
         result = 31 * result + type.value
         result = 31 * result + unit.hashCode()
         result = 31 * result + unitKind.hashCode()

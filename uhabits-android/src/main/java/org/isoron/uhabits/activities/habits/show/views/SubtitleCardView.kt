@@ -61,10 +61,11 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
         } else {
             resources.getString(R.string.reminder_off)
         }
-        binding.targetText.text = if (state.isDuration) {
-            DurationFormat.format(state.targetValue)
-        } else {
-            "${state.targetValue.toShortString()} ${state.unit}"
+        val isRange = state.targetType == NumericalHabitType.BETWEEN
+        binding.targetText.text = when {
+            state.isDuration -> DurationFormat.format(state.targetValue)
+            isRange -> "${state.targetValue.toShortString()}–${state.targetValueUpper.toShortString()} ${state.unit}"
+            else -> "${state.targetValue.toShortString()} ${state.unit}"
         }
 
         binding.targetIcon.visibility = View.VISIBLE
@@ -72,6 +73,7 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
         if (state.isNumerical && state.hasTarget) {
             binding.targetIcon.text = when (state.targetType) {
                 NumericalHabitType.AT_LEAST -> resources.getString(R.string.fa_arrow_circle_up)
+                NumericalHabitType.BETWEEN -> resources.getString(R.string.fa_arrows_v)
                 else -> resources.getString(R.string.fa_arrow_circle_down)
             }
         } else {

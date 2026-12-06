@@ -175,6 +175,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.stepInput.setText(habit.stepSize.toString())
             binding.progressionSwitch.isChecked = habit.trackProgression
             binding.targetInput.setText(habit.targetValue.toString())
+            if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
             binding.targetMinutes.setText((targetMinutes % 60).toString())
@@ -237,9 +238,7 @@ class EditHabitActivity : AppCompatActivity() {
                 // The target type follows from "build" (at least) or "quit" (at most), see #63.
                 // Only legacy habits to build that are stored as "at most" still show the picker,
                 // so they are not silently changed and can still be switched.
-                if (targetType != NumericalHabitType.AT_MOST) {
-                    binding.targetTypeOuterBox.visibility = View.GONE
-                }
+                // "At least" or "between" for habits to build; the picker is hidden for quit habits (see #63, #224)
             }
             HabitType.TIME_OF_DAY -> {
                 binding.nameInput.hint = getString(R.string.time_of_day_short_example)
@@ -294,6 +293,9 @@ class EditHabitActivity : AppCompatActivity() {
             arrayAdapter.add(getString(R.string.unit_kind_duration))
             builder.setAdapter(arrayAdapter) { dialog, which ->
                 unitKind = UnitKind.fromId(which)
+                // A range is only offered for numbers; hours and minutes keep a one-sided target
+                if (unitKind == UnitKind.DURATION && targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
+                populateTargetType()
                 updateUnitKind()
                 dialog.dismiss()
             }
@@ -371,13 +373,24 @@ class EditHabitActivity : AppCompatActivity() {
             val builder = AlertDialog.Builder(this)
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
             val timeOfDay = habitType == HabitType.TIME_OF_DAY
-            arrayAdapter.add(getString(if (timeOfDay) R.string.time_at_earliest else R.string.target_type_at_least))
-            arrayAdapter.add(getString(if (timeOfDay) R.string.time_at_latest else R.string.target_type_at_most))
+            val options = mutableListOf(NumericalHabitType.AT_LEAST)
+            // "At most" stays for time-of-day habits and for habits that were stored that way; a range is not
+            // offered for durations (hours and minutes) or times
+            if (timeOfDay || targetType == NumericalHabitType.AT_MOST) options.add(NumericalHabitType.AT_MOST)
+            if (!timeOfDay && unitKind != UnitKind.DURATION) options.add(NumericalHabitType.BETWEEN)
+            for (option in options) {
+                arrayAdapter.add(
+                    getString(
+                        when (option) {
+                            NumericalHabitType.AT_LEAST -> if (timeOfDay) R.string.time_at_earliest else R.string.target_type_at_least
+                            NumericalHabitType.AT_MOST -> if (timeOfDay) R.string.time_at_latest else R.string.target_type_at_most
+                            NumericalHabitType.BETWEEN -> R.string.target_type_between
+                        }
+                    )
+                )
+            }
             builder.setAdapter(arrayAdapter) { dialog, which ->
-                targetType = when (which) {
-                    0 -> NumericalHabitType.AT_LEAST
-                    else -> NumericalHabitType.AT_MOST
-                }
+                targetType = options[which]
                 populateTargetType()
                 dialog.dismiss()
             }
@@ -538,6 +551,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.unitKind = unitKind
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
             if (!habit.recordOnly) habit.targetType = targetType
+            habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
             habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
@@ -597,9 +611,10 @@ class EditHabitActivity : AppCompatActivity() {
         updateStreakRows()
         if (hidden) {
             binding.targetTypeOuterBox.visibility = View.GONE
-        } else if (targetType == NumericalHabitType.AT_MOST && !isNegative) {
+        } else if (!isNegative) {
             binding.targetTypeOuterBox.visibility = View.VISIBLE
         }
+        updateTargetUpperVisibility()
     }
 
     private fun updateFrequencyVisibility() {
@@ -621,6 +636,17 @@ class EditHabitActivity : AppCompatActivity() {
             }
             if (!recordOnly && targetMissing) {
                 (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
+                isValid = false
+            }
+        }
+        if (habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly) {
+            val lower = binding.targetInput.text.toString().toDoubleOrNull()
+            val upper = binding.targetUpperInput.text.toString().toDoubleOrNull()
+            if (upper == null) {
+                binding.targetUpperInput.error = getString(R.string.validation_cannot_be_blank)
+                isValid = false
+            } else if (lower != null && upper < lower) {
+                binding.targetUpperInput.error = getString(R.string.validation_upper_below_lower)
                 isValid = false
             }
         }
@@ -810,8 +836,19 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
+            NumericalHabitType.BETWEEN -> getString(R.string.target_type_between)
             else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
         }
+        if (habitType == HabitType.NUMERICAL && !isNegative) {
+            binding.targetLabel.text = getString(if (targetType == NumericalHabitType.BETWEEN) R.string.target_from else R.string.target)
+        }
+        updateTargetUpperVisibility()
+    }
+
+    /** The upper bound only exists for a range (see #224). */
+    private fun updateTargetUpperVisibility() {
+        val visible = targetType == NumericalHabitType.BETWEEN && habitType == HabitType.NUMERICAL && !recordOnly
+        binding.targetUpperOuterBox.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
