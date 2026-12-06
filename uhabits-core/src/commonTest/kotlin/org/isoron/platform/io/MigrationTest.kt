@@ -28,6 +28,12 @@ class MigrationTest {
         assertEquals("Test", stmt.getText(0))
         stmt.finalize()
 
+        // A habit that existed before the target range (#224) keeps a one-sided target
+        val upper = db.prepareStatement("select target_value_upper from Habits where id = 1")
+        assertEquals(StepResult.ROW, upper.step())
+        assertEquals(0.0, upper.getReal(0))
+        upper.finalize()
+
         db.close()
     }
 
