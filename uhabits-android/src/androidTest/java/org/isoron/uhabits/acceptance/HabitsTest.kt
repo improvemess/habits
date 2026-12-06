@@ -44,6 +44,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
@@ -257,6 +258,25 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Track time")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplayGraphs()
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldHideStreakCardWhenStreakIsTurnedOffForHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickText("Track time")
+        verifyShowsScreen(SHOW_HABIT)
+        // The card sits below the fold, so check its visibility state, not what is on screen
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Take a walk")
+        toggleShowStreak()
+        clickSave()
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
     }
 
     @Test

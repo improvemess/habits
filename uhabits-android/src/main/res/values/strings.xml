@@ -343,6 +343,7 @@
     <string name="category_new">New category</string>
     <string name="add_habit_to_category">Add habit to this category</string>
     <string name="streak_unit">Streak unit</string>
+    <string name="show_streak">Show streak</string>
     <string name="streak_unit_default">%s (Default)</string>
     <string name="streak_unit_days">Days</string>
     <string name="streak_unit_weeks">Weeks</string>

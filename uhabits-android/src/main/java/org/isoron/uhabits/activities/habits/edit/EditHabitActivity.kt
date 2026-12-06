@@ -103,6 +103,7 @@ class EditHabitActivity : AppCompatActivity() {
     var recordOnly = false
     var unitKind = UnitKind.OWN
     var streakUnit: StreakUnit? = null
+    var showStreak = true
     var fixedWeekdays = 0
 
     /**
@@ -157,6 +158,7 @@ class EditHabitActivity : AppCompatActivity() {
             recordOnly = habit.recordOnly
             unitKind = habit.unitKind
             streakUnit = habit.streakUnit
+            showStreak = habit.showStreak
             fixedWeekdays = habit.dueDays.current ?: 0
             targetType = habit.targetType
             negativeSince = habit.negativeSince
@@ -201,6 +203,7 @@ class EditHabitActivity : AppCompatActivity() {
             recordOnly = state.getBoolean("recordOnly")
             unitKind = UnitKind.fromId(state.getInt("unitKind"))
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
+            showStreak = state.getBoolean("showStreak", true)
             fixedWeekdays = state.getInt("fixedWeekdays")
             timesPerDay = state.getInt("timesPerDay", 1)
             reminderHour = state.getInt("reminderHour")
@@ -346,6 +349,10 @@ class EditHabitActivity : AppCompatActivity() {
 
         binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
 
+        binding.showStreakPicker.setOnClickListener {
+            showStreak = !showStreak
+            populateShowStreak()
+        }
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
             AlertDialog.Builder(this)
@@ -509,6 +516,7 @@ class EditHabitActivity : AppCompatActivity() {
         habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
+        habit.showStreak = showStreak
         // A change of the fixed weekdays only counts from today on, a new habit has them from the start
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
         habit.dueDays = habit.dueDays.changedFrom(dueSince, if (!isNegative) fixedWeekdays else 0)
@@ -586,7 +594,7 @@ class EditHabitActivity : AppCompatActivity() {
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
         binding.targetOuterBox.visibility = visibility
-        binding.streakUnitOuterBox.visibility = visibility
+        updateStreakRows()
         if (hidden) {
             binding.targetTypeOuterBox.visibility = View.GONE
         } else if (targetType == NumericalHabitType.AT_MOST && !isNegative) {
@@ -714,6 +722,18 @@ class EditHabitActivity : AppCompatActivity() {
             }
     }
 
+    /** The streak unit only matters with a streak; a habit that only records values has none (see #166, #227). */
+    private fun updateStreakRows() {
+        val noStreak = habitType == HabitType.NUMERICAL && recordOnly
+        binding.showStreakOuterBox.visibility = if (noStreak) View.GONE else View.VISIBLE
+        binding.streakUnitOuterBox.visibility = if (noStreak || !showStreak) View.GONE else View.VISIBLE
+    }
+
+    private fun populateShowStreak() {
+        binding.showStreakPicker.text = getString(if (showStreak) R.string.yes else R.string.no)
+        updateStreakRows()
+    }
+
     private fun populateStreakUnit() {
         binding.streakUnitPicker.text = streakUnitLabel(streakUnit ?: defaultStreakUnit())
     }
@@ -721,6 +741,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateFrequency() {
         populateFrequencyLabel()
         populateStreakUnit()
+        populateShowStreak()
         val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
         val scheduleText = scheduleText()
         binding.booleanFrequencyPicker.text = timesText ?: scheduleText
@@ -860,6 +881,7 @@ class EditHabitActivity : AppCompatActivity() {
             putBoolean("recordOnly", recordOnly)
             putInt("unitKind", unitKind.id)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
+            putBoolean("showStreak", showStreak)
             putInt("fixedWeekdays", fixedWeekdays)
             putInt("timesPerDay", timesPerDay)
             putInt("reminderHour", reminderHour)

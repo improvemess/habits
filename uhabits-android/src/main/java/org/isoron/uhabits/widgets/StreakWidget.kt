@@ -48,7 +48,8 @@ class StreakWidget(
         if (preferedBackgroundAlpha >= 255) widgetView.setShadowAlpha(0x4f)
         (widgetView.dataView as StreakChart).apply {
             setColor(WidgetTheme().color(habit.color).toInt())
-            setStreaks(habit.streaks.getBest(maxStreakCount))
+            // A habit without a streak shows an empty chart (see #227)
+            setStreaks(if (habit.hasStreak) habit.streaks.getBest(maxStreakCount) else emptyList())
         }
     }
 

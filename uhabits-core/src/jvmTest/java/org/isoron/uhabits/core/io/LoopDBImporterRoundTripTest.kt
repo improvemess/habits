@@ -106,6 +106,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         val weekdays = habitList.getByUUID("uuid-weekdays")!!
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
+        assertFalse(weekdays.showStreak)
+        assertFalse(weekdays.hasStreak)
+        assertTrue(duration.showStreak)
 
         // Track progression survives the backup, and is off for every other habit (see #220)
         assertTrue(habitList.getByUUID("uuid-progression")!!.trackProgression)
@@ -254,6 +257,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 name = "Gym",
                 uuid = "uuid-weekdays",
                 dueDays = DueDays(listOf(DueDaysChange(created, 42))).encode(),
+                showStreak = 0,
                 streakUnit = StreakUnit.DAYS.id,
                 position = 4
             )

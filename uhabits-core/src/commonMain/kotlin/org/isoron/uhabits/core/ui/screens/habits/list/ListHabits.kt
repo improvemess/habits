@@ -113,6 +113,7 @@ object ListHabitsPresenter {
             unit = habit.unit,
             isNumerical = habit.isNumerical,
             hasTarget = habit.hasTarget,
+            hasStreak = habit.hasStreak,
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay,
             isNegative = habit.isNegative,
@@ -151,6 +152,8 @@ data class HabitCardState(
     val isNumerical: Boolean,
     /** False for measurable habits that only record values (see #166): no score, streak or goal color. */
     val hasTarget: Boolean = true,
+    /** False when the streak is hidden for this habit (see #227): no flame, the score ring shows instead. */
+    val hasStreak: Boolean = true,
     /** Values are minutes and shown as h:mm (see #167). */
     val isDuration: Boolean = false,
     val isTimeOfDay: Boolean = false,

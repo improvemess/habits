@@ -42,7 +42,9 @@ data class HabitData(
     /** [HealthConnectDataType] id, null when the habit is filled in manually (see #234). */
     var healthConnectDataType: String? = null,
     /** 1 if a measurable habit proposes the last value and shows missed days as "zz" (see #220). */
-    var trackProgression: Int = 0
+    var trackProgression: Int = 0,
+    /** 0 hides the streak of this habit (see #227). */
+    var showStreak: Int = 1
 )
 
 class HabitRepository(private val db: Database) {
@@ -50,7 +52,7 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """SELECT id, name, description, freq_num, freq_den, color,
                position, reminder_hour, reminder_min, reminder_days, highlight,
-               archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression
+               archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak
                FROM Habits ORDER BY position"""
         )
     }
@@ -59,8 +61,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -68,8 +70,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(id, name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -78,7 +80,7 @@ class HabitRepository(private val db: Database) {
             """UPDATE Habits SET name=?, description=?, freq_num=?,
                freq_den=?, color=?, position=?, reminder_hour=?, reminder_min=?,
                reminder_days=?, highlight=?, archived=?, type=?, target_value=?,
-               target_type=?, unit=?, uuid=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=?, unit_kind=?, freq_unit=?, interval_mode=?, health_connect_data_type=?, track_progression=? WHERE id=?"""
+               target_type=?, unit=?, uuid=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=?, unit_kind=?, freq_unit=?, interval_mode=?, health_connect_data_type=?, track_progression=?, show_streak=? WHERE id=?"""
         )
     }
 
@@ -112,7 +114,7 @@ class HabitRepository(private val db: Database) {
     fun update(data: HabitData) {
         updateStmt.reset()
         bindForInsert(updateStmt, data)
-        updateStmt.bindLong(30, data.id!!)
+        updateStmt.bindLong(31, data.id!!)
         updateStmt.step()
     }
 
@@ -157,6 +159,7 @@ class HabitRepository(private val db: Database) {
         stmt.bindInt(27 + o, data.intervalMode)
         if (data.healthConnectDataType != null) stmt.bindText(28 + o, data.healthConnectDataType!!) else stmt.bindNull(28 + o)
         stmt.bindInt(29 + o, data.trackProgression)
+        stmt.bindInt(30 + o, data.showStreak)
     }
 
     private fun readRow(stmt: PreparedStatement): HabitData {
@@ -190,7 +193,8 @@ class HabitRepository(private val db: Database) {
             freqUnit = stmt.getIntOrNull(26),
             intervalMode = stmt.getIntOrNull(27) ?: 0,
             healthConnectDataType = stmt.getTextOrNull(28),
-            trackProgression = stmt.getIntOrNull(29) ?: 0
+            trackProgression = stmt.getIntOrNull(29) ?: 0,
+            showStreak = stmt.getIntOrNull(30) ?: 1
         )
     }
 }
