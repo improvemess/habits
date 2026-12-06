@@ -109,7 +109,8 @@ class HabitCardView(
             isActive = r.streakDoneToday
             visibility = when {
                 !newState.showStreak -> View.GONE
-                !r.hasTarget -> View.INVISIBLE
+                // The slot stays reserved, so that the names stay aligned (see #232)
+                !r.hasStreak -> View.INVISIBLE
                 else -> View.VISIBLE
             }
         }
@@ -135,7 +136,8 @@ class HabitCardView(
                 !r.hasTarget,
                 r.isDuration,
                 r.bridged,
-                r.isTimeOfDay
+                r.isTimeOfDay,
+                r.proposal
             )
         )
         setSelected(newState.selected)

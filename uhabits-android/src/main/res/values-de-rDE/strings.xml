@@ -269,6 +269,8 @@
     <string name="duration_hours_hint">Stunden</string>
     <string name="duration_minutes_hint">Minuten</string>
     <string name="step_size">Schrittweite</string>
+    <string name="track_progression">Verlauf verfolgen</string>
+    <string name="track_progression_hint">Für Werte wie das Körpergewicht: schlägt den letzten Wert vor, und Tage ohne Eintrag zeigen zz statt 0</string>
     <string name="step_size_example">z.B. 200</string>
     <string name="counter_now_at">Jetzt: %1$s</string>
     <string name="undo">Rückgängig</string>
@@ -402,6 +404,7 @@
     <string name="pref_sharing_server_invalid">Das ist keine gültige Server-Adresse. Verwende https://, z. B. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">Der Server zum Teilen ist erreichbar (uhabits-server %1$s).</string>
     <string name="streak_unit">Streak-Einheit</string>
+    <string name="show_streak">Streak anzeigen</string>
     <string name="streak_unit_default">%s (Standard)</string>
     <string name="streak_unit_days">Tage</string>
     <string name="streak_unit_weeks">Wochen</string>

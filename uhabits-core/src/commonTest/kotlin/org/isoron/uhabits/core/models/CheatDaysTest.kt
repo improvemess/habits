@@ -461,6 +461,17 @@ class CheatDaysTest : BaseUnitTest() {
     }
 
     @Test
+    fun testHabitWithStreakHiddenHasNoStreakAndNoCheatDays() {
+        val habit = fixtures.createEmptyHabit()
+        assertTrue(habit.hasStreak)
+        habit.showStreak = false
+        assertFalse(habit.hasStreak)
+        assertTrue(habit.hasTarget)
+        assertFalse(ListHabitsPresenter.cardState(habit, 1, 6).hasStreak)
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+    }
+
+    @Test
     fun testHabitWithoutStreakHasNoCardMarkersOrNotice() {
         val habit = recordOnlyHabit()
         val today = getToday()

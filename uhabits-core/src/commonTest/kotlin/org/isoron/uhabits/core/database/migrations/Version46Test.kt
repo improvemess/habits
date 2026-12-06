@@ -1,54 +1,33 @@
 package org.isoron.uhabits.core.database.migrations
 
 import kotlinx.coroutines.test.runTest
-import org.isoron.platform.io.Database
 import org.isoron.platform.io.format
 import org.isoron.platform.io.migrateTo
-import org.isoron.platform.io.querySingle
-import org.isoron.platform.io.run
+import org.isoron.platform.io.query
 import org.isoron.uhabits.core.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/** Migration 46: weekly plan, a different target per weekday (see #157). */
 class Version46Test : BaseUnitTest() {
 
-    private lateinit var db: Database
+    private suspend fun loadMigration(v: Int) =
+        fileOpener.openResourceFile("migrations/${format("%02d.sql", v)}").lines().joinToString("\n")
 
-    private suspend fun migrateTo(version: Int) {
-        db.migrateTo(version) { v ->
-            val path = "migrations/${format("%02d.sql", v)}"
-            fileOpener.openResourceFile(path).lines().joinToString("\n")
+    @Test
+    fun testExistingHabitsDoNotTrackProgression() = runTest {
+        val db = openDatabaseResource("/databases/022.db")
+        try {
+            db.migrateTo(46) { loadMigration(it) }
+            var count = 0
+            db.query("select track_progression from Habits") { stmt ->
+                count++
+                assertEquals(0, stmt.getInt(0))
+            }
+            assertTrue(count > 0)
+        } finally {
+            // sql.js keeps every open database in one WebAssembly heap (see ShareStoreTest)
+            db.close()
         }
-    }
-
-    private fun dbTest(block: suspend () -> Unit) = runTest {
-        db = openDatabaseResource("/databases/022.db")
-        block()
-    }
-
-    @Test
-    fun testExistingHabitsGetNoPlan() = dbTest {
-        migrateTo(45)
-        db.run("delete from Habits")
-        db.run("insert into Habits(id, name, color, position) values (1, 'Walk', 1, 0)")
-        migrateTo(46)
-
-        val value = db.querySingle("select weekly_plan from Habits where id = 1") { it.getText(0) }
-        assertEquals("", value)
-        db.close()
-    }
-
-    @Test
-    fun testColumnCanBeSetAndReadBack() = dbTest {
-        migrateTo(46)
-        db.run("delete from Habits")
-        db.run(
-            "insert into Habits(id, name, color, position, weekly_plan) " +
-                "values (1, 'Walk', 1, 0, '5000:|5.0|5.0|5.0|5.0|5.0|10.0')"
-        )
-        val value = db.querySingle("select weekly_plan from Habits where id = 1") { it.getText(0) }
-        assertEquals("5000:|5.0|5.0|5.0|5.0|5.0|10.0", value)
-        db.close()
     }
 }

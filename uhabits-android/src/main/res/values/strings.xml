@@ -284,6 +284,8 @@
     <string name="duration_hours_hint">Hours</string>
     <string name="duration_minutes_hint">Minutes</string>
     <string name="step_size">Step size</string>
+    <string name="track_progression">Track progression</string>
+    <string name="track_progression_hint">For values like body weight: proposes the last value, and days without an entry show as zz instead of 0</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="counter_now_at">Now at %1$s</string>
     <string name="undo">Undo</string>
@@ -344,6 +346,7 @@
     <string name="category_new">New category</string>
     <string name="add_habit_to_category">Add habit to this category</string>
     <string name="streak_unit">Streak unit</string>
+    <string name="show_streak">Show streak</string>
     <string name="streak_unit_default">%s (Default)</string>
     <string name="streak_unit_days">Days</string>
     <string name="streak_unit_weeks">Weeks</string>

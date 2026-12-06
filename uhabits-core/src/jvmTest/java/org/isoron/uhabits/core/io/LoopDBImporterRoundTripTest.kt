@@ -108,6 +108,14 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         val weekdays = habitList.getByUUID("uuid-weekdays")!!
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
+        assertFalse(weekdays.showStreak)
+        assertFalse(weekdays.hasStreak)
+        assertTrue(duration.showStreak)
+
+        // Track progression survives the backup, and is off for every other habit (see #220)
+        assertTrue(habitList.getByUUID("uuid-progression")!!.trackProgression)
+        assertFalse(habitList.getByUUID("uuid-plain")!!.trackProgression)
+        assertFalse(duration.trackProgression)
 
         val plan = habitList.getByUUID("uuid-plan")!!
         assertEquals(
@@ -260,6 +268,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 name = "Gym",
                 uuid = "uuid-weekdays",
                 dueDays = DueDays(listOf(DueDaysChange(created, 42))).encode(),
+                showStreak = 0,
                 streakUnit = StreakUnit.DAYS.id,
                 position = 4
             )
@@ -286,6 +295,16 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             )
         )
         val plain = habits.insert(HabitData(name = "Plain", uuid = "uuid-plain", position = 6))
+        habits.insert(
+            HabitData(
+                name = "Weight",
+                uuid = "uuid-progression",
+                type = HabitType.NUMERICAL.value,
+                unit = "kg",
+                trackProgression = 1,
+                position = 7
+            )
+        )
         // "Zeta" comes before "Alpha" on purpose: the order is the backup's, not alphabetical.
         db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (1, 'Zeta', 0, 0)")
         db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (2, 'Alpha', 1, 1)")

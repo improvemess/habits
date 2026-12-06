@@ -103,6 +103,7 @@ class EditHabitActivity : AppCompatActivity() {
     var recordOnly = false
     var unitKind = UnitKind.OWN
     var streakUnit: StreakUnit? = null
+    var showStreak = true
     var fixedWeekdays = 0
 
     /** Target per weekday, Sunday first, null for a weekday that is not rated; null for the single target (see #157). */
@@ -160,6 +161,7 @@ class EditHabitActivity : AppCompatActivity() {
             recordOnly = habit.recordOnly
             unitKind = habit.unitKind
             streakUnit = habit.streakUnit
+            showStreak = habit.showStreak
             fixedWeekdays = habit.dueDays.current ?: 0
             weeklyPlanValues = habit.weeklyPlan.current
             targetType = habit.targetType
@@ -175,6 +177,7 @@ class EditHabitActivity : AppCompatActivity() {
             categoryNames = habit.categories.map { it.name }
             binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
+            binding.progressionSwitch.isChecked = habit.trackProgression
             binding.targetInput.setText(habit.targetValue.toString())
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
@@ -204,6 +207,7 @@ class EditHabitActivity : AppCompatActivity() {
             recordOnly = state.getBoolean("recordOnly")
             unitKind = UnitKind.fromId(state.getInt("unitKind"))
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
+            showStreak = state.getBoolean("showStreak", true)
             fixedWeekdays = state.getInt("fixedWeekdays")
             weeklyPlanValues = state.getDoubleArray("weeklyPlan")?.map { if (it.isNaN()) null else it }
             timesPerDay = state.getInt("timesPerDay", 1)
@@ -229,6 +233,7 @@ class EditHabitActivity : AppCompatActivity() {
             HabitType.YES_NO -> {
                 binding.unitOuterBox.visibility = View.GONE
                 binding.stepOuterBox.visibility = View.GONE
+                binding.progressionOuterBox.visibility = View.GONE
                 binding.targetOuterBox.visibility = View.GONE
                 binding.targetTypeOuterBox.visibility = View.GONE
             }
@@ -245,6 +250,7 @@ class EditHabitActivity : AppCompatActivity() {
                 binding.nameInput.hint = getString(R.string.time_of_day_short_example)
                 binding.unitOuterBox.visibility = View.GONE
                 binding.stepOuterBox.visibility = View.GONE
+                binding.progressionOuterBox.visibility = View.GONE
                 binding.targetLabel.text = getString(R.string.time_of_day_target)
             }
         }
@@ -364,6 +370,10 @@ class EditHabitActivity : AppCompatActivity() {
 
         binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
 
+        binding.showStreakPicker.setOnClickListener {
+            showStreak = !showStreak
+            populateShowStreak()
+        }
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
             AlertDialog.Builder(this)
@@ -527,6 +537,7 @@ class EditHabitActivity : AppCompatActivity() {
         habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
+        habit.showStreak = showStreak
         // A change of the fixed weekdays only counts from today on, a new habit has them from the start
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
         habit.dueDays = habit.dueDays.changedFrom(dueSince, if (!isNegative) fixedWeekdays else 0)
@@ -553,6 +564,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
         habit.type = habitType
+        habit.trackProgression = habitType == HabitType.NUMERICAL && !counted && binding.progressionSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) habit.createdOn = getToday()
 
@@ -618,7 +630,7 @@ class EditHabitActivity : AppCompatActivity() {
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
         binding.targetOuterBox.visibility = visibility
-        binding.streakUnitOuterBox.visibility = visibility
+        updateStreakRows()
         if (hidden) {
             binding.targetTypeOuterBox.visibility = View.GONE
         } else if (targetType == NumericalHabitType.AT_MOST && !isNegative) {
@@ -746,6 +758,18 @@ class EditHabitActivity : AppCompatActivity() {
             }
     }
 
+    /** The streak unit only matters with a streak; a habit that only records values has none (see #166, #227). */
+    private fun updateStreakRows() {
+        val noStreak = habitType == HabitType.NUMERICAL && recordOnly
+        binding.showStreakOuterBox.visibility = if (noStreak) View.GONE else View.VISIBLE
+        binding.streakUnitOuterBox.visibility = if (noStreak || !showStreak) View.GONE else View.VISIBLE
+    }
+
+    private fun populateShowStreak() {
+        binding.showStreakPicker.text = getString(if (showStreak) R.string.yes else R.string.no)
+        updateStreakRows()
+    }
+
     private fun populateStreakUnit() {
         binding.streakUnitPicker.text = streakUnitLabel(streakUnit ?: defaultStreakUnit())
     }
@@ -753,6 +777,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateFrequency() {
         populateFrequencyLabel()
         populateStreakUnit()
+        populateShowStreak()
         val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
         val scheduleText = scheduleText()
         binding.booleanFrequencyPicker.text = timesText ?: scheduleText
@@ -892,6 +917,7 @@ class EditHabitActivity : AppCompatActivity() {
             putBoolean("recordOnly", recordOnly)
             putInt("unitKind", unitKind.id)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
+            putBoolean("showStreak", showStreak)
             putInt("fixedWeekdays", fixedWeekdays)
             weeklyPlanValues?.let { plan -> putDoubleArray("weeklyPlan", DoubleArray(7) { plan[it] ?: Double.NaN }) }
             putInt("timesPerDay", timesPerDay)
