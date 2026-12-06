@@ -245,7 +245,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, weekly_plan " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -278,7 +278,8 @@ class LoopDBImporter(
                     unitKind = stmt.getIntOrNull(25) ?: 0,
                     freqUnit = stmt.getIntOrNull(26),
                     intervalMode = stmt.getIntOrNull(27) ?: 0,
-                    healthConnectDataType = stmt.getTextOrNull(28)
+                    healthConnectDataType = stmt.getTextOrNull(28),
+                    weeklyPlan = stmt.getTextOrNull(29) ?: ""
                 )
             )
         }

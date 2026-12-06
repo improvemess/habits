@@ -19,6 +19,7 @@
 
 package org.isoron.uhabits.core.ui.screens.habits.show.views
 
+import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.TruncateField
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.models.Frequency
@@ -138,6 +139,16 @@ class TargetCardPresenter {
             targetThisMonth = max(0.0, targetThisMonth - dailyTarget * skippedDaysThisMonth)
             targetThisQuarter = max(0.0, targetThisQuarter - dailyTarget * skippedDaysThisQuarter)
             targetThisYear = max(0.0, targetThisYear - dailyTarget * skippedDaysThisYear)
+
+            if (habit.hasWeeklyPlan) {
+                // A weekly plan has a different target on every weekday: sum the days of each period
+                val weekStart = today.startOfWeek(DayOfWeek.values()[firstWeekday - 1])
+                targetToday = habit.plannedTarget(today, today)
+                targetThisWeek = habit.plannedTarget(weekStart, weekStart.plus(daysInWeek - 1))
+                targetThisMonth = habit.plannedTarget(today.startOfMonth(), today.startOfMonth().plus(daysInMonth - 1))
+                targetThisQuarter = habit.plannedTarget(today.startOfQuarter(), today.startOfQuarter().plus(daysInQuarter - 1))
+                targetThisYear = habit.plannedTarget(today.startOfYear(), today.startOfYear().plus(daysInYear - 1))
+            }
 
             val values = mutableListOf<Double>()
             if (habit.effectiveFrequency.denominator <= 1) values.add(valueToday / 1e3)

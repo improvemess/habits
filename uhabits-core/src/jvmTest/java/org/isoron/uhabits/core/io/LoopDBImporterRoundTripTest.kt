@@ -41,10 +41,13 @@ import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
+import org.isoron.uhabits.core.models.WeeklyPlan
+import org.isoron.uhabits.core.models.WeeklyPlanChange
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -106,6 +109,14 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
 
+        val plan = habitList.getByUUID("uuid-plan")!!
+        assertEquals(
+            WeeklyPlan(listOf(WeeklyPlanChange(created, listOf(10.0, 5.0, 5.0, 5.0, 5.0, 5.0, null)))),
+            plan.weeklyPlan
+        )
+        assertEquals(10.0, plan.targetOn(created.plus(7 - created.dayOfWeek.daysSinceSunday)))
+        assertNull(plan.targetOn(created.plus(6 - created.dayOfWeek.daysSinceSunday)))
+
         val quit = habitList.getByUUID("uuid-quit")!!
         assertEquals(created, quit.negativeSince)
         assertTrue(quit.isNegative)
@@ -115,6 +126,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertNull(plain.reminder)
         assertNull(plain.createdOn)
         assertNull(plain.healthConnectDataType)
+        assertFalse(plain.weeklyPlan.isEverPlanned)
         assertEquals(IntervalMode.NONE, plain.intervalMode)
         assertEquals(UnitKind.OWN, plain.unitKind)
         assertEquals(Frequency.DAILY, plain.frequency)
@@ -258,6 +270,19 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 uuid = "uuid-quit",
                 negativeSince = created.unixTime,
                 position = 5
+            )
+        )
+        habits.insert(
+            HabitData(
+                name = "Cigarettes",
+                uuid = "uuid-plan",
+                type = HabitType.NUMERICAL.value,
+                targetType = NumericalHabitType.AT_MOST.value,
+                targetValue = 5.0,
+                weeklyPlan = WeeklyPlan(
+                    listOf(WeeklyPlanChange(created, listOf(10.0, 5.0, 5.0, 5.0, 5.0, 5.0, null)))
+                ).encode(),
+                position = 7
             )
         )
         val plain = habits.insert(HabitData(name = "Plain", uuid = "uuid-plain", position = 6))

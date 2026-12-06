@@ -61,7 +61,9 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
         } else {
             resources.getString(R.string.reminder_off)
         }
-        binding.targetText.text = if (state.isDuration) {
+        binding.targetText.text = if (state.hasWeeklyPlan) {
+            resources.getString(R.string.weekly_plan)
+        } else if (state.isDuration) {
             DurationFormat.format(state.targetValue)
         } else {
             "${state.targetValue.toShortString()} ${state.unit}"

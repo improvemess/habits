@@ -40,6 +40,7 @@ import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.core.models.WeeklyPlan
 import org.isoron.uhabits.core.models.memory.MemoryHabitList
 
 /**
@@ -308,7 +309,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 recordOnly = if (habit.recordOnly) 1 else 0,
                 freqUnit = habit.frequency.unit?.id,
                 intervalMode = habit.intervalMode.id,
-                healthConnectDataType = habit.healthConnectDataType?.id
+                healthConnectDataType = habit.healthConnectDataType?.id,
+                weeklyPlan = habit.weeklyPlan.encode()
             )
         }
 
@@ -335,6 +337,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.healthConnectDataType = HealthConnectDataType.fromId(data.healthConnectDataType)
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
             habit.dueDays = DueDays.decode(data.dueDays)
+            habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
             if (data.reminderHour != null && data.reminderMin != null) {
                 habit.reminder = Reminder(

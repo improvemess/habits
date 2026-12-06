@@ -273,6 +273,9 @@
     <string name="counter_now_at">Jetzt: %1$s</string>
     <string name="undo">Rückgängig</string>
     <string name="target_type">Zieltyp</string>
+    <string name="weekly_plan">Wochenplan</string>
+    <string name="weekly_plan_off">Jeden Tag gleich</string>
+    <string name="weekly_plan_description">Ein anderes Ziel pro Wochentag. Ein leeres Feld bedeutet: Der Tag wird nicht bewertet, er zählt weder als erledigt noch als verpasst.</string>
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
     <string name="count_days_frequency">In welchem Zeitraum</string>

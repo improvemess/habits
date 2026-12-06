@@ -113,6 +113,17 @@ class BarCardPresenter(
 
         /** The limit that applies to one bucket (day, week, month, quarter or year) starting at [date]. */
         private fun limitFor(habit: Habit, field: TruncateField, date: LocalDate): Double {
+            if (habit.hasWeeklyPlan) {
+                // A weekly plan limits every weekday on its own: the limit of a bucket is the sum of its days
+                val length = when (field) {
+                    TruncateField.DAY -> 1
+                    TruncateField.WEEK_NUMBER -> 7
+                    TruncateField.MONTH -> date.monthLength
+                    TruncateField.QUARTER -> 91
+                    TruncateField.YEAR -> date.yearLength
+                }
+                return habit.plannedTarget(date, date.plus(length - 1))
+            }
             val denominator = habit.valuePeriodDays
             val daily = habit.targetValue / denominator
             return when {

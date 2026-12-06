@@ -260,6 +260,17 @@
                         android:id="@+id/targetTypePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/weeklyPlanOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/weekly_plan" />
+                    <TextView
+                        android:id="@+id/weeklyPlanPicker"
+                        style="@style/EditorValue"
+                        android:text="@string/weekly_plan_off" />
+                </LinearLayout>
                 <TextView
                     android:id="@+id/timeOfDayHint"
                     android:layout_width="match_parent"
