@@ -274,6 +274,11 @@ class HabitsTest : BaseUserInterfaceTest() {
         typeName("Take a walk")
         toggleShowStreak()
         clickSave()
+        // TEMP diagnostics for #227: dump the UI after saving
+        org.isoron.uhabits.BaseUserInterfaceTest.device.waitForIdle()
+        val dump = java.io.ByteArrayOutputStream()
+        org.isoron.uhabits.BaseUserInterfaceTest.device.dumpWindowHierarchy(dump)
+        dump.toString().chunked(3000).forEachIndexed { i, s -> android.util.Log.e("DIAG227", "$i $s") }
         verifyShowsScreen(SHOW_HABIT)
         verifyDoesNotDisplayText("Best streaks")
     }
