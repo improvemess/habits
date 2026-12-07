@@ -35,13 +35,13 @@ object EditHabitSteps {
 
     fun pickFrequency() {
         Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
-            .perform(ViewActions.click())
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         Espresso.onView(ViewMatchers.withText("SAVE")).perform(ViewActions.click())
     }
 
     fun pickMonthFrequency() {
         Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
-            .perform(ViewActions.click())
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         Espresso.onView(ViewMatchers.withId(R.id.xTimesPerMonthRadioButton))
             .perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withId(R.id.xTimesPerMonthTextView))
@@ -51,7 +51,7 @@ object EditHabitSteps {
 
     fun pickDailyFrequency() {
         Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
-            .perform(ViewActions.click())
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         Espresso.onView(ViewMatchers.withId(R.id.everyDayRadioButton))
             .perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText("SAVE")).perform(ViewActions.click())
@@ -125,7 +125,7 @@ object EditHabitSteps {
     /** Opens the category multi-select, ticks existing categories and confirms (see #197). */
     fun chooseCategories(vararg names: String) {
         openMore()
-        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         for (name in names) Espresso.onView(ViewMatchers.withText(name)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText(android.R.string.ok)).perform(ViewActions.click())
     }
@@ -133,7 +133,7 @@ object EditHabitSteps {
     /** Creates a category inline with "New category" and keeps it chosen. */
     fun createCategory(name: String) {
         openMore()
-        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         Espresso.onView(ViewMatchers.withText(R.string.category_new)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
             .inRoot(RootMatchers.isDialog())
@@ -145,6 +145,7 @@ object EditHabitSteps {
 
     private fun typeTextWithId(id: Int, name: String) {
         Espresso.onView(ViewMatchers.withId(id)).perform(
+            ViewActions.scrollTo(),
             ViewActions.clearText(),
             ViewActions.typeText(name),
             ViewActions.closeSoftKeyboard()
