@@ -237,6 +237,12 @@
     <string name="category">Kategorie</string>
     <string name="category_new">Neue Kategorie</string>
     <string name="add_habit_to_category">Gewohnheit zu dieser Kategorie hinzufügen</string>
+    <string name="rename_category">Umbenennen</string>
+    <string name="move_category_up">Nach oben</string>
+    <string name="move_category_down">Nach unten</string>
+    <string name="delete_category_title">Kategorie &quot;%s&quot; löschen?</string>
+    <string name="delete_category_message">Nur die Kategorie wird entfernt. Ihre Gewohnheiten bleiben in der Liste.</string>
+    <string name="expand_category">Kategorie auf- oder zuklappen</string>
     <string name="filter">Filter</string>
     <string name="hide_completed">Erledigte verbergen</string>
     <string name="hide_entered" comment="&quot;Hide entered&quot; appears in place of &quot;hide completed&quot; if the user has enabled the question marks option. This option hides all habits that have any data entered, not just the ones that have been completed. This allows the user to hide habits that have already failed early in the day.">Eingegebenes ausblenden</string>

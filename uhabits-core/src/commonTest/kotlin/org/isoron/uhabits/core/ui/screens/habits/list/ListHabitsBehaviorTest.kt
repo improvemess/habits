@@ -271,6 +271,53 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
+    fun testOnToggleCategory_collapsesAndExpands() {
+        val sport = habitList.categories.getOrCreate("Sport")!!
+        behavior.onToggleCategory("Sport")
+        assertTrue(sport.collapsed)
+        behavior.onToggleCategory("Sport")
+        assertFalse(sport.collapsed)
+    }
+
+    @Test
+    fun testOnCategoryMenu_offersMovesOnlyWhereTheyApply() {
+        habitList.categories.getOrCreate("A")
+        habitList.categories.getOrCreate("B")
+        var flags: Pair<Boolean, Boolean>? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            flags = args.arg<Boolean>(1) to args.arg<Boolean>(2)
+            Unit
+        }
+        behavior.onCategoryMenu("A")
+        assertEquals(false to true, flags)
+        behavior.onCategoryMenu("B")
+        assertEquals(true to false, flags)
+    }
+
+    @Test
+    fun testOnCategoryMenu_deleteRemovesOnlyTheCategory() {
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Gone"))
+        habitList.update(listOf(habit1))
+        var action: ((CategoryAction) -> Unit)? = null
+        var confirm: (() -> Unit)? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            action = args.arg<(CategoryAction) -> Unit>(3)
+            Unit
+        }
+        every { screen.showDeleteCategoryConfirmation(any(), any()) } calls { args ->
+            confirm = args.arg<() -> Unit>(1)
+            Unit
+        }
+        behavior.onCategoryMenu("Gone")
+        action!!.invoke(CategoryAction.DELETE)
+        assertEquals(1, habitList.categories.getAll().size) // nothing happens before the user confirms
+        confirm!!.invoke()
+        assertEquals(0, habitList.categories.getAll().size)
+        assertEquals(emptyList(), habit1.categories)
+        assertTrue(habitList.getById(habit1.id!!) != null)
+    }
+
+    @Test
     fun testOnDeleteAllData_deletesNothingBeforeBothConfirmations() {
         var introContinue: (() -> Unit)? = null
         var finalConfirm: (() -> Unit)? = null

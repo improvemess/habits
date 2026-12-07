@@ -35,12 +35,16 @@ import org.isoron.uhabits.utils.dp
 import org.isoron.uhabits.utils.sres
 import org.isoron.uhabits.utils.toMeasureSpec
 
-/** [showAdd]: the "+" at the right edge that creates a habit in this category (see #197). */
-data class CategoryViewState(val text: String, val showAdd: Boolean = false)
+/**
+ * [showAdd]: the "+" at the right edge that creates a habit in this category (see #197).
+ * [collapsed]: the habits of the category are hidden; the arrow in front of the name points right (see #198).
+ */
+data class CategoryViewState(val text: String, val showAdd: Boolean = false, val collapsed: Boolean = false)
 
 class CategoryView(context: Context) : LinearLayout(context) {
 
     private var state = CategoryViewState("")
+    private val arrow: ImageView
     private val label: TextView
     private val addButton: ImageButton
 
@@ -52,10 +56,18 @@ class CategoryView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         val padding = dp(3f).toInt()
         setPadding(padding, 0, padding, 0)
+        arrow = ImageView(context).apply {
+            setImageResource(R.drawable.ic_category_expanded)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(dp(24f).toInt(), dp(24f).toInt()).apply {
+                leftMargin = dp(4f).toInt()
+            }
+        }
+        addView(arrow)
         label = TextView(context).apply {
             setTextColor(sres.getColor(R.attr.contrast80))
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(8f).toInt()
+                leftMargin = dp(4f).toInt()
             }
         }
         addView(label)
@@ -80,6 +92,7 @@ class CategoryView(context: Context) : LinearLayout(context) {
     fun setState(newState: CategoryViewState) {
         state = newState
         label.text = newState.text
+        arrow.rotation = if (newState.collapsed) -90f else 0f
         addButton.visibility = if (newState.showAdd) View.VISIBLE else View.GONE
     }
 

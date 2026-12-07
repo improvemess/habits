@@ -25,9 +25,12 @@ import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
+import org.isoron.uhabits.core.commands.DeleteCategoryCommand
+import org.isoron.uhabits.core.commands.MoveCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
+import org.isoron.uhabits.core.commands.ToggleCategoryCollapsedCommand
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -145,7 +148,7 @@ open class ListHabitsBehavior(
         screen.showIntroScreen()
     }
 
-    open fun reorderHabit(habitId: Long, refId: Long?, placeBefore: Boolean, targetCategory: String) {
+    open fun reorderHabit(habitId: Long, refId: Long?, placeBefore: Boolean, targetCategory: String, sourceCategory: String = "") {
         val habit = habitList.getById(habitId) ?: return
         val ref = refId?.let { habitList.getById(it) }
         val target = if (ref != null) {
@@ -153,12 +156,36 @@ open class ListHabitsBehavior(
         } else {
             null
         }
-        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory)))
+        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory), habitList.categories.getByName(sourceCategory)))
     }
 
     /** The "+" of a category header: starts the create flow with this category preselected (see #197). */
     open fun onCreateHabitInCategory(category: String) {
         screen.showCreateHabitInCategory(category)
+    }
+
+    /** Tap on a category header: collapses or expands it (see #198). */
+    open fun onToggleCategory(category: String) {
+        val existing = habitList.categories.getByName(category) ?: return
+        commandRunner.run(ToggleCategoryCollapsedCommand(habitList, existing))
+    }
+
+    /** Long press on a category header: offers rename, delete and move (see #198). */
+    open fun onCategoryMenu(category: String) {
+        val existing = habitList.categories.getByName(category) ?: return
+        val all = habitList.categories.getAll()
+        val index = all.indexOf(existing)
+        screen.showCategoryMenu(existing.name, canMoveUp = index > 0, canMoveDown = index in 0 until all.lastIndex) { action ->
+            when (action) {
+                CategoryAction.RENAME -> onRenameCategory(existing.name)
+                CategoryAction.DELETE -> screen.showDeleteCategoryConfirmation(existing.name) {
+                    // only the category goes, its habits stay (they just lose this category)
+                    commandRunner.run(DeleteCategoryCommand(habitList, existing))
+                }
+                CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
+                CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
+            }
+        }
     }
 
     open fun onRenameCategory(category: String) {
@@ -240,6 +267,8 @@ open class ListHabitsBehavior(
 
     interface Screen {
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        fun showCategoryMenu(name: String, canMoveUp: Boolean, canMoveDown: Boolean, onAction: (CategoryAction) -> Unit)
+        fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
         fun showDeleteAllDataFinalConfirmation(onConfirmed: () -> Unit)
@@ -270,3 +299,6 @@ open class ListHabitsBehavior(
         fun showIncrementUndo(newValue: Double, unit: String, onUndo: () -> Unit)
     }
 }
+
+/** What the long-press menu of a category header offers (see #198). */
+enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN }

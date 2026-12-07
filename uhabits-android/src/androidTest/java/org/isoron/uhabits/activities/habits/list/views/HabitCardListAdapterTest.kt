@@ -27,6 +27,7 @@ import org.hamcrest.MatcherAssert.assertThat
 import org.isoron.uhabits.BaseAndroidTest
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsState
 import org.isoron.uhabits.core.ui.views.LightTheme
@@ -37,127 +38,104 @@ import org.junit.runner.RunWith
 @MediumTest
 class HabitCardListAdapterTest : BaseAndroidTest() {
 
+    private fun card(id: Long, vararg categoryIds: Long) = HabitCardState(
+        id = id, name = "Habit $id", color = PaletteColor(7), unit = "",
+        isNumerical = false, archived = false, score = 0.0,
+        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
+        category = "", categoryIds = categoryIds.toList()
+    )
+
+    private fun state(items: List<HabitCardState>, categories: List<CategoryHeader> = emptyList()) = ListHabitsState(
+        items = items,
+        hasHabits = true,
+        primaryOrder = Order.BY_POSITION,
+        secondaryOrder = Order.BY_NAME_ASC,
+        isSortable = true,
+        checkmarkCount = 0,
+        theme = LightTheme(),
+        categories = categories
+    )
+
+    private val health = CategoryHeader(1L, "Health", false)
+    private val work = CategoryHeader(2L, "Work", false)
+
     @Test
     fun testSetState_buildsRowsWithCategoryHeaders() {
         val adapter = HabitCardListAdapter(habitList, prefs)
 
-        adapter.setState(
-            ListHabitsState(
-                items = emptyList(),
-                hasHabits = true,
-                primaryOrder = Order.BY_POSITION,
-                secondaryOrder = Order.BY_NAME_ASC,
-                isSortable = true,
-                checkmarkCount = 0,
-                theme = LightTheme()
-            )
-        )
+        adapter.setState(state(emptyList()))
         assertThat(adapter.itemCount, equalTo(0))
 
-        adapter.setState(
-            ListHabitsState(
-                items = listOf(
-                    HabitCardState(
-                        id = 1L, name = "Habit 1", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Health"
-                    ),
-                    HabitCardState(
-                        id = 2L, name = "Habit 2", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = ""
-                    ),
-                    HabitCardState(
-                        id = 3L, name = "Habit 3", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Health"
-                    ),
-                    HabitCardState(
-                        id = 4L, name = "Habit 4", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Work"
-                    )
-                ),
-                hasHabits = true,
-                primaryOrder = Order.BY_POSITION,
-                secondaryOrder = Order.BY_NAME_ASC,
-                isSortable = true,
-                checkmarkCount = 0,
-                theme = LightTheme()
-            )
-        )
+        adapter.setState(state(listOf(card(1L, 1L), card(2L), card(3L, 1L), card(4L, 2L)), listOf(health, work)))
+
+        // habits without a category come first, without a header
         assertThat(adapter.itemCount, equalTo(6))
-        assertThat(adapter.getItemViewType(0), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
-        assertThat(adapter.getItemId(0), equalTo(1L shl 62))
-        assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
-        assertThat(adapter.getItemId(1), equalTo(1L))
-        assertThat(adapter.getItemViewType(2), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
-        assertThat(adapter.getItemId(2), equalTo(2L))
-        assertThat(adapter.getItemViewType(3), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
-        assertThat(adapter.getItemId(3), equalTo(3L))
+        assertThat(adapter.getItemViewType(0), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
+        assertThat(adapter.habitAt(0)?.id, equalTo(2L))
+        assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
+        assertThat(adapter.getItemId(1), equalTo((1L shl 62) + 1))
+        assertThat(adapter.habitAt(2)?.id, equalTo(1L))
+        assertThat(adapter.habitAt(3)?.id, equalTo(3L))
         assertThat(adapter.getItemViewType(4), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
-        assertThat(adapter.getItemId(4), equalTo((1L shl 62) + 1))
-        assertThat(adapter.getItemViewType(5), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
-        assertThat(adapter.getItemId(5), equalTo(4L))
+        assertThat(adapter.getItemId(4), equalTo((1L shl 62) + 2))
+        assertThat(adapter.habitAt(5)?.id, equalTo(4L))
+    }
+
+    @Test
+    fun testSetState_collapsedCategoryHidesItsHabits() {
+        val adapter = HabitCardListAdapter(habitList, prefs)
+        adapter.setState(state(listOf(card(1L, 1L), card(2L, 2L)), listOf(health.copy(collapsed = true), work)))
+
+        assertThat(adapter.itemCount, equalTo(3))
+        assertThat(adapter.categoryAt(0), equalTo("Health"))
+        assertThat(adapter.categoryAt(1), equalTo("Work"))
+        assertThat(adapter.habitAt(2)?.id, equalTo(2L))
+    }
+
+    @Test
+    fun testSetState_habitUnderSeveralCategoriesAppearsUnderEach() {
+        val adapter = HabitCardListAdapter(habitList, prefs)
+        adapter.setState(state(listOf(card(1L, 1L, 2L), card(2L, 2L)), listOf(health, work)))
+
+        // Health: 1 / Work: 1, 2
+        assertThat(adapter.itemCount, equalTo(5))
+        assertThat(adapter.habitAt(1)?.id, equalTo(1L))
+        assertThat(adapter.habitAt(3)?.id, equalTo(1L))
+        // every row needs its own stable id, also the copies of one habit
+        val ids = (0 until adapter.itemCount).map { adapter.getItemId(it) }
+        assertThat(ids.toSet().size, equalTo(ids.size))
+
+        // selecting one copy highlights both, and the action applies to the habit once
+        adapter.toggleSelection(1)
+        assertThat(adapter.selected.toList(), equalTo(listOf(1L)))
+        adapter.toggleSelection(3)
+        assertThat(adapter.isSelectionEmpty, equalTo(true))
     }
 
     @Test
     fun testDrag_reordersRowsAndReportsTarget() {
         val adapter = HabitCardListAdapter(habitList, prefs)
 
-        adapter.setState(
-            ListHabitsState(
-                items = listOf(
-                    HabitCardState(
-                        id = 1L, name = "Habit 1", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Health"
-                    ),
-                    HabitCardState(
-                        id = 2L, name = "Habit 2", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Health"
-                    ),
-                    HabitCardState(
-                        id = 3L, name = "Habit 3", color = PaletteColor(7), unit = "",
-                        isNumerical = false, archived = false, score = 0.0,
-                        checkmarks = emptyList(), completed = emptyList(), notes = emptyList(),
-                        category = "Work"
-                    )
-                ),
-                hasHabits = true,
-                primaryOrder = Order.BY_POSITION,
-                secondaryOrder = Order.BY_NAME_ASC,
-                isSortable = true,
-                checkmarkCount = 0,
-                theme = LightTheme()
-            )
-        )
+        adapter.setState(state(listOf(card(1L, 1L), card(2L, 1L), card(3L, 2L)), listOf(health, work)))
         adapter.onDragStart(0)
         assertThat(adapter.onDragEnd(), nullValue())
 
         adapter.onDragStart(1)
         adapter.onDragMove(1, 2)
-        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 2L, false, "Health")))
+        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 2L, false, "Health", "Health")))
 
         adapter.onDragStart(2)
         adapter.onDragMove(2, 3)
         assertThat(adapter.itemCount, equalTo(5))
         assertThat(adapter.getItemViewType(0), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
-        assertThat(adapter.getItemId(0), equalTo(1L shl 62))
+        assertThat(adapter.getItemId(0), equalTo((1L shl 62) + 1))
         assertThat(adapter.getItemViewType(2), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
-        assertThat(adapter.getItemId(2), equalTo((1L shl 62) + 1))
-        assertThat(adapter.getItemId(3), equalTo(1L))
-        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 3L, true, "Work")))
+        assertThat(adapter.getItemId(2), equalTo((1L shl 62) + 2))
+        assertThat(adapter.habitAt(3)?.id, equalTo(1L))
+        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 3L, true, "Work", "Health")))
 
         adapter.onDragStart(3)
         adapter.onDragMove(3, 4)
-        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 3L, false, "Work")))
+        assertThat(adapter.onDragEnd(), equalTo(ReorderDragResult(1L, 3L, false, "Work", "Health")))
     }
 }

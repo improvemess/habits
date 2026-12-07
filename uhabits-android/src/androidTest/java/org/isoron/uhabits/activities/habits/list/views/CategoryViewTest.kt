@@ -37,4 +37,12 @@ class CategoryViewTest : BaseViewTest() {
         measureView(view, dpToPixels(384), dpToPixels(48))
         assertRenders(view, "$path/render.png")
     }
+
+    @Test
+    fun testRenderCollapsed() {
+        val view = CategoryView(targetContext)
+        view.setState(CategoryViewState("Health", collapsed = true))
+        measureView(view, dpToPixels(384), dpToPixels(48))
+        assertRenders(view, "$path/renderCollapsed.png")
+    }
 }

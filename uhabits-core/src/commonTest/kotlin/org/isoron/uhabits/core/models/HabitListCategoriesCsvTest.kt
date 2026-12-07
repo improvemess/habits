@@ -16,7 +16,7 @@ class HabitListCategoriesCsvTest : BaseUnitTest() {
 
         val csv = habitList.writeCSV()
 
-        // Habits without a category come first; several categories are written comma-separated in one quoted cell.
-        assertEquals(listOf("", "\"Sport, Morning\"", "Sport"), lastColumns(csv).drop(1))
+        // Habits stay in list order (the list screen groups them by category); several categories are written comma-separated in one quoted cell.
+        assertEquals(listOf("\"Sport, Morning\"", "Sport", ""), lastColumns(csv).drop(1))
     }
 }

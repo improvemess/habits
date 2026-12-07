@@ -37,8 +37,8 @@ class ChangeHabitCategoryCommandTest : BaseUnitTest() {
         habitList.add(c)
 
         assertEquals(a, habitList.getByPosition(0))
-        assertEquals(c, habitList.getByPosition(1))
-        assertEquals(b, habitList.getByPosition(2))
+        assertEquals(b, habitList.getByPosition(1))
+        assertEquals(c, habitList.getByPosition(2))
 
         ChangeHabitCategoryCommand(habitList, listOf(b), listOf(habitList.categories.getByName("Apple")!!)).run()
 
@@ -51,7 +51,7 @@ class ChangeHabitCategoryCommandTest : BaseUnitTest() {
 
         assertEquals(emptyList<String>(), c.categories.map { it.name })
         assertEquals(a, habitList.getByPosition(0))
-        assertEquals(c, habitList.getByPosition(1))
-        assertEquals(b, habitList.getByPosition(2))
+        assertEquals(b, habitList.getByPosition(1))
+        assertEquals(c, habitList.getByPosition(2))
     }
 }

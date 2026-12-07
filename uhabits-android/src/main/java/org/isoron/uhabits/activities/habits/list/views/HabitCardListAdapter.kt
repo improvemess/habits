@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsSelectionMenuBehavior
@@ -69,18 +70,19 @@ class HabitCardListAdapter(
 
     private var items: MutableList<HabitCardState> = mutableListOf()
     private var rows: MutableList<Row> = mutableListOf()
-    private val categoryIds = HashMap<String, Long>()
-    private var nextCategoryId = CATEGORY_ID_BASE
 
     companion object {
         const val VIEW_TYPE_HABIT = 0
         const val VIEW_TYPE_CATEGORY = 1
         private const val CATEGORY_ID_BASE = 1L shl 62
+
+        /** Row ids must be unique, also for the copies of a habit under several categories. */
+        private const val HABIT_ID_FACTOR = 1_000_003L
     }
 
     private var isDragging = false
 
-    private var draggedId: Long? = null
+    private var draggedRow: Row.Habit? = null
 
     private var dragMoved = false
 
@@ -103,33 +105,28 @@ class HabitCardListAdapter(
         items = state.items.toMutableList()
         val visibleIds = state.items.mapTo(mutableSetOf()) { it.id }
         selected.retainAll(visibleIds)
-        rows = buildRows(items).toMutableList()
+        rows = buildRows(items, state.categories).toMutableList()
         notifyDataSetChanged()
         observable.notifyListeners()
     }
 
-    private fun buildRows(habits: List<HabitCardState>): List<Row> {
+    /**
+     * Habits without a category come first, without a header. Then every category with habits
+     * gets a header, followed by its habits unless it is collapsed. A habit with several
+     * categories is listed under each of them (see #198); all copies show the same card, and
+     * their order follows the order of the habit list.
+     */
+    private fun buildRows(habits: List<HabitCardState>, headers: List<CategoryHeader>): List<Row> {
         if (habits.isEmpty()) return emptyList()
         val built = mutableListOf<Row>()
-        var lastHeader: String? = null
-        habits.forEach { card ->
-            val cat = card.category
-            if (cat.isNotBlank() && cat != lastHeader) {
-                built.add(Row.Category(categoryIdFor(cat), cat))
-                lastHeader = cat
-            }
-            built.add(Row.Habit(card))
+        habits.filter { it.categoryIds.isEmpty() }.forEach { built.add(Row.Habit(it, null)) }
+        headers.forEach { header ->
+            val members = habits.filter { header.id in it.categoryIds }
+            if (members.isEmpty()) return@forEach
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed))
+            if (!header.collapsed) members.forEach { built.add(Row.Habit(it, header.id)) }
         }
         return built
-    }
-
-    private fun categoryIdFor(category: String): Long {
-        val existing = categoryIds[category]
-        if (existing != null) return existing
-        val id = nextCategoryId
-        nextCategoryId++
-        categoryIds[category] = id
-        return id
     }
 
     fun habitAt(position: Int): HabitCardState? {
@@ -162,7 +159,7 @@ class HabitCardListAdapter(
 
     override fun getItemId(position: Int): Long {
         return when (val row = rows[position]) {
-            is Row.Habit -> row.card.id
+            is Row.Habit -> row.card.id * HABIT_ID_FACTOR + (row.categoryId ?: 0L)
             is Row.Category -> row.id
         }
     }
@@ -201,7 +198,7 @@ class HabitCardListAdapter(
             }
             is Row.Category -> {
                 val categoryView = (holder as CategoryViewHolder).itemView as CategoryView
-                categoryView.setState(CategoryViewState(row.title, showAdd = true))
+                categoryView.setState(CategoryViewState(row.title, showAdd = true, collapsed = row.collapsed))
                 listView!!.bindCategoryView(holder as CategoryViewHolder)
             }
         }
@@ -296,7 +293,7 @@ class HabitCardListAdapter(
 
     fun onDragStart(position: Int) {
         isDragging = true
-        draggedId = (rows.getOrNull(position) as? Row.Habit)?.card?.id
+        draggedRow = rows.getOrNull(position) as? Row.Habit
         dragMoved = false
     }
 
@@ -309,17 +306,23 @@ class HabitCardListAdapter(
         notifyItemMoved(from, to)
     }
 
+    /**
+     * Where the dragged copy was dropped. A habit has one position in the habit list, shared by
+     * all its copies, so the new position is relative to a neighbor in the section it was dropped
+     * into. Dropping into a section the habit is not in moves it there (it leaves the section it
+     * was dragged out of, its other categories stay); dropping into one it is in only reorders it.
+     */
     fun onDragEnd(): ReorderDragResult? {
-        val id = draggedId
+        val dragged = draggedRow
         val moved = dragMoved
         isDragging = false
-        draggedId = null
+        draggedRow = null
         dragMoved = false
-        if (id == null) return null
+        if (dragged == null) return null
         if (!moved) return null
-        val habitCount = rows.count { it is Row.Habit }
-        if (habitCount < 2) return null
-        val k = rows.indexOfFirst { it is Row.Habit && it.card.id == id }
+        val id = dragged.card.id
+        if (rows.count { it is Row.Habit } < 2) return null
+        val k = rows.indexOfFirst { it === dragged }
         if (k < 0) return null
         var targetCategory = ""
         for (i in (k - 1) downTo 0) {
@@ -329,12 +332,14 @@ class HabitCardListAdapter(
                 break
             }
         }
-        val above = rows.getOrNull(k - 1)
-        val below = rows.getOrNull(k + 1)
+        val sourceCategory = state?.categories?.firstOrNull { it.id == dragged.categoryId }?.name ?: ""
+
+        val above = rows.getOrNull(k - 1) as? Row.Habit
+        val below = rows.getOrNull(k + 1) as? Row.Habit
         return when {
-            above is Row.Habit -> ReorderDragResult(id, above.card.id, false, targetCategory)
-            below is Row.Habit -> ReorderDragResult(id, below.card.id, true, targetCategory)
-            else -> ReorderDragResult(id, null, false, targetCategory)
+            above != null -> ReorderDragResult(id, above.card.id, false, targetCategory, sourceCategory)
+            below != null -> ReorderDragResult(id, below.card.id, true, targetCategory, sourceCategory)
+            else -> ReorderDragResult(id, null, false, targetCategory, sourceCategory)
         }
     }
 
@@ -346,15 +351,18 @@ class HabitCardListAdapter(
 }
 
 sealed class Row {
-    data class Habit(val card: HabitCardState) : Row()
-    data class Category(val id: Long, val title: String) : Row()
+    /** [categoryId]: the category whose section this copy is in; null for habits without one. */
+    data class Habit(val card: HabitCardState, val categoryId: Long?) : Row()
+    data class Category(val id: Long, val title: String, val collapsed: Boolean) : Row()
 }
 
 data class ReorderDragResult(
     val habitId: Long,
     val refId: Long?,
     val placeBefore: Boolean,
-    val targetCategory: String
+    val targetCategory: String,
+    /** The category the dragged copy was in; "" for a habit without one. */
+    val sourceCategory: String = ""
 )
 
 class CategoryViewHolder(itemView: CategoryView) : RecyclerView.ViewHolder(itemView)
