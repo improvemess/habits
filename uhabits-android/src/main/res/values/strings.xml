@@ -290,6 +290,9 @@
     <string name="counter_now_at">Now at %1$s</string>
     <string name="undo">Undo</string>
     <string name="target_type">Target Type</string>
+    <string name="weekly_plan">Weekly plan</string>
+    <string name="weekly_plan_off">Same every day</string>
+    <string name="weekly_plan_description">A different target per weekday. Leave a day empty if it is not rated: it counts neither as done nor as missed.</string>
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
     <string name="target_type_between">Between</string>

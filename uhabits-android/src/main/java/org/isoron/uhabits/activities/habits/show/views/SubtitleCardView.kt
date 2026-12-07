@@ -63,6 +63,7 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
         }
         val isRange = state.targetType == NumericalHabitType.BETWEEN
         binding.targetText.text = when {
+            state.hasWeeklyPlan -> resources.getString(R.string.weekly_plan)
             state.isDuration -> DurationFormat.format(state.targetValue)
             isRange -> "${state.targetValue.toShortString()}–${state.targetValueUpper.toShortString()} ${state.unit}"
             else -> "${state.targetValue.toShortString()} ${state.unit}"

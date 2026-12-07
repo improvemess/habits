@@ -106,6 +106,9 @@ class EditHabitActivity : AppCompatActivity() {
     var showStreak = true
     var fixedWeekdays = 0
 
+    /** Target per weekday, Sunday first, null for a weekday that is not rated; null for the single target (see #157). */
+    var weeklyPlanValues: List<Double?>? = null
+
     /**
      * Names of the chosen categories, the first one is the header the habit is listed under (see #197).
      * Categories that do not exist yet are only created when the habit is saved.
@@ -160,6 +163,7 @@ class EditHabitActivity : AppCompatActivity() {
             streakUnit = habit.streakUnit
             showStreak = habit.showStreak
             fixedWeekdays = habit.dueDays.current ?: 0
+            weeklyPlanValues = habit.weeklyPlan.current
             targetType = habit.targetType
             negativeSince = habit.negativeSince
             isNegative = habit.isNegative
@@ -206,6 +210,7 @@ class EditHabitActivity : AppCompatActivity() {
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             showStreak = state.getBoolean("showStreak", true)
             fixedWeekdays = state.getInt("fixedWeekdays")
+            weeklyPlanValues = state.getDoubleArray("weeklyPlan")?.map { if (it.isNaN()) null else it }
             timesPerDay = state.getInt("timesPerDay", 1)
             reminderHour = state.getInt("reminderHour")
             reminderMin = state.getInt("reminderMin")
@@ -286,6 +291,21 @@ class EditHabitActivity : AppCompatActivity() {
             dialog.dismissCurrentAndShow(supportFragmentManager, "targetTimePicker")
         }
         updateUnitKind()
+        updateWeeklyPlan()
+        binding.weeklyPlanOuterBox.setOnClickListener {
+            val asDuration = isDurationHabit()
+            val isTime = habitType == HabitType.TIME_OF_DAY
+            val delay = component.preferences.midnightDelayHours
+            val fallback = when {
+                isTime -> timeOfDayForStorage(durationTarget().toInt(), delay).toDouble()
+                asDuration -> durationTarget()
+                else -> binding.targetInput.text.toString().toDoubleOrNull()
+            }
+            WeeklyPlanDialog.show(this, weeklyPlanValues, fallback, asDuration, isTime, delay) {
+                weeklyPlanValues = it
+                updateWeeklyPlan()
+            }
+        }
         binding.unitKindPicker.setOnClickListener {
             val builder = AlertDialog.Builder(this)
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
@@ -297,6 +317,7 @@ class EditHabitActivity : AppCompatActivity() {
                 if (unitKind == UnitKind.DURATION && targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                 populateTargetType()
                 updateUnitKind()
+                updateWeeklyPlan()
                 dialog.dismiss()
             }
             builder.create().dismissCurrentAndShow()
@@ -533,6 +554,7 @@ class EditHabitActivity : AppCompatActivity() {
         // A change of the fixed weekdays only counts from today on, a new habit has them from the start
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
         habit.dueDays = habit.dueDays.changedFrom(dueSince, if (!isNegative) fixedWeekdays else 0)
+        habit.weeklyPlan = habit.weeklyPlan.changedFrom(dueSince, weeklyPlanValues.takeIf { habitType != HabitType.YES_NO && !habit.recordOnly })
         if (counted) {
             habit.targetValue = timesPerDay.toDouble()
             habit.targetType = NumericalHabitType.AT_LEAST
@@ -603,7 +625,21 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     /** Without a target there is no target, no period and no streak to set (see #166). */
+    private fun isDurationHabit() = habitType == HabitType.TIME_OF_DAY || unitKind == UnitKind.DURATION
+
+    /** Shows the weekly plan row for measurable and time-of-day habits and what it currently says (see #157). */
+    private fun updateWeeklyPlan() {
+        binding.weeklyPlanOuterBox.visibility = if (habitType == HabitType.YES_NO || recordOnly) View.GONE else View.VISIBLE
+        val plan = weeklyPlanValues
+        binding.weeklyPlanPicker.text = if (plan == null) {
+            getString(R.string.weekly_plan_off)
+        } else {
+            WeeklyPlanDialog.summary(plan, isDurationHabit(), habitType == HabitType.TIME_OF_DAY)
+        }
+    }
+
     private fun updateRecordOnlyVisibility() {
+        updateWeeklyPlan()
         if (habitType != HabitType.NUMERICAL) return
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
@@ -920,6 +956,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putBoolean("showStreak", showStreak)
             putInt("fixedWeekdays", fixedWeekdays)
+            weeklyPlanValues?.let { plan -> putDoubleArray("weeklyPlan", DoubleArray(7) { plan[it] ?: Double.NaN }) }
             putInt("timesPerDay", timesPerDay)
             putInt("reminderHour", reminderHour)
             putInt("reminderMin", reminderMin)

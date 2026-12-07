@@ -66,6 +66,8 @@ data class Habit(
     var intervalMode: IntervalMode = IntervalMode.NONE,
     /** Health Connect record type this habit is filled in from automatically; null means manual (see #234). */
     var healthConnectDataType: HealthConnectDataType? = null,
+    /** A different target per weekday, as a history; empty for the single [targetValue] (see #157). */
+    var weeklyPlan: WeeklyPlan = WeeklyPlan(),
     /**
      * Measurable habit: proposes the last recorded value (gray, adopted by the first double tap) and shows
      * days without an entry as "zz" instead of 0 (see #220). For state values such as body weight.
@@ -179,7 +181,7 @@ data class Habit(
      * or habits with fixed weekdays, which keep their own rules.
      */
     val isInterval: Boolean
-        get() = intervalMode != IntervalMode.NONE && !isTimeOfDay && !isNegative && !isRecordOnly && !dueDays.isEverFixed
+        get() = intervalMode != IntervalMode.NONE && !isTimeOfDay && !isNegative && !isRecordOnly && !dueDays.isEverFixed && !weeklyPlan.isEverPlanned
 
     /** The due days of an interval habit, or null for the plain frequency. */
     val intervalSchedule: IntervalSchedule?
@@ -187,7 +189,7 @@ data class Habit(
 
     /** Whether a value completes an interval habit: a yes, or a value that reaches the target. */
     private fun isIntervalCompletion(value: Int): Boolean = when {
-        isNumerical -> value > 0 && reachesThreshold(value)
+        isNumerical -> value > 0 && reachesThreshold(value, targetValue)
         else -> value == Entry.YES_MANUAL || value == Entry.YES_AUTO
     }
 
@@ -212,7 +214,7 @@ data class Habit(
      */
     val countsDays: Boolean
         get() = isNumerical && !recordOnly && !isInterval &&
-            (isTimeOfDay || (countDays && frequency.denominator > 1 && !dueDays.isEverFixed))
+            (isTimeOfDay || hasWeeklyPlan || (countDays && frequency.denominator > 1 && !dueDays.isEverFixed))
 
     /**
      * Day from which calendar periods of several units ("2 weeks") are counted: the start of the
@@ -284,9 +286,12 @@ data class Habit(
     private fun computeDayEntries(source: EntryList): EntryList {
         val result = EntryList()
         for (entry in source.getKnown()) {
+            val target = targetOn(entry.date)
             val value = when {
                 entry.value == Entry.SKIP || entry.value == Entry.UNKNOWN -> entry.value
-                reachesThreshold(entry.value) -> Entry.YES_MANUAL
+                // A weekday that the plan does not rate is neither done nor missed
+                target == null -> Entry.SKIP
+                reachesThreshold(entry.value, target) -> Entry.YES_MANUAL
                 else -> Entry.NO
             }
             result.add(Entry(entry.date, value, entry.notes, timeOfDay = entry.timeOfDay))
@@ -294,11 +299,40 @@ data class Habit(
         return result
     }
 
-    private fun reachesThreshold(rawValue: Int): Boolean {
+    /**
+     * The target of [date]: the single [targetValue], or the value of the weekly plan (see #157).
+     * Null means the weekday is not rated.
+     */
+    fun targetOn(date: LocalDate): Double? =
+        if (hasWeeklyPlan) weeklyPlan.targetOn(date, targetValue) else targetValue
+
+    /** Whether a weekly plan is valid for this habit (measurable and time-of-day habits only). */
+    val hasWeeklyPlan: Boolean
+        get() = isNumerical && !recordOnly && weeklyPlan.isEverPlanned
+
+    /**
+     * Sum of the targets of the days from [from] to [to] (inclusive) under the weekly plan. Days that
+     * are not rated and skipped days (pauses) add nothing.
+     */
+    fun plannedTarget(from: LocalDate, to: LocalDate): Double {
+        var sum = 0.0
+        var day = from
+        while (!day.isNewerThan(to)) {
+            if (computedEntries.get(day).value != Entry.SKIP) sum += targetOn(day) ?: 0.0
+            day = day.plus(1)
+        }
+        return sum
+    }
+
+    /** Whether a weekly plan does not rate [date]. */
+    fun isNotRated(date: LocalDate): Boolean = hasWeeklyPlan && targetOn(date) == null
+
+    private fun reachesThreshold(rawValue: Int, target: Double): Boolean {
         // A time of day of 0 is "no time": it must not count as being at the latest
         if (isTimeOfDay && rawValue <= 0) return false
         val value = max(0, rawValue) / 1000.0
-        return targetType.isMet(value, targetValue, targetValueUpper)
+        // A range keeps its width when a weekly plan moves the lower bound of a weekday
+        return targetType.isMet(value, target, target + (targetValueUpper - targetValue))
     }
 
     private fun recomputeScoresAndStreaks(entries: EntryList, numerical: Boolean) {
@@ -361,7 +395,8 @@ data class Habit(
      * "yes" on a rest day stays. Rest days far in the future are ignored until they come closer.
      */
     private fun entriesWithRestDays(source: EntryList): EntryList {
-        val firstFixed = dueDays.firstFixedSince
+        val firstFixed = listOfNotNull(dueDays.firstFixedSince, weeklyPlan.firstPlannedSince.takeIf { hasWeeklyPlan })
+            .minByOrNull { it.daysSince2000 }
         if (firstFixed == null || isNegative) return source
         val today = getToday()
         val limit = today.plus(PauseList.MAX_DAYS_AHEAD)
@@ -372,7 +407,7 @@ data class Habit(
         val result = EntryList()
         source.getKnown().forEach { result.add(it) }
         while (!day.isNewerThan(limit)) {
-            if (!dueDays.isDueOn(day)) {
+            if (!dueDays.isDueOn(day) || isNotRated(day)) {
                 val existing = source.get(day)
                 if (existing.value == Entry.UNKNOWN || existing.value == Entry.NO) {
                     result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
@@ -410,14 +445,14 @@ data class Habit(
     }
 
     /** Whether the habit is not due on [date] because of its fixed weekdays. */
-    fun isRestDay(date: LocalDate): Boolean = !isNegative && !dueDays.isDueOn(date)
+    fun isRestDay(date: LocalDate): Boolean = !isNegative && (!dueDays.isDueOn(date) || isNotRated(date))
 
     /**
      * Avoided habits are always evaluated daily: every day is either kept or relapsed. The same
      * holds for habits with fixed weekdays: each due day counts like a day of a daily habit.
      */
     val effectiveFrequency: Frequency
-        get() = if ((isNegative && !isNumerical) || (dueDays.isEverFixed && !isNegative) || isInterval) Frequency.DAILY else frequency
+        get() = if ((isNegative && !isNumerical) || (dueDays.isEverFixed && !isNegative) || hasWeeklyPlan || isInterval) Frequency.DAILY else frequency
 
     /**
      * Days before [negativeSince] of an avoided habit are not part of it. A question mark set there
@@ -481,6 +516,7 @@ data class Habit(
         this.recordOnly = other.recordOnly
         this.streakUnit = other.streakUnit
         this.dueDays = other.dueDays
+        this.weeklyPlan = other.weeklyPlan
         this.intervalMode = other.intervalMode
         this.healthConnectDataType = other.healthConnectDataType
         this.trackProgression = other.trackProgression
@@ -515,6 +551,7 @@ data class Habit(
         if (recordOnly != other.recordOnly) return false
         if (streakUnit != other.streakUnit) return false
         if (dueDays != other.dueDays) return false
+        if (weeklyPlan != other.weeklyPlan) return false
         if (intervalMode != other.intervalMode) return false
         if (healthConnectDataType != other.healthConnectDataType) return false
         if (trackProgression != other.trackProgression) return false
@@ -548,6 +585,7 @@ data class Habit(
         result = 31 * result + recordOnly.hashCode()
         result = 31 * result + (streakUnit?.hashCode() ?: 0)
         result = 31 * result + dueDays.hashCode()
+        result = 31 * result + weeklyPlan.hashCode()
         result = 31 * result + intervalMode.hashCode()
         result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
         result = 31 * result + trackProgression.hashCode()
