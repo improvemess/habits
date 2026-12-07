@@ -101,6 +101,58 @@ data class CheatDayHistory(val changes: List<CheatDayChange> = emptyList()) {
 }
 
 /**
+ * The cheat day level of a single habit as a history (see #228). Each change says from which day on the
+ * habit uses a level of its own, or follows the global level again ([FOLLOW_GLOBAL_ID]). Like the global
+ * history it never applies to the past. Before the first change the habit follows the global level.
+ */
+data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
+    private val sorted: List<CheatDayChange> =
+        changes.sortedBy { it.since.daysSince2000 }.associateBy { it.since }.values.toList()
+
+    /** The level of the habit on [date], or null if it follows the global level. */
+    fun overrideOn(date: LocalDate): CheatDayLevel? {
+        val change = sorted.lastOrNull { !it.since.isNewerThan(date) } ?: return null
+        return CheatDayLevel.fromId(change.levelId)
+    }
+
+    /** The latest override, null if the habit follows the global level. */
+    val current: CheatDayLevel?
+        get() = sorted.lastOrNull()?.let { CheatDayLevel.fromId(it.levelId) }
+
+    /** The level that applies to the habit on [date]: its own, otherwise the one of [global]. */
+    fun levelOn(date: LocalDate, global: CheatDayHistory): CheatDayLevel = overrideOn(date) ?: global.levelOn(date)
+
+    /** Returns the overrides with [level] (null: follow the global level) valid from [since] on; later planned changes are replaced. */
+    fun changedFrom(since: LocalDate, level: CheatDayLevel?): CheatDayOverrides {
+        val kept = sorted.filter { it.since.isOlderThan(since) }
+        val before = kept.lastOrNull()?.levelId ?: FOLLOW_GLOBAL_ID
+        val id = level?.id ?: FOLLOW_GLOBAL_ID
+        if (before == id) return CheatDayOverrides(kept)
+        return CheatDayOverrides(kept + CheatDayChange(since, id))
+    }
+
+    /** Text stored in the database: `daysSince2000:levelId` pairs separated by commas, empty without overrides. */
+    fun encode(): String = sorted.joinToString(",") { "${it.since.daysSince2000}:${it.levelId}" }
+
+    companion object {
+        /** Level id of a change that makes the habit follow the global level again. */
+        const val FOLLOW_GLOBAL_ID = -1
+
+        fun decode(text: String?): CheatDayOverrides {
+            if (text.isNullOrBlank()) return CheatDayOverrides()
+            val result = mutableListOf<CheatDayChange>()
+            for (part in text.split(",")) {
+                val pair = part.split(":")
+                val days = pair.getOrNull(0)?.trim()?.toIntOrNull() ?: continue
+                val id = pair.getOrNull(1)?.trim()?.toIntOrNull() ?: continue
+                result.add(CheatDayChange(LocalDate(days), id))
+            }
+            return CheatDayOverrides(result)
+        }
+    }
+}
+
+/**
  * What happened in one due unit. Units that were not due are left out. A missed unit needs [missing]
  * cheat days, one per missing repetition (see #222); [emptyDays] are its days without an entry,
  * oldest first, and the ones that a cheat day replaces are marked.
@@ -228,7 +280,7 @@ object CheatDayEvaluator {
     }
 
     /**
-     * Evaluates [habit] up to [today] in its streak unit, with the global level [history]. Cheat days
+     * Evaluates [habit] up to [today] in its streak unit, with its own level (see #228) or else the global level [history]. Cheat days
      * are not shown where they mean nothing (see #226): habits without a streak never use or earn one,
      * and with the level Strict no bridged unit is reported, not even an older one.
      */
@@ -237,8 +289,8 @@ object CheatDayEvaluator {
         val units = unitsOf(habit, unit, today, firstWeekday)
         val start = streakStartOf(habit, today)
         if (!habit.hasStreak) return evaluate(units, unit, start) { CheatDayLevel.STRICT }
-        val result = evaluate(units, unit, start) { history.levelOn(it) }
-        return if (history.levelOn(today).cap == 0) result.copy(used = false, bridged = emptyList()) else result
+        val result = evaluate(units, unit, start) { habit.cheatDayOverrides.levelOn(it, history) }
+        return if (habit.cheatDayOverrides.levelOn(today, history).cap == 0) result.copy(used = false, bridged = emptyList()) else result
     }
 
     /**

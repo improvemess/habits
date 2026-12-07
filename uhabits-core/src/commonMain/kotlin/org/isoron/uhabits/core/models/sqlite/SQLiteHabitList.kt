@@ -24,6 +24,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
+import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
@@ -313,6 +314,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 trackProgression = if (habit.trackProgression) 1 else 0,
                 showStreak = if (habit.showStreak) 1 else 0,
                 weeklyPlan = habit.weeklyPlan.encode(),
+                cheatDayLevels = habit.cheatDayOverrides.encode(),
                 targetValueUpper = habit.targetValueUpper
             )
         }
@@ -345,6 +347,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.showStreak = data.showStreak != 0
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
+            habit.cheatDayOverrides = CheatDayOverrides.decode(data.cheatDayLevels)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
             if (data.reminderHour != null && data.reminderMin != null) {
                 habit.reminder = Reminder(

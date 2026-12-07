@@ -497,4 +497,66 @@ class CheatDaysTest : BaseUnitTest() {
         assertEquals(0, series.count { it == HistoryChart.Square.BRIDGED })
         assertTrue(CheatDayNotices.newUses(listOf(habit), history, today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
     }
+
+    @Test
+    fun testHabitLevelOverridesTheGlobalLevel() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Global Balanced bridges the miss, the habit's own Strict does not and hides the card
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(100), CheatDayLevel.STRICT)
+        val result = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testHabitCanBeRelaxedWhileGlobalIsStrict() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        val global = CheatDayHistory().changedFrom(today.minus(100), CheatDayLevel.STRICT)
+        assertTrue(CheatDayEvaluator.forHabit(habit, global, today, DayOfWeek.MONDAY).bridged.isEmpty())
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(100), CheatDayLevel.RELAXED)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, global, today, DayOfWeek.MONDAY).bridged.size)
+        val card = CheatDaysCardPresenter.buildState(habit, global, DayOfWeek.MONDAY, LightTheme())
+        assertTrue(card.visible)
+        assertEquals(CheatDayLevel.RELAXED.cap, card.cap)
+    }
+
+    @Test
+    fun testOverrideChangeIsNeverRetroactive() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Relaxed only from yesterday on: the miss three days ago was still judged by the global Balanced level
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(1), CheatDayLevel.RELAXED)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        val overrides = habit.cheatDayOverrides
+        assertEquals(null, overrides.overrideOn(today.minus(2)))
+        assertEquals(CheatDayLevel.RELAXED, overrides.overrideOn(today))
+    }
+
+    @Test
+    fun testOverridesFollowGlobalAgain() {
+        val today = getToday()
+        val strict = CheatDayOverrides().changedFrom(today.minus(10), CheatDayLevel.STRICT)
+        val following = strict.changedFrom(today.minus(5), null)
+        assertEquals(CheatDayLevel.STRICT, following.overrideOn(today.minus(7)))
+        assertEquals(null, following.overrideOn(today))
+        assertEquals(null, following.current)
+        // Choosing the same as before records no change, and following from the start records nothing
+        assertEquals(strict, strict.changedFrom(today.minus(2), CheatDayLevel.STRICT))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides().changedFrom(today, null))
+    }
+
+    @Test
+    fun testOverridesEncodeAndDecode() {
+        val overrides = CheatDayOverrides(
+            listOf(CheatDayChange(LocalDate(9000), CheatDayLevel.RELAXED.id), CheatDayChange(LocalDate(9010), CheatDayOverrides.FOLLOW_GLOBAL_ID))
+        )
+        assertEquals(overrides, CheatDayOverrides.decode(overrides.encode()))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(""))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(null))
+        assertEquals("", CheatDayOverrides().encode())
+    }
 }
