@@ -55,6 +55,8 @@ import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
+import org.isoron.uhabits.core.models.CheatDayLevel
+import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
@@ -104,6 +106,9 @@ class EditHabitActivity : AppCompatActivity() {
     var unitKind = UnitKind.OWN
     var streakUnit: StreakUnit? = null
     var showStreak = true
+
+    /** Cheat day level of this habit, null follows the global level (see #228). */
+    var cheatDayLevel: CheatDayLevel? = null
     var fixedWeekdays = 0
 
     /** Target per weekday, Sunday first, null for a weekday that is not rated; null for the single target (see #157). */
@@ -162,6 +167,7 @@ class EditHabitActivity : AppCompatActivity() {
             unitKind = habit.unitKind
             streakUnit = habit.streakUnit
             showStreak = habit.showStreak
+            cheatDayLevel = habit.cheatDayOverrides.current
             fixedWeekdays = habit.dueDays.current ?: 0
             weeklyPlanValues = habit.weeklyPlan.current
             targetType = habit.targetType
@@ -209,6 +215,7 @@ class EditHabitActivity : AppCompatActivity() {
             unitKind = UnitKind.fromId(state.getInt("unitKind"))
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             showStreak = state.getBoolean("showStreak", true)
+            cheatDayLevel = CheatDayLevel.fromId(state.getInt("cheatDayLevel", CheatDayOverrides.FOLLOW_GLOBAL_ID))
             fixedWeekdays = state.getInt("fixedWeekdays")
             weeklyPlanValues = state.getDoubleArray("weeklyPlan")?.map { if (it.isNaN()) null else it }
             timesPerDay = state.getInt("timesPerDay", 1)
@@ -375,6 +382,17 @@ class EditHabitActivity : AppCompatActivity() {
         binding.showStreakPicker.setOnClickListener {
             showStreak = !showStreak
             populateShowStreak()
+        }
+        binding.cheatDaysPicker.setOnClickListener {
+            val names = listOf(followGlobalLabel()) + CheatDayLevel.entries.map { getString(it.nameRes) }
+            AlertDialog.Builder(this)
+                .setItems(names.toTypedArray()) { dialog, which ->
+                    cheatDayLevel = CheatDayLevel.entries.getOrNull(which - 1)
+                    populateCheatDays()
+                    dialog.dismiss()
+                }
+                .create()
+                .dismissCurrentAndShow()
         }
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
@@ -551,6 +569,10 @@ class EditHabitActivity : AppCompatActivity() {
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
         habit.showStreak = showStreak
+        // A new cheat day level only counts from today on, a new habit has it from the start (see #228)
+        if (cheatDayLevel != habit.cheatDayOverrides.current) {
+            habit.cheatDayOverrides = habit.cheatDayOverrides.changedFrom(if (habitId >= 0) getToday() else LocalDate(0), cheatDayLevel)
+        }
         // A change of the fixed weekdays only counts from today on, a new habit has them from the start
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
         habit.dueDays = habit.dueDays.changedFrom(dueSince, if (!isNegative) fixedWeekdays else 0)
@@ -789,11 +811,20 @@ class EditHabitActivity : AppCompatActivity() {
         val noStreak = habitType == HabitType.NUMERICAL && recordOnly
         binding.showStreakOuterBox.visibility = if (noStreak) View.GONE else View.VISIBLE
         binding.streakUnitOuterBox.visibility = if (noStreak || !showStreak) View.GONE else View.VISIBLE
+        binding.cheatDaysOuterBox.visibility = if (noStreak || !showStreak) View.GONE else View.VISIBLE
     }
 
     private fun populateShowStreak() {
         binding.showStreakPicker.text = getString(if (showStreak) R.string.yes else R.string.no)
         updateStreakRows()
+    }
+
+    private fun followGlobalLabel(): String =
+        getString(R.string.cheat_days_follow_global, getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes))
+
+    private fun populateCheatDays() {
+        val level = cheatDayLevel
+        binding.cheatDaysPicker.text = if (level == null) followGlobalLabel() else getString(level.nameRes)
     }
 
     private fun populateStreakUnit() {
@@ -804,6 +835,7 @@ class EditHabitActivity : AppCompatActivity() {
         populateFrequencyLabel()
         populateStreakUnit()
         populateShowStreak()
+        populateCheatDays()
         val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
         val scheduleText = scheduleText()
         binding.booleanFrequencyPicker.text = timesText ?: scheduleText
@@ -955,6 +987,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("unitKind", unitKind.id)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putBoolean("showStreak", showStreak)
+            putInt("cheatDayLevel", cheatDayLevel?.id ?: CheatDayOverrides.FOLLOW_GLOBAL_ID)
             putInt("fixedWeekdays", fixedWeekdays)
             weeklyPlanValues?.let { plan -> putDoubleArray("weeklyPlan", DoubleArray(7) { plan[it] ?: Double.NaN }) }
             putInt("timesPerDay", timesPerDay)

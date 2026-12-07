@@ -75,6 +75,8 @@ data class Habit(
     var trackProgression: Boolean = false,
     /** Whether the streak is shown for this habit; off hides the flame, streak card and cheat days (see #227). */
     var showStreak: Boolean = true,
+    /** Cheat day level of this habit over time; no override means the global level applies (see #228). */
+    var cheatDayOverrides: CheatDayOverrides = CheatDayOverrides(),
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -521,6 +523,7 @@ data class Habit(
         this.healthConnectDataType = other.healthConnectDataType
         this.trackProgression = other.trackProgression
         this.showStreak = other.showStreak
+        this.cheatDayOverrides = other.cheatDayOverrides
     }
 
     override fun equals(other: Any?): Boolean {
@@ -556,6 +559,7 @@ data class Habit(
         if (healthConnectDataType != other.healthConnectDataType) return false
         if (trackProgression != other.trackProgression) return false
         if (showStreak != other.showStreak) return false
+        if (cheatDayOverrides != other.cheatDayOverrides) return false
 
         return true
     }
@@ -590,6 +594,7 @@ data class Habit(
         result = 31 * result + (healthConnectDataType?.hashCode() ?: 0)
         result = 31 * result + trackProgression.hashCode()
         result = 31 * result + showStreak.hashCode()
+        result = 31 * result + cheatDayOverrides.hashCode()
         return result
     }
 }

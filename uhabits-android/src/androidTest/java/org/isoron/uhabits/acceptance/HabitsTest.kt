@@ -42,6 +42,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysTextInSeque
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
@@ -277,6 +278,28 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickSave()
         Espresso.onView(ViewMatchers.withId(R.id.streakCard))
             .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldHideCheatDaysCardWhenHabitIsStrict() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickText("Track time")
+        verifyShowsScreen(SHOW_HABIT)
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Take a walk")
+        openCheatDaysPicker()
+        clickText("Strict")
+        clickSave()
+        // The card sits below the fold, so check its visibility state, not what is on screen
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+        // The choice is kept when the editor is opened again
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        verifyDisplaysText("Strict")
     }
 
     @Test

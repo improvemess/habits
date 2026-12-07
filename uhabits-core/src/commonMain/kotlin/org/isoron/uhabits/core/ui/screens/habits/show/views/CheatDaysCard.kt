@@ -61,7 +61,7 @@ class CheatDaysCardPresenter {
             theme: Theme
         ): CheatDaysCardState {
             val today = getToday()
-            val level = history.levelOn(today)
+            val level = habit.cheatDayOverrides.levelOn(today, history)
             if (!habit.hasStreak || level.cap == 0) return CheatDaysCardState(visible = false, color = habit.color, theme = theme)
             val result = CheatDayEvaluator.forHabit(habit, history, today, firstWeekday)
             return CheatDaysCardState(

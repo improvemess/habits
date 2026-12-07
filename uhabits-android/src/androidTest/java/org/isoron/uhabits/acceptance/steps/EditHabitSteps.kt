@@ -70,6 +70,12 @@ object EditHabitSteps {
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
     }
 
+    /** Opens the "Cheat days" option of the editor, to pick a level of its own (see #228). */
+    fun openCheatDaysPicker() {
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysPicker))
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
+    }
+
     fun typeName(name: String) {
         typeTextWithId(R.id.nameInput, name)
     }
