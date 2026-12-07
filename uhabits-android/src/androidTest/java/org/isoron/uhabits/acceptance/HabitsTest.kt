@@ -43,6 +43,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
@@ -109,6 +110,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         // Pasted text: line breaks become spaces
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
+        openMore()
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
             .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))

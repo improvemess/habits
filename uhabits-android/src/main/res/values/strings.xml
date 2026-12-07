@@ -328,6 +328,8 @@
     <string name="widget_opacity_description">Makes widgets more transparent or more opaque in your home screen.</string>
     <string name="first_day_of_the_week">First day of the week</string>
     <string name="notes">Notes</string>
+    <string name="more">More</string>
+    <string name="more_summary">Notes, category, streak, cheat days</string>
     <string name="time_of_day_add">Add time</string>
     <string name="time_of_day_clear">Clear time</string>
     <string name="time_of_day_format">%s</string>

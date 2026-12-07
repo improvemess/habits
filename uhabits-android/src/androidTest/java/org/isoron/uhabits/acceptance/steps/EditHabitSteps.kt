@@ -21,6 +21,7 @@ package org.isoron.uhabits.acceptance.steps
 import android.widget.EditText
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
+import androidx.test.espresso.assertion.ViewAssertions
 import androidx.test.espresso.matcher.RootMatchers
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.uiautomator.By
@@ -64,14 +65,31 @@ object EditHabitSteps {
             .click()
     }
 
+    /** Opens the collapsed "More" group of the editor (notes, category, streak settings, see #172) unless it is open already. */
+    fun openMore() {
+        val open = try {
+            Espresso.onView(ViewMatchers.withId(R.id.moreContent))
+                .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
+            true
+        } catch (e: AssertionError) {
+            false
+        }
+        if (!open) {
+            Espresso.onView(ViewMatchers.withId(R.id.moreHeader))
+                .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
+        }
+    }
+
     /** Flips the "Show streak" option of the editor (see #227). */
     fun toggleShowStreak() {
+        openMore()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
     }
 
     /** Opens the "Cheat days" option of the editor, to pick a level of its own (see #228). */
     fun openCheatDaysPicker() {
+        openMore()
         Espresso.onView(ViewMatchers.withId(R.id.cheatDaysPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
     }
@@ -81,6 +99,7 @@ object EditHabitSteps {
     }
 
     fun typeDescription(description: String) {
+        openMore()
         typeTextWithId(R.id.notesInput, description)
     }
 
@@ -105,6 +124,7 @@ object EditHabitSteps {
 
     /** Opens the category multi-select, ticks existing categories and confirms (see #197). */
     fun chooseCategories(vararg names: String) {
+        openMore()
         Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
         for (name in names) Espresso.onView(ViewMatchers.withText(name)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText(android.R.string.ok)).perform(ViewActions.click())
@@ -112,6 +132,7 @@ object EditHabitSteps {
 
     /** Creates a category inline with "New category" and keeps it chosen. */
     fun createCategory(name: String) {
+        openMore()
         Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText(R.string.category_new)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
