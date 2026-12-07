@@ -52,7 +52,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         reading.type = HabitType.YES_NO
         reading.frequency = Frequency.DAILY
         reading.color = PaletteColor(6)
-        reading.position = 3
+        reading.position = 5
         reading.categories = listOf(Category(name = "Books"))
 
         val stretch = modelFactory.buildHabit()
@@ -60,7 +60,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         stretch.type = HabitType.YES_NO
         stretch.frequency = Frequency.DAILY
         stretch.color = PaletteColor(10)
-        stretch.position = 4
+        stretch.position = 6
         stretch.categories = listOf(Category(name = "Health, Wellness"))
 
         val commaName = modelFactory.buildHabit()
@@ -68,7 +68,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         commaName.type = HabitType.YES_NO
         commaName.frequency = Frequency.DAILY
         commaName.color = PaletteColor(12)
-        commaName.position = 5
+        commaName.position = 3
         commaName.originalEntries.add(Entry(today, Entry.YES_MANUAL))
         commaName.recompute()
 
@@ -77,7 +77,7 @@ class HabitsCSVExporterTest : BaseUnitTest() {
         nonDaily.type = HabitType.YES_NO
         nonDaily.frequency = Frequency(1, 3)
         nonDaily.color = PaletteColor(14)
-        nonDaily.position = 6
+        nonDaily.position = 4
         nonDaily.originalEntries.add(Entry(today.minus(4), Entry.YES_MANUAL))
         nonDaily.originalEntries.add(Entry(today.minus(9), Entry.YES_MANUAL))
         nonDaily.originalEntries.add(Entry(today.minus(10), Entry.YES_MANUAL))
