@@ -1,0 +1,44 @@
+1796634202.197208 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.CategoryViewTest
+1796634202.197280 INSTRUMENTATION_STATUS: current=1
+1796634202.197288 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796634202.197292 INSTRUMENTATION_STATUS: numtests=1
+1796634202.197296 INSTRUMENTATION_STATUS: stream=
+1796634202.197300 org.isoron.uhabits.activities.habits.list.views.CategoryViewTest:
+1796634202.197305 INSTRUMENTATION_STATUS: test=testRenderCollapsed
+1796634202.197309 INSTRUMENTATION_STATUS_CODE: 1
+1796634202.308996 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.CategoryViewTest
+1796634202.309038 INSTRUMENTATION_STATUS: current=1
+1796634202.309044 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796634202.309049 INSTRUMENTATION_STATUS: numtests=1
+1796634202.309054 INSTRUMENTATION_STATUS: stack=junit.framework.AssertionFailedError: Could not open expected image. Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/CategoryView/renderCollapsed.png
+1796634202.309058 	at junit.framework.Assert.fail(Assert.java:50)
+1796634202.309063 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:72)
+1796634202.309067 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796634202.309072 	at org.isoron.uhabits.activities.habits.list.views.CategoryViewTest.testRenderCollapsed(CategoryViewTest.kt:46)
+1796634202.309076 
+1796634202.309080 INSTRUMENTATION_STATUS: stream=
+1796634202.309085 Error in testRenderCollapsed(org.isoron.uhabits.activities.habits.list.views.CategoryViewTest):
+1796634202.309089 junit.framework.AssertionFailedError: Could not open expected image. Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/CategoryView/renderCollapsed.png
+1796634202.309093 	at junit.framework.Assert.fail(Assert.java:50)
+1796634202.309096 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:72)
+1796634202.309100 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796634202.309104 	at org.isoron.uhabits.activities.habits.list.views.CategoryViewTest.testRenderCollapsed(CategoryViewTest.kt:46)
+1796634202.309109 
+1796634202.309113 INSTRUMENTATION_STATUS: test=testRenderCollapsed
+1796634202.309467 INSTRUMENTATION_STATUS_CODE: -2
+1796634202.317601 INSTRUMENTATION_RESULT: stream=
+1796634202.317625 
+1796634202.317631 Time: 0.116
+1796634202.317635 There was 1 failure:
+1796634202.317639 1) testRenderCollapsed(org.isoron.uhabits.activities.habits.list.views.CategoryViewTest)
+1796634202.317641 junit.framework.AssertionFailedError: Could not open expected image. Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/CategoryView/renderCollapsed.png
+1796634202.317644 	at junit.framework.Assert.fail(Assert.java:50)
+1796634202.317646 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:72)
+1796634202.317655 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796634202.317659 	at org.isoron.uhabits.activities.habits.list.views.CategoryViewTest.testRenderCollapsed(CategoryViewTest.kt:46)
+1796634202.317662 
+1796634202.317666 FAILURES!!!
+1796634202.317671 Tests run: 1,  Failures: 1
+1796634202.317675 
+1796634202.317679 
+1796634202.317684 INSTRUMENTATION_CODE: -1
