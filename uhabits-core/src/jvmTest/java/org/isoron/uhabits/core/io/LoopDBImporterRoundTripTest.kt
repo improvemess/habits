@@ -124,6 +124,13 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         )
         assertEquals(10.0, plan.targetOn(created.plus(7 - created.dayOfWeek.daysSinceSunday)))
         assertNull(plan.targetOn(created.plus(6 - created.dayOfWeek.daysSinceSunday)))
+        // A target range keeps both bounds, and every other habit keeps its one-sided target (see #224)
+        val range = habitList.getByUUID("uuid-range")!!
+        assertEquals(NumericalHabitType.BETWEEN, range.targetType)
+        assertEquals(7.0, range.targetValue)
+        assertEquals(9.0, range.targetValueUpper)
+        assertEquals(NumericalHabitType.AT_LEAST, habitList.getByUUID("uuid-progression")!!.targetType)
+        assertEquals(0.0, habitList.getByUUID("uuid-progression")!!.targetValueUpper)
 
         val quit = habitList.getByUUID("uuid-quit")!!
         assertEquals(created, quit.negativeSince)
@@ -303,6 +310,18 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 unit = "kg",
                 trackProgression = 1,
                 position = 7
+            )
+        )
+        habits.insert(
+            HabitData(
+                name = "Sleep",
+                uuid = "uuid-range",
+                type = HabitType.NUMERICAL.value,
+                unit = "h",
+                targetType = NumericalHabitType.BETWEEN.value,
+                targetValue = 7.0,
+                targetValueUpper = 9.0,
+                position = 8
             )
         )
         // "Zeta" comes before "Alpha" on purpose: the order is the backup's, not alphabetical.

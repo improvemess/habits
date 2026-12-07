@@ -251,6 +251,21 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/targetUpperOuterBox"
+                    style="@style/EditorRow"
+                    android:visibility="gone">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/target_upper" />
+                    <EditText
+                        android:id="@+id/targetUpperInput"
+                        style="@style/EditorInput"
+                        android:hint="@string/example_target_upper"
+                        android:inputType="numberDecimal"
+                        android:maxLines="1" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/targetTypeOuterBox"
                     style="@style/EditorRow">
                     <TextView

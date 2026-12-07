@@ -1,1 +1,1 @@
-alter table Habits add column weekly_plan text not null default '';
+alter table Habits add column target_value_upper real not null default 0;

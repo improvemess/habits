@@ -39,6 +39,8 @@ data class SubtitleCardState(
     val targetValue: Double = 0.0,
     /** The target differs per weekday, so no single target is shown (see #157). */
     val hasWeeklyPlan: Boolean = false,
+    /** Upper bound of a [NumericalHabitType.BETWEEN] target (see #224). */
+    val targetValueUpper: Double = 0.0,
     val targetType: NumericalHabitType = NumericalHabitType.AT_LEAST,
     val unit: String = "",
     val isDuration: Boolean = false,
@@ -63,6 +65,7 @@ class SubtitleCardPresenter {
             reminder = habit.reminder,
             targetValue = habit.targetValue,
             hasWeeklyPlan = habit.hasWeeklyPlan,
+            targetValueUpper = habit.targetValueUpper,
             targetType = habit.targetType,
             unit = habit.unit,
             isDuration = habit.isDuration,

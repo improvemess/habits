@@ -69,6 +69,7 @@ class ScoreList {
         isNumerical: Boolean,
         numericalHabitType: NumericalHabitType,
         targetValue: Double,
+        targetValueUpper: Double = targetValue,
         computedEntries: EntryList,
         from: LocalDate,
         to: LocalDate,
@@ -121,7 +122,14 @@ class ScoreList {
                 if (isNumerical) {
                     rollingSum += max(0, value)
                     val normalizedRollingSum = rollingSum / 1000
-                    val percentageCompleted = if (!isAtMost) {
+                    val percentageCompleted = if (numericalHabitType == NumericalHabitType.BETWEEN) {
+                        when {
+                            normalizedRollingSum > targetValueUpper ->
+                                if (targetValueUpper > 0) (1 - (normalizedRollingSum - targetValueUpper) / targetValueUpper).coerceIn(0.0, 1.0) else 0.0
+                            targetValue > 0 -> min(1.0, normalizedRollingSum / targetValue)
+                            else -> 1.0
+                        }
+                    } else if (!isAtMost) {
                         if (targetValue > 0) {
                             min(1.0, normalizedRollingSum / targetValue)
                         } else {

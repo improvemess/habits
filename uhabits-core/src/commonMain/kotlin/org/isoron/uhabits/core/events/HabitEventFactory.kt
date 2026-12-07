@@ -45,6 +45,7 @@ object HabitEventFactory {
             unit = habit.plainUnit,
             target = if (habit.isNumerical) habit.targetValue else null,
             targetType = if (habit.isNumerical) targetTypeOf(habit.targetType) else null,
+            targetUpper = if (habit.isNumerical && habit.targetType == NumericalHabitType.BETWEEN) habit.targetValueUpper else null,
             completed = habit.isCompletedOn(date),
             currentStreak = currentStreak(habit, today),
             score = habit.scores[today].value,
@@ -66,6 +67,7 @@ object HabitEventFactory {
         unit = habit.plainUnit,
         target = if (habit.isNumerical) habit.targetValue else null,
         targetType = if (habit.isNumerical) targetTypeOf(habit.targetType) else null,
+        targetUpper = if (habit.isNumerical && habit.targetType == NumericalHabitType.BETWEEN) habit.targetValueUpper else null,
         negativeSince = habit.negativeSince,
         calendarPeriod = habit.calendarPeriod,
         countDays = habit.countDays,
@@ -92,6 +94,7 @@ object HabitEventFactory {
     private fun targetTypeOf(type: NumericalHabitType) = when (type) {
         NumericalHabitType.AT_LEAST -> HabitEvent.TargetType.AT_LEAST
         NumericalHabitType.AT_MOST -> HabitEvent.TargetType.AT_MOST
+        NumericalHabitType.BETWEEN -> HabitEvent.TargetType.BETWEEN
     }
 
     /**

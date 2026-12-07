@@ -50,6 +50,7 @@ object CompanionAppPayload {
         put("unit", event.unit)
         event.target?.let { put("target", number(it)) }
         event.targetType?.let { put("target_type", it.wire()) }
+        event.targetUpper?.let { put("target_upper", number(it)) }
         put("completed", event.completed.toString())
         put("streak", event.currentStreak.toString())
         put("score", number(event.score))

@@ -145,10 +145,11 @@ open class EntryList {
         targetType: NumericalHabitType,
         targetValue: Double,
         calendarPeriod: Boolean = false,
-        anchor: LocalDate? = null
+        anchor: LocalDate? = null,
+        targetValueUpper: Double = targetValue
     ) {
         if (isNumerical && frequency.denominator > 1 && !isCalendarPeriod(frequency, calendarPeriod)) {
-            recomputeRollingCompletion(frequency, targetType, targetValue)
+            recomputeRollingCompletion(frequency, targetType, targetValue, targetValueUpper)
         } else if (isNumerical) {
             val denominator = frequency.denominator
             val grid = PeriodGrid(
@@ -157,11 +158,13 @@ open class EntryList {
                 anchor ?: getKnown().lastOrNull()?.date ?: getToday(),
                 getFirstWeekday()
             )
+            val dailyUpper = targetValueUpper / denominator
             val dailyTarget = targetValue / denominator
             // A single calendar week, month or year scales the target by its length; n periods
             // ("2 weeks") keep the target of the whole period.
             val periodLength = if (frequency.periodCount > 1) denominator else frequency.period.days
             val baseTarget = if (denominator == periodLength) targetValue else dailyTarget * periodLength
+            val baseUpper = if (denominator == periodLength) targetValueUpper else dailyUpper * periodLength
 
             val periods = getKnown().groupBy {
                 grid.startOf(it.date)
@@ -175,10 +178,8 @@ open class EntryList {
                 val periodSum = entries.sumOf { clampedValue(it) }
                 val skippedDays = entries.count { it.value == Entry.SKIP }
                 val target = max(0.0, baseTarget - dailyTarget * skippedDays)
-                val met = when (targetType) {
-                    NumericalHabitType.AT_LEAST -> periodSum / 1000.0 >= target
-                    NumericalHabitType.AT_MOST -> periodSum / 1000.0 <= target
-                }
+                val upper = max(0.0, baseUpper - dailyUpper * skippedDays)
+                val met = targetType.isMet(periodSum / 1000.0, target, upper)
                 if (entries.isEmpty() && met) {
                     add(Entry(today, Entry.UNKNOWN, completed = true))
                 } else {
@@ -207,10 +208,12 @@ open class EntryList {
     private fun recomputeRollingCompletion(
         frequency: Frequency,
         targetType: NumericalHabitType,
-        targetValue: Double
+        targetValue: Double,
+        targetValueUpper: Double
     ) {
         val denominator = frequency.denominator
         val dailyTarget = targetValue / denominator
+        val dailyUpper = targetValueUpper / denominator
         val snapshot = getKnown()
         val today = getToday()
 
@@ -223,10 +226,8 @@ open class EntryList {
                 if (entry.value == Entry.SKIP) skipped++
             }
             val target = max(0.0, targetValue - dailyTarget * skipped)
-            return when (targetType) {
-                NumericalHabitType.AT_LEAST -> sum / 1000.0 >= target
-                NumericalHabitType.AT_MOST -> sum / 1000.0 <= target
-            }
+            val upper = max(0.0, targetValueUpper - dailyUpper * skipped)
+            return targetType.isMet(sum / 1000.0, target, upper)
         }
 
         for (entry in snapshot) {

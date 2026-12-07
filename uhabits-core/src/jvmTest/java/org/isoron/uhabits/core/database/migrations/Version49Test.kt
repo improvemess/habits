@@ -10,8 +10,8 @@ import org.isoron.uhabits.core.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Migration 48: weekly plan, a different target per weekday (see #157). */
-class Version48Test : BaseUnitTest() {
+/** Migration 49: weekly plan, a different target per weekday (see #157). */
+class Version49Test : BaseUnitTest() {
 
     private lateinit var db: Database
 
@@ -29,10 +29,10 @@ class Version48Test : BaseUnitTest() {
 
     @Test
     fun testExistingHabitsGetNoPlan() = dbTest {
-        migrateTo(47)
+        migrateTo(49)
         db.run("delete from Habits")
         db.run("insert into Habits(id, name, color, position) values (1, 'Walk', 1, 0)")
-        migrateTo(48)
+        migrateTo(49)
 
         val value = db.querySingle("select weekly_plan from Habits where id = 1") { it.getText(0) }
         assertEquals("", value)
@@ -41,7 +41,7 @@ class Version48Test : BaseUnitTest() {
 
     @Test
     fun testColumnCanBeSetAndReadBack() = dbTest {
-        migrateTo(48)
+        migrateTo(49)
         db.run("delete from Habits")
         db.run(
             "insert into Habits(id, name, color, position, weekly_plan) " +
