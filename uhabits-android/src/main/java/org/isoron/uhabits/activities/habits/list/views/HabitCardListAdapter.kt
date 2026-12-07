@@ -186,9 +186,6 @@ class HabitCardListAdapter(
         }
     }
 
-    /** Whether the row at [position] is a habit that can be dragged (not a header, not a history row). */
-    fun isDraggable(position: Int): Boolean = rows.getOrNull(position) is Row.Habit
-
     fun hasNoHabit(): Boolean {
         return state?.hasHabits == false
     }

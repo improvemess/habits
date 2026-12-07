@@ -302,7 +302,8 @@ class HabitCardListView(
         ): Int {
             if (!adapter.isSortable) return 0
             if (viewHolder !is HabitCardViewHolder) return 0
-            if (!adapter.isDraggable(viewHolder.adapterPosition)) return 0
+            // Not by position: it is unset (NO_POSITION) right after the selection rebuilt the list, which would make the drag fail to start
+            if (viewHolder.itemViewType != HabitCardListAdapter.VIEW_TYPE_HABIT) return 0
             return makeMovementFlags(UP or DOWN, 0)
         }
 

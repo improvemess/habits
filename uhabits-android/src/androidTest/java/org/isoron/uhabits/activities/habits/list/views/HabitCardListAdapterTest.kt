@@ -108,8 +108,6 @@ class HabitCardListAdapterTest : BaseAndroidTest() {
         assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_HISTORY))
         assertThat(adapter.habitAt(1), nullValue())
         assertThat(adapter.categoryAt(1), nullValue())
-        assertThat(adapter.isDraggable(1), equalTo(false))
-        assertThat(adapter.isDraggable(2), equalTo(true))
         assertThat(adapter.habitAt(2)?.id, equalTo(1L))
         assertThat(adapter.getItemViewType(3), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
         val ids = (0 until adapter.itemCount).map { adapter.getItemId(it) }
