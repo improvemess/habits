@@ -356,6 +356,9 @@
     <string name="delete_category_title">Delete category &quot;%s&quot;?</string>
     <string name="delete_category_message">Only the category is removed. Its habits stay in the list.</string>
     <string name="expand_category">Expand or collapse category</string>
+    <string name="category_done_today">All habits of this category that are due today are done</string>
+    <string name="category_open_today">Some habits of this category that are due today are not done yet</string>
+    <string name="category_streak">Category streak: %1$d days</string>
     <string name="streak_unit">Streak unit</string>
     <string name="show_streak">Show streak</string>
     <string name="streak_unit_default">%s (Default)</string>

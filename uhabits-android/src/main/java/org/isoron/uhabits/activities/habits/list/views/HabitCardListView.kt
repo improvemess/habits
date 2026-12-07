@@ -208,6 +208,17 @@ class HabitCardListView(
         return cardView
     }
 
+    /** The read-only history row of a category (see #199): it shows the days, nothing can be tapped or dragged. */
+    fun bindHistoryView(holder: HabitCardViewHolder, state: HabitCardViewState) {
+        val cardView = holder.itemView as HabitCardView
+        cardView.setState(state.copy(buttonCount = checkmarkCount))
+        cardView.setOnTouchListener(null)
+        cardView.setOnClickListener(null)
+        cardView.setOnLongClickListener(null)
+        cardView.isClickable = false
+        cardView.isLongClickable = false
+    }
+
     fun bindCategoryView(holder: CategoryViewHolder) {
         val categoryView = holder.itemView as CategoryView
         categoryView.onAddClick = {
@@ -291,6 +302,7 @@ class HabitCardListView(
         ): Int {
             if (!adapter.isSortable) return 0
             if (viewHolder !is HabitCardViewHolder) return 0
+            if (!adapter.isDraggable(viewHolder.adapterPosition)) return 0
             return makeMovementFlags(UP or DOWN, 0)
         }
 

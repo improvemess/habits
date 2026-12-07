@@ -30,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.CategoryDay
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.dp
 import org.isoron.uhabits.utils.sres
@@ -38,14 +39,25 @@ import org.isoron.uhabits.utils.toMeasureSpec
 /**
  * [showAdd]: the "+" at the right edge that creates a habit in this category (see #197).
  * [collapsed]: the habits of the category are hidden; the arrow in front of the name points right (see #198).
+ * [today]: the derived check mark (see #199): shown for done, dimmed for open, absent when nothing is due.
  */
-data class CategoryViewState(val text: String, val showAdd: Boolean = false, val collapsed: Boolean = false)
+data class CategoryViewState(
+    val text: String,
+    val showAdd: Boolean = false,
+    val collapsed: Boolean = false,
+    /** Check mark derived from the habits of the category; never set by hand (see #199). */
+    val today: CategoryDay = CategoryDay.NEUTRAL,
+    /** Streak in days, shown small; hidden at 0. */
+    val streak: Int = 0
+)
 
 class CategoryView(context: Context) : LinearLayout(context) {
 
     private var state = CategoryViewState("")
     private val arrow: ImageView
     private val label: TextView
+    private val streakText: TextView
+    private val check: ImageView
     private val addButton: ImageButton
 
     /** Called when the "+" is tapped. It is a separate tap target, so it never reaches the row itself. */
@@ -71,6 +83,23 @@ class CategoryView(context: Context) : LinearLayout(context) {
             }
         }
         addView(label)
+        streakText = TextView(context).apply {
+            setTextColor(sres.getColor(R.attr.contrast60))
+            textSize = 12f
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                leftMargin = dp(4f).toInt()
+                rightMargin = dp(4f).toInt()
+            }
+        }
+        addView(streakText)
+        check = ImageView(context).apply {
+            setImageResource(R.drawable.ic_category_done)
+            visibility = View.INVISIBLE
+            // Display only: the tap goes to the row, never to the check mark
+            layoutParams = LinearLayout.LayoutParams(dp(24f).toInt(), dp(24f).toInt())
+        }
+        addView(check)
 
         val ripple = TypedValue()
         context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
@@ -93,6 +122,14 @@ class CategoryView(context: Context) : LinearLayout(context) {
         state = newState
         label.text = newState.text
         arrow.rotation = if (newState.collapsed) -90f else 0f
+        streakText.visibility = if (newState.streak > 0) View.VISIBLE else View.GONE
+        streakText.text = "${newState.streak} ${context.getString(R.string.streak_unit_days_short)}"
+        streakText.contentDescription = context.getString(R.string.category_streak, newState.streak)
+        check.visibility = if (newState.today == CategoryDay.NEUTRAL) View.INVISIBLE else View.VISIBLE
+        check.alpha = if (newState.today == CategoryDay.DONE) 1f else 0.25f
+        check.contentDescription = context.getString(
+            if (newState.today == CategoryDay.DONE) R.string.category_done_today else R.string.category_open_today
+        )
         addButton.visibility = if (newState.showAdd) View.VISIBLE else View.GONE
     }
 

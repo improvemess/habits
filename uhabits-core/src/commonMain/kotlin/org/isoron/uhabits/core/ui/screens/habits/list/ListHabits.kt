@@ -21,6 +21,9 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getFirstWeekday
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.models.CategoryDay
+import org.isoron.uhabits.core.models.CategoryProgress
+import org.isoron.uhabits.core.models.CategoryProgressResult
 import org.isoron.uhabits.core.models.CheatDayEvaluator
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.Entry
@@ -78,8 +81,33 @@ object ListHabitsPresenter {
             checkmarkCount = checkmarkCount,
             theme = theme,
             showStreak = showStreak,
-            categories = allHabits.categories.getAll().mapNotNull { c -> c.id?.let { CategoryHeader(it, c.name, c.collapsed) } }
+            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory)
         )
+    }
+
+    /**
+     * Every category with its derived check mark, history and streak (see #199). They always look at
+     * all habits of the category, not at the ones a filter leaves visible, so that hiding the done
+     * habits does not change the state of a category. Every habit is evaluated once, however many
+     * categories it is in.
+     */
+    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory): List<CategoryHeader> {
+        val categories = allHabits.categories.getAll().filter { it.id != null }
+        if (categories.isEmpty()) return emptyList()
+        val today = getToday()
+        val firstWeekday = getFirstWeekday()
+        val perHabit = HashMap<Long, List<CategoryDay>>()
+        val habits = allHabits.getFiltered(HabitMatcher()).toList()
+        for (habit in habits) {
+            val id = habit.id ?: continue
+            if (habit.categories.isEmpty()) continue
+            perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
+        }
+        return categories.map { category ->
+            val members = habits.filter { h -> h.categories.any { it.id == category.id } }
+                .mapNotNull { perHabit[it.id] }
+            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days))
+        }
     }
 
     /**
@@ -285,5 +313,15 @@ internal fun progressionZz(entries: List<Entry>, today: LocalDate): List<ZzState
     return if (result.any { it != ZzState.NONE }) result else emptyList()
 }
 
-/** A category header of the habit list. */
-data class CategoryHeader(val id: Long, val name: String, val collapsed: Boolean)
+/**
+ * A category header of the habit list. [progress] is derived from the habits of the category (see #199):
+ * [CategoryProgressResult.today] is the check mark, [CategoryProgressResult.history] the row under the
+ * header (newest day first, one entry per day column) and [CategoryProgressResult.streak] the small
+ * streak in the header.
+ */
+data class CategoryHeader(
+    val id: Long,
+    val name: String,
+    val collapsed: Boolean,
+    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0)
+)

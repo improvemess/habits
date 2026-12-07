@@ -25,6 +25,8 @@ import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.nullValue
 import org.hamcrest.MatcherAssert.assertThat
 import org.isoron.uhabits.BaseAndroidTest
+import org.isoron.uhabits.core.models.CategoryDay
+import org.isoron.uhabits.core.models.CategoryProgressResult
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
@@ -90,6 +92,32 @@ class HabitCardListAdapterTest : BaseAndroidTest() {
         assertThat(adapter.categoryAt(0), equalTo("Health"))
         assertThat(adapter.categoryAt(1), equalTo("Work"))
         assertThat(adapter.habitAt(2)?.id, equalTo(2L))
+    }
+
+    @Test
+    fun testSetState_expandedCategoryHasAReadOnlyHistoryRowUnderItsHeader() {
+        val adapter = HabitCardListAdapter(habitList, prefs)
+        val days = listOf(CategoryDay.DONE, CategoryDay.MISSED, CategoryDay.NEUTRAL)
+        val progress = CategoryProgressResult(days, 1)
+        val withHistory = health.copy(progress = progress)
+        adapter.setState(state(listOf(card(1L, 1L), card(2L, 2L)), listOf(withHistory, work.copy(collapsed = true))))
+
+        // Health header / history / habit 1 / Work header (collapsed: no history)
+        assertThat(adapter.itemCount, equalTo(4))
+        assertThat(adapter.getItemViewType(0), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
+        assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_HISTORY))
+        assertThat(adapter.habitAt(1), nullValue())
+        assertThat(adapter.categoryAt(1), nullValue())
+        assertThat(adapter.isDraggable(1), equalTo(false))
+        assertThat(adapter.isDraggable(2), equalTo(true))
+        assertThat(adapter.habitAt(2)?.id, equalTo(1L))
+        assertThat(adapter.getItemViewType(3), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
+        val ids = (0 until adapter.itemCount).map { adapter.getItemId(it) }
+        assertThat(ids.toSet().size, equalTo(ids.size))
+
+        // Tapping a history row never selects anything
+        adapter.toggleSelection(1)
+        assertThat(adapter.isSelectionEmpty, equalTo(true))
     }
 
     @Test
