@@ -41,7 +41,9 @@ data class ListHabitsState(
     val isSortable: Boolean,
     val checkmarkCount: Int,
     val theme: Theme,
-    val showStreak: Boolean = false
+    val showStreak: Boolean = false,
+    /** Every category in header order, with its collapsed state (see #198). Only those with habits in [items] are shown. */
+    val categories: List<CategoryHeader> = emptyList()
 )
 
 object ListHabitsPresenter {
@@ -75,7 +77,8 @@ object ListHabitsPresenter {
             isSortable = primaryOrder == Order.BY_POSITION,
             checkmarkCount = checkmarkCount,
             theme = theme,
-            showStreak = showStreak
+            showStreak = showStreak,
+            categories = allHabits.categories.getAll().mapNotNull { c -> c.id?.let { CategoryHeader(it, c.name, c.collapsed) } }
         )
     }
 
@@ -131,6 +134,7 @@ object ListHabitsPresenter {
                 entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
             },
             category = habit.primaryCategoryName,
+            categoryIds = habit.categories.mapNotNull { it.id },
             streak = streak,
             streakUnit = streakUnit,
             streakDoneToday = streakDoneToday,
@@ -172,6 +176,8 @@ data class HabitCardState(
     /** Per day: lies before the creation day of the habit; empty when it has none (see #70). */
     val beforeCreation: List<Boolean> = emptyList(),
     val category: String,
+    /** Ids of all categories the habit is filed under; it is listed under each of them (see #198). */
+    val categoryIds: List<Long> = emptyList(),
     val streak: Int = 0,
     val streakUnit: StreakUnit = StreakUnit.DAYS,
     val streakDoneToday: Boolean = false,
@@ -278,3 +284,6 @@ internal fun progressionZz(entries: List<Entry>, today: LocalDate): List<ZzState
     val result = entries.map { if (it.value == Entry.UNKNOWN && it.date != today) ZzState.GRAY else ZzState.NONE }
     return if (result.any { it != ZzState.NONE }) result else emptyList()
 }
+
+/** A category header of the habit list. */
+data class CategoryHeader(val id: Long, val name: String, val collapsed: Boolean)

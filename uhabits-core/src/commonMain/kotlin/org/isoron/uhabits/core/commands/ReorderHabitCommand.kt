@@ -32,13 +32,20 @@ data class ReorderHabitCommand(
     val habitList: HabitList,
     val habit: Habit,
     val target: ReorderTarget?,
-    val category: Category?
+    val category: Category?,
+    /** The category the habit was dragged out of. Null: it was not under one (or the caller does not know). */
+    val sourceCategory: Category? = null
 ) : Command {
     override fun run() {
-        if (category == null) {
-            habit.categories = emptyList()
-        } else if (category !in habit.categories) {
-            habit.categories = listOf(category)
+        val current = habit.categories
+        habit.categories = when {
+            // dropped where the habit already is: only its position changes
+            category != null && category in current -> current
+            // a copy moved out of one category: the other categories stay
+            sourceCategory != null && sourceCategory in current ->
+                current.mapNotNull { if (it == sourceCategory) category else it }.distinct()
+            category == null -> if (sourceCategory == null) emptyList() else current
+            else -> listOf(category)
         }
         when (target) {
             is ReorderTarget.Before -> habitList.moveBefore(habit, target.ref)

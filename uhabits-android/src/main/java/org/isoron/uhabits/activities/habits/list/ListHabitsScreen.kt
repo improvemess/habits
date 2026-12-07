@@ -65,6 +65,7 @@ import org.isoron.uhabits.core.ui.callbacks.CheckMarkDialogCallback
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryAction
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior.Message.COULD_NOT_EXPORT
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior.Message.COULD_NOT_GENERATE_BUG_REPORT
@@ -327,6 +328,33 @@ class ListHabitsScreen(
         BackupManager.dataChanged(activity.packageName)
         // Preferences were reset, so the intro screen is shown again on startup.
         activity.restartWithFade(ListHabitsActivity::class.java)
+    }
+
+    override fun showCategoryMenu(
+        name: String,
+        canMoveUp: Boolean,
+        canMoveDown: Boolean,
+        onAction: (CategoryAction) -> Unit
+    ) {
+        val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
+        if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
+        if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
+        entries.add(R.string.delete to CategoryAction.DELETE)
+        AlertDialog.Builder(activity)
+            .setTitle(name)
+            .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
+                onAction(entries[which].second)
+            }
+            .show()
+    }
+
+    override fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.delete_category_title, name))
+            .setMessage(R.string.delete_category_message)
+            .setPositiveButton(R.string.delete) { _, _ -> onConfirmed() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {

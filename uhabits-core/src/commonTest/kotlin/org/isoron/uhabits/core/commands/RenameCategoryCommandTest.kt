@@ -45,9 +45,9 @@ class RenameCategoryCommandTest : BaseUnitTest() {
         assertEquals(listOf("Play").filter { it.isNotEmpty() }, c.categories.map { it.name })
         assertEquals(listOf("").filter { it.isNotEmpty() }, d.categories.map { it.name })
 
-        assertEquals(d, habitList.getByPosition(0))
-        assertEquals(a, habitList.getByPosition(1))
-        assertEquals(b, habitList.getByPosition(2))
-        assertEquals(c, habitList.getByPosition(3))
+        assertEquals(a, habitList.getByPosition(0))
+        assertEquals(b, habitList.getByPosition(1))
+        assertEquals(c, habitList.getByPosition(2))
+        assertEquals(d, habitList.getByPosition(3))
     }
 }

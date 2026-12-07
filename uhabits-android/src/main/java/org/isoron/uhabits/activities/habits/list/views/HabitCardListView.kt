@@ -214,6 +214,10 @@ class HabitCardListView(
             val position = holder.adapterPosition
             if (position != RecyclerView.NO_POSITION) controller.value.onCategoryAdd(position)
         }
+        categoryView.setOnClickListener {
+            val position = holder.adapterPosition
+            if (position != RecyclerView.NO_POSITION) controller.value.onItemClick(position)
+        }
         categoryView.setOnLongClickListener {
             val position = holder.adapterPosition
             if (position != RecyclerView.NO_POSITION) {
