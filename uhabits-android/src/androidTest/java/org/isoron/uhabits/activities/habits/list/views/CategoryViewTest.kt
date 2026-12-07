@@ -22,6 +22,7 @@ package org.isoron.uhabits.activities.habits.list.views
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import org.isoron.uhabits.BaseViewTest
+import org.isoron.uhabits.core.models.CategoryDay
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -44,5 +45,21 @@ class CategoryViewTest : BaseViewTest() {
         view.setState(CategoryViewState("Health", collapsed = true))
         measureView(view, dpToPixels(384), dpToPixels(48))
         assertRenders(view, "$path/renderCollapsed.png")
+    }
+
+    @Test
+    fun testRenderDone() {
+        val view = CategoryView(targetContext)
+        view.setState(CategoryViewState("Health", today = CategoryDay.DONE, streak = 12))
+        measureView(view, dpToPixels(384), dpToPixels(48))
+        assertRenders(view, "$path/renderDone.png")
+    }
+
+    @Test
+    fun testRenderOpen() {
+        val view = CategoryView(targetContext)
+        view.setState(CategoryViewState("Health", today = CategoryDay.MISSED, streak = 3))
+        measureView(view, dpToPixels(384), dpToPixels(48))
+        assertRenders(view, "$path/renderOpen.png")
     }
 }

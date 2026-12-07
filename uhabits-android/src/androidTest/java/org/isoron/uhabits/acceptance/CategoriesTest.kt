@@ -41,6 +41,7 @@ import org.isoron.uhabits.acceptance.steps.EditHabitSteps.createCategory
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
+import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.toggleCheckmarks
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -105,6 +106,22 @@ class CategoriesTest : BaseUserInterfaceTest() {
         if (create) createCategory(categories[0]) else chooseCategories(*categories)
         clickSave()
         verifyShowsScreen(LIST_HABITS)
+    }
+
+    /** The header check mark is derived from the habits and follows them; it cannot be tapped (see #199). */
+    @Test
+    fun shouldShowTheDerivedCheckMarkAndStreakInTheHeader() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+
+        // Not done yet: the check mark is dimmed
+        Espresso.onView(ViewMatchers.withContentDescription(R.string.category_open_today))
+            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+
+        toggleCheckmarks("Run", 1)
+
+        Espresso.onView(ViewMatchers.withContentDescription(R.string.category_done_today))
+            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
     }
 
     /** Tap collapses the habits of a header and expands them again (see #198). */

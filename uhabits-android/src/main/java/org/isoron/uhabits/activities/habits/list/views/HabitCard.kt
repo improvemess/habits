@@ -55,7 +55,9 @@ data class HabitCardViewState(
     val record: HabitCardState,
     val selected: Boolean,
     val buttonCount: Int,
-    val showStreak: Boolean = false
+    val showStreak: Boolean = false,
+    /** The row only shows derived days (the history row of a category, see #199): nothing can be toggled. */
+    val readOnly: Boolean = false
 )
 
 class HabitCardView(
@@ -208,7 +210,7 @@ class HabitCardView(
             onToggle = { date, value, notes ->
                 triggerRipple(date)
                 val location = getAbsoluteButtonLocation(date)
-                state?.record?.id?.let { habitId ->
+                editableState()?.record?.id?.let { habitId ->
                     controller.onToggle(
                         habitId,
                         date,
@@ -222,7 +224,7 @@ class HabitCardView(
             onEdit = { date ->
                 triggerRipple(date)
                 val location = getAbsoluteButtonLocation(date)
-                state?.record?.id?.let { habitId ->
+                editableState()?.record?.id?.let { habitId ->
                     controller.onEdit(habitId, date, location.x, location.y)
                 }
             }
@@ -233,14 +235,14 @@ class HabitCardView(
             onIncrement = { date ->
                 triggerRipple(date)
                 val location = getAbsoluteButtonLocation(date)
-                state?.record?.id?.let { habitId ->
+                editableState()?.record?.id?.let { habitId ->
                     controller.onIncrement(habitId, date, location.x, location.y)
                 }
             }
             onEdit = { date ->
                 triggerRipple(date)
                 val location = getAbsoluteButtonLocation(date)
-                state?.record?.id?.let { habitId ->
+                editableState()?.record?.id?.let { habitId ->
                     controller.onEdit(habitId, date, location.x, location.y)
                 }
             }
@@ -284,7 +286,10 @@ class HabitCardView(
         updateBackground(isSelected)
     }
 
+    private fun editableState(): HabitCardViewState? = state?.takeIf { !it.readOnly }
+
     fun triggerRipple(date: LocalDate) {
+        if (state?.readOnly == true) return
         val location = getRelativeButtonLocation(date)
         triggerRipple(location.x, location.y)
     }
