@@ -31,6 +31,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.chooseMeasurableHabitToBuild
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
+import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickHealthConnectSource
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
@@ -83,6 +84,9 @@ class HealthConnectSourceTest : BaseUserInterfaceTest() {
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.source_manual)))
         clickSave()
 
+        // Saving runs in the background (see EditHabitActivity.save()); waiting for the list to
+        // show the habit again means the command has finished before the habit is looked up below.
+        verifyDisplaysText("Walk")
         assertNull(component.habitList.getById(habit.id!!)!!.healthConnectDataType)
     }
 
@@ -113,6 +117,10 @@ class HealthConnectSourceTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker))
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.source_manual)))
         clickSave()
+
+        // Saving runs in the background (see EditHabitActivity.save()); waiting for the list to
+        // show the habit again means the command has finished before the habit is looked up below.
+        verifyDisplaysText("Run")
         val habit = component.habitList.first { it.name == "Run" }
         assertNull(habit.healthConnectDataType)
     }
