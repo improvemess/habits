@@ -101,6 +101,7 @@ class HabitCardView(
     private var sharedIcon: TextView
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
+    private var nameColumn: LinearLayout
     private var columnsDivider: View
     private lateinit var arrow: ImageView
     private lateinit var addButton: ImageButton
@@ -176,8 +177,26 @@ class HabitCardView(
             )
         )
         applyCategory(newState.category, r)
+        applyNameColumn(newState.category != null)
         applyShape(newState.shape)
         setSelected(newState.selected)
+    }
+
+    /**
+     * The name on top, the streak as a second line below it (see #280). The slot of the streak stays
+     * reserved while there is none, so the name never moves; without a streak display (the score ring
+     * is shown instead) the name may use two lines.
+     */
+    private fun applyNameColumn(isCategory: Boolean) {
+        label.maxLines = if (streakFlame.visibility == View.GONE) 2 else 1
+        // The ring and the arrow bring their own space; without them the name needs some of its own
+        val start = when {
+            isCategory -> dp(4f)
+            scoreRing.visibility == View.GONE -> dp(14f)
+            else -> 0f
+        }
+        (nameColumn.layoutParams as LinearLayout.LayoutParams).marginStart = start.toInt()
+        nameColumn.requestLayout()
     }
 
     /** Spacing and indentation of the row within its category card (see #280). */
@@ -209,7 +228,8 @@ class HabitCardView(
             unitLabel = context.getString(R.string.streak_unit_days_short)
             isActive = category.streakDone
             contentDescription = context.getString(R.string.category_streak, category.streak)
-            visibility = if (category.streak > 0) View.VISIBLE else View.GONE
+            // The slot stays reserved, so the name does not move when the streak is 0 (see #280)
+            visibility = if (category.streak > 0) View.VISIBLE else View.INVISIBLE
         }
         // The days of a category are derived, so there is never an amount to enter
         checkmarkPanel.visibility = View.VISIBLE
@@ -246,22 +266,28 @@ class HabitCardView(
             setThickness(thickness)
         }
 
+        // Second line under the name, for habits and categories (see #280)
         streakFlame = StreakFlameView(context).apply {
-            val margin = dp(4f).toInt()
-            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                setMargins(margin, 0, margin, 0)
-                gravity = Gravity.CENTER
-            }
+            compact = true
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
             visibility = GONE
         }
 
         label = TextView(context).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             if (SDK_INT >= Build.VERSION_CODES.Q) {
                 breakStrategy = BREAK_STRATEGY_BALANCED
             }
+        }
+
+        nameColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            addView(label)
+            addView(streakFlame)
         }
 
         arrow = ImageView(context).apply {
@@ -355,8 +381,7 @@ class HabitCardView(
 
             addView(arrow)
             addView(scoreRing)
-            addView(streakFlame)
-            addView(label)
+            addView(nameColumn)
             addView(addButton)
             addView(sharedIcon)
             addView(columnsDivider)
