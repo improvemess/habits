@@ -74,6 +74,7 @@ class NumberDialog : AppCompatDialogFragment() {
         originalNotes = requireArguments().getString("notes")!!
         originalValue = requireArguments().getDouble("value")
         view.notes.setText(originalNotes)
+        showAmounts()
         timeRow = TimeOfDayRow(requireContext(), view.timeBtn, requireArguments().getInt("timeOfDay", -1).takeIf { it >= 0 })
         view.value.setText(
             when {
@@ -142,6 +143,24 @@ class NumberDialog : AppCompatDialogFragment() {
             }
         }
         onDismiss()
+    }
+
+    /**
+     * Lists the single amounts of the day with their times (see #161). The value field stays the day
+     * total: raising it adds an amount at the chosen time, lowering it takes off the latest amounts.
+     */
+    private fun showAmounts() {
+        val values = requireArguments().getIntArray("amountValues") ?: return
+        val times = requireArguments().getIntArray("amountTimes") ?: return
+        if (values.size < 2) return
+        val format = DecimalFormat("#.##")
+        val lines = values.indices.map { i ->
+            val time = times[i].takeIf { it >= 0 }?.let { formatTime(requireContext(), it / 60, it % 60) }
+                ?: getString(R.string.amount_without_time)
+            "$time   +${format.format(values[i] / 1000.0)}"
+        }
+        view.amountsText.text = getString(R.string.amounts_logged) + "\n" + lines.joinToString("\n")
+        view.amountsText.visibility = View.VISIBLE
     }
 
     /** Shows the chosen time on the time button, or asks for it while there is none. */

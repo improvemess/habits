@@ -35,7 +35,7 @@ class SQLiteEntryList(val repository: EntryRepository) : EntryList() {
         val habitId = habitId ?: throw IllegalStateException("habitId must be set")
         val records = repository.findAllByHabitId(habitId)
         for (rec in records) {
-            super.add(Entry(LocalDate.fromUnixTime(rec.timestamp), rec.value, rec.notes, timeOfDay = rec.timeOfDay))
+            super.add(Entry(LocalDate.fromUnixTime(rec.timestamp), rec.value, rec.notes, timeOfDay = rec.timeOfDay, amounts = rec.amounts))
         }
         isLoaded = true
     }
@@ -61,7 +61,8 @@ class SQLiteEntryList(val repository: EntryRepository) : EntryList() {
             timestamp = entry.date.unixTime,
             value = entry.value,
             notes = entry.notes,
-            timeOfDay = entry.timeOfDay
+            timeOfDay = entry.timeOfDay,
+            amounts = entry.amounts
         )
         repository.insert(data)
 

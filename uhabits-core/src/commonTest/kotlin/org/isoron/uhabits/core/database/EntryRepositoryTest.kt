@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.isoron.platform.io.TestDatabaseHelper
 import org.isoron.platform.io.queryLong
 import org.isoron.platform.io.run
+import org.isoron.uhabits.core.models.Amount
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -137,6 +138,22 @@ class EntryRepositoryTest {
         assertEquals(original.value, loaded.value)
         assertEquals(original.notes, loaded.notes)
 
+        db.close()
+    }
+
+    @Test
+    fun testAmountsRoundTripAndAreRemovedWithTheEntry() = runTest {
+        val db = TestDatabaseHelper.createEmptyDatabase()
+        val repo = EntryRepository(db)
+        val habitId = insertTestHabit(db)
+        val amounts = listOf(Amount(250, 550), Amount(500, null), Amount(250, 1085))
+        repo.insert(EntryData(habitId = habitId, timestamp = 1000, value = 1000, amounts = amounts))
+        repo.insert(EntryData(habitId = habitId, timestamp = 2000, value = 2000))
+        val all = repo.findAllByHabitId(habitId)
+        assertEquals(emptyList(), all[0].amounts)
+        assertEquals(amounts, all[1].amounts)
+        repo.deleteByHabitIdAndTimestamp(habitId, 1000)
+        assertEquals(0L, db.queryLong("select count(*) from EntryAmounts"))
         db.close()
     }
 }
