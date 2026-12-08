@@ -766,6 +766,7 @@ class EditHabitActivity : AppCompatActivity() {
         frequency = Frequency(freqNum, freqDen, freqUnit),
         calendarPeriod = calendarPeriod,
         countDays = countDays,
+        intervalMode = intervalMode,
         hasFixedWeekdays = fixedWeekdays != 0 && !isNegative,
         isNumerical = habitType == HabitType.NUMERICAL,
         recordOnly = recordOnly,
