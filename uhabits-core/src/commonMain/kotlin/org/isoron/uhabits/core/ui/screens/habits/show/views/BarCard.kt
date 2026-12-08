@@ -27,7 +27,9 @@ import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.countRelapses
+import org.isoron.uhabits.core.models.groupedAverageTime
 import org.isoron.uhabits.core.models.groupedSum
+import org.isoron.uhabits.core.models.timeOfDayOnClock
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.views.Theme
 import kotlin.math.max
@@ -78,6 +80,13 @@ class BarCardPresenter(
                 firstWeekday = firstWeekday,
                 isNumerical = habit.isNumerical
             )
+            if (habit.isTimeOfDay) {
+                // Times are not summed: a bar is the mean time of its period, shown as on the clock (see #174)
+                // Without any time the chart still needs one (empty) bar to draw
+                entries = days.groupedAverageTime(truncateField, firstWeekday)
+                    .map { Entry(it.date, timeOfDayOnClock(it.value / 1000) * 1000) }
+                    .ifEmpty { entries }
+            }
             var redParts = emptyList<Double>()
             var labels = emptyList<String>()
             var redLabels = emptyList<String>()

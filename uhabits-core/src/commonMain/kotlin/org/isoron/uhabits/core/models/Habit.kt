@@ -172,6 +172,12 @@ data class Habit(
         return isCompletedOn(getToday())
     }
 
+    /**
+     * Whether a reminder has nothing left to ask for today (see #174). A habit that only records
+     * values has no target to reach, so any entry of today is enough.
+     */
+    fun isDoneForReminder(): Boolean = if (isRecordOnly) isEnteredToday() else isCompletedToday()
+
     fun isEnteredToday(): Boolean {
         val today = getToday()
         val value = computedEntries.get(today).value

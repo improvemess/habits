@@ -505,6 +505,25 @@ fun List<Entry>.groupedSum(
 }
 
 /**
+ * The mean of the recorded times of a time-of-day habit in each period (see #174). Days without a
+ * time are left out, because summing times is meaningless and a missing day is not a time. The
+ * result has the same shape as [groupedSum].
+ */
+fun List<Entry>.groupedAverageTime(
+    truncateField: TruncateField,
+    firstWeekday: Int = 7
+): List<Entry> {
+    val firstWeekdayEnum = DayOfWeek.values()[firstWeekday - 1]
+    return this.filter { it.value > 0 }.groupBy { entry ->
+        truncateDate(entry.date, truncateField, firstWeekdayEnum)
+    }.entries.map { (date, entries) ->
+        Entry(date, (entries.sumOf { it.value.toLong() } / entries.size).toInt())
+    }.sortedBy { (date, _) ->
+        -date.daysSince2000
+    }
+}
+
+/**
  * Counts the number of days with value SKIP in the given period.
  */
 fun List<Entry>.countSkippedDays(
