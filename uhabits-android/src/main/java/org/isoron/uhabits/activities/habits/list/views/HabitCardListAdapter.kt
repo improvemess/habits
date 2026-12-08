@@ -79,8 +79,6 @@ class HabitCardListAdapter(
     companion object {
         const val VIEW_TYPE_HABIT = 0
         const val VIEW_TYPE_CATEGORY = 1
-        const val VIEW_TYPE_HISTORY = 2
-        private const val HISTORY_ID_BASE = 1L shl 61
         private const val HISTORY_CARD_ID = -1L
         private const val CATEGORY_ID_BASE = 1L shl 62
 
@@ -131,11 +129,8 @@ class HabitCardListAdapter(
         headers.forEach { header ->
             val members = habits.filter { header.id in it.categoryIds }
             if (members.isEmpty()) return@forEach
-            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress))
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress, historyCard(header.progress)))
             if (!header.collapsed) {
-                if (header.progress.history.isNotEmpty()) {
-                    built.add(Row.History(HISTORY_ID_BASE + header.id, historyCard(header.progress)))
-                }
                 members.forEach { built.add(Row.Habit(it, header.id)) }
             }
         }
@@ -175,14 +170,14 @@ class HabitCardListAdapter(
     fun habitAt(position: Int): HabitCardState? {
         return when (val row = rows.getOrNull(position)) {
             is Row.Habit -> row.card
-            is Row.Category, is Row.History, null -> null
+            is Row.Category, null -> null
         }
     }
 
     fun categoryAt(position: Int): String? {
         return when (val row = rows.getOrNull(position)) {
             is Row.Category -> row.title
-            is Row.Habit, is Row.History, null -> null
+            is Row.Habit, null -> null
         }
     }
 
@@ -202,7 +197,6 @@ class HabitCardListAdapter(
         return when (val row = rows[position]) {
             is Row.Habit -> row.card.id * HABIT_ID_FACTOR + (row.categoryId ?: 0L)
             is Row.Category -> row.id
-            is Row.History -> row.id
         }
     }
 
@@ -210,7 +204,6 @@ class HabitCardListAdapter(
         return when (rows[position]) {
             is Row.Habit -> VIEW_TYPE_HABIT
             is Row.Category -> VIEW_TYPE_CATEGORY
-            is Row.History -> VIEW_TYPE_HISTORY
         }
     }
 
@@ -240,16 +233,10 @@ class HabitCardListAdapter(
                 )
             }
             is Row.Category -> {
-                val categoryView = (holder as CategoryViewHolder).itemView as CategoryView
-                categoryView.setState(
-                    CategoryViewState(row.title, showAdd = true, collapsed = row.collapsed, today = row.progress.today, streak = row.progress.streak)
-                )
-                listView!!.bindCategoryView(holder as CategoryViewHolder)
-            }
-            is Row.History -> {
-                listView!!.bindHistoryView(
+                val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE)
+                listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.card, false, st.checkmarkCount, st.showStreak, readOnly = true)
+                    HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category)
                 )
             }
         }
@@ -272,8 +259,7 @@ class HabitCardListAdapter(
         viewType: Int
     ): RecyclerView.ViewHolder {
         return when (viewType) {
-            VIEW_TYPE_CATEGORY -> CategoryViewHolder(CategoryView(parent.context))
-            VIEW_TYPE_HISTORY -> HabitCardViewHolder(listView!!.createHabitCardView())
+            VIEW_TYPE_CATEGORY -> HabitCardViewHolder(listView!!.createHabitCardView())
             else -> HabitCardViewHolder(listView!!.createHabitCardView())
         }
     }
@@ -405,10 +391,15 @@ class HabitCardListAdapter(
 sealed class Row {
     /** [categoryId]: the category whose section this copy is in; null for habits without one. */
     data class Habit(val card: HabitCardState, val categoryId: Long?) : Row()
-    data class Category(val id: Long, val title: String, val collapsed: Boolean, val progress: CategoryProgressResult) : Row()
 
-    /** The read-only row of days under a category header (see #199). */
-    data class History(val id: Long, val card: HabitCardState) : Row()
+    /** [history]: the derived days of the category, shown inline in its row (see #199, #261). */
+    data class Category(
+        val id: Long,
+        val title: String,
+        val collapsed: Boolean,
+        val progress: CategoryProgressResult,
+        val history: HabitCardState
+    ) : Row()
 }
 
 data class ReorderDragResult(
@@ -419,5 +410,3 @@ data class ReorderDragResult(
     /** The category the dragged copy was in; "" for a habit without one. */
     val sourceCategory: String = ""
 )
-
-class CategoryViewHolder(itemView: CategoryView) : RecyclerView.ViewHolder(itemView)

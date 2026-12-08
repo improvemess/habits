@@ -27,11 +27,14 @@ import android.os.Build.VERSION.SDK_INT
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -57,7 +60,19 @@ data class HabitCardViewState(
     val buttonCount: Int,
     val showStreak: Boolean = false,
     /** The row only shows derived days (the history row of a category, see #199): nothing can be toggled. */
-    val readOnly: Boolean = false
+    val readOnly: Boolean = false,
+    /** Set for the row of a category (see #261): arrow, streak, name and "+" are shown; the days are the derived history. */
+    val category: CategoryRowState? = null
+)
+
+/**
+ * [collapsed]: the habits of the category are hidden; the arrow in front of the name points right (see #198).
+ * [streak]: the category streak in days, shown like the streak of a habit; [streakDone]: today is done.
+ */
+data class CategoryRowState(
+    val collapsed: Boolean,
+    val streak: Int,
+    val streakDone: Boolean
 )
 
 class HabitCardView(
@@ -75,6 +90,11 @@ class HabitCardView(
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
     private var columnsDivider: View
+    private lateinit var arrow: ImageView
+    private lateinit var addButton: ImageButton
+
+    /** Called when the "+" of a category row is tapped. It is a separate tap target, so it never reaches the row itself. */
+    var onAddClick: () -> Unit = {}
 
     private var dataOffset = 0
     private var state: HabitCardViewState? = null
@@ -143,6 +163,29 @@ class HabitCardView(
             )
         )
         setSelected(newState.selected)
+        applyCategory(newState.category, r)
+    }
+
+    /** The row of a category (see #261): same line as a habit, with the arrow in front and the "+" behind the name. */
+    private fun applyCategory(category: CategoryRowState?, r: HabitCardState) {
+        arrow.visibility = if (category != null) View.VISIBLE else View.GONE
+        addButton.visibility = if (category != null) View.VISIBLE else View.GONE
+        if (category == null) return
+        arrow.rotation = if (category.collapsed) -90f else 0f
+        label.setTextColor(sres.getColor(R.attr.contrast80))
+        scoreRing.visibility = View.GONE
+        streakFlame.apply {
+            color = sres.getColor(R.attr.contrast60)
+            isArchived = false
+            streak = category.streak
+            unitLabel = context.getString(R.string.streak_unit_days_short)
+            isActive = category.streakDone
+            contentDescription = context.getString(R.string.category_streak, category.streak)
+            visibility = if (category.streak > 0) View.VISIBLE else View.GONE
+        }
+        // The days of a category are derived, so there is never an amount to enter
+        checkmarkPanel.visibility = View.VISIBLE
+        numberPanel.visibility = View.GONE
     }
 
     fun setDataOffset(offset: Int) {
@@ -191,6 +234,30 @@ class HabitCardView(
             if (SDK_INT >= Build.VERSION_CODES.Q) {
                 breakStrategy = BREAK_STRATEGY_BALANCED
             }
+        }
+
+        arrow = ImageView(context).apply {
+            setImageResource(R.drawable.ic_category_expanded)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(24f).toInt(), dp(24f).toInt()).apply {
+                leftMargin = dp(4f).toInt()
+                gravity = Gravity.CENTER
+            }
+        }
+
+        val ripple = TypedValue()
+        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+        addButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_category_add)
+            setBackgroundResource(ripple.resourceId)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = context.getString(R.string.add_habit_to_category)
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(32f).toInt(), dp(40f).toInt()).apply {
+                gravity = Gravity.CENTER
+            }
+            setOnClickListener { onAddClick() }
         }
 
         sharedIcon = TextView(context).apply {
@@ -260,9 +327,11 @@ class HabitCardView(
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             elevation = dp(1f)
 
+            addView(arrow)
             addView(scoreRing)
             addView(streakFlame)
             addView(label)
+            addView(addButton)
             addView(sharedIcon)
             addView(columnsDivider)
             addView(checkmarkPanel)
