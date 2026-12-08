@@ -306,8 +306,6 @@
     <string name="schedule_rolling">Gleitend</string>
     <string name="schedule_plan_same">Jeden Tag gleich</string>
     <string name="schedule_from_last_switch">Ab der letzten Erledigung zählen</string>
-    <string name="schedule_record_only_confirm_title">Nur erfassen?</string>
-    <string name="schedule_record_only_confirm_body">Eine Gewohnheit, die nur Werte erfasst, hat kein Ziel und keine Serie. Das eingegebene Ziel wird nicht verwendet.</string>
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
     <string name="target_type_between">Zwischen</string>
