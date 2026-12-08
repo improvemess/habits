@@ -233,6 +233,13 @@ class EditHabitActivity : AppCompatActivity() {
         }
         populateCategories()
 
+        // Notes, category and streak settings sit in a collapsed group; it opens by itself if one of them is set (see #172)
+        binding.moreHeader.setOnClickListener { setMoreExpanded(!moreExpanded) }
+        setMoreExpanded(
+            state?.getBoolean("moreExpanded")
+                ?: (!binding.notesInput.text.isNullOrBlank() || categoryNames.isNotEmpty() || streakUnit != null || !showStreak || cheatDayLevel != null)
+        )
+
         // The time of a time-of-day habit is entered like a duration: hours and minutes (see #165)
         if (habitType == HabitType.TIME_OF_DAY) {
             unitKind = UnitKind.DURATION
@@ -747,6 +754,21 @@ class EditHabitActivity : AppCompatActivity() {
             getString(unit.nameRes)
         }
 
+    private var moreExpanded = false
+
+    private fun setMoreExpanded(expanded: Boolean) {
+        moreExpanded = expanded
+        binding.moreContent.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.moreToggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            0,
+            0,
+            if (expanded) R.drawable.ic_editor_chevron_down else R.drawable.ic_editor_chevron,
+            0
+        )
+        binding.moreToggle.contentDescription = getString(R.string.more)
+        binding.moreToggle.isSelected = expanded
+    }
+
     private fun populateCategories() {
         binding.categoryPicker.text = if (categoryNames.isEmpty()) getString(R.string.none) else categoryNames.joinToString(", ")
     }
@@ -1011,6 +1033,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("reminderDays", reminderDays.toInteger())
             putBoolean("isNegative", isNegative)
             putStringArray("categoryNames", categoryNames.toTypedArray())
+            putBoolean("moreExpanded", moreExpanded)
         }
     }
 }
