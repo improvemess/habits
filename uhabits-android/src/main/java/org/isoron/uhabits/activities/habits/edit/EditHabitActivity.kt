@@ -150,6 +150,14 @@ class EditHabitActivity : AppCompatActivity() {
             pendingHealthConnectRequest = null
             if (requested.readPermission() in granted) {
                 healthConnectDataType = requested
+                // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
+                if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
+                    unitKind = UnitKind.DURATION
+                    if (targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
+                    populateTargetType()
+                    updateUnitKind()
+                    populateFrequency()
+                }
             } else {
                 Toast.makeText(this, R.string.health_connect_permission_denied, Toast.LENGTH_LONG).show()
             }
