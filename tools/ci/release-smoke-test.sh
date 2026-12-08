@@ -118,15 +118,23 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
-        # The target field is below the fold (unit type, unit and step size come first) and the
-        # keyboard covers the lower part: scroll the fields until the target is on screen.
+        # The target field is below the fold (unit type, source, unit and step size come first).
+        # Close the keyboard first: with it open, only a thin strip of the fields is left (less
+        # still when the save button does not give way in time), and a swipe can land on the save
+        # button or fling past the field. Slow drags do not fling; scroll back up if it was passed.
+        hide_keyboard
         local size w h i
         size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
         w=${size%x*}
         h=${size#*x}
-        for i in 1 2 3 4 5; do
+        for i in 1 2 3 4 5 6 7 8 9 10; do
             visible "$PACKAGE:id/targetInput" && break
-            $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 12 / 100)) 300
+            $ADB shell input swipe $((w / 2)) $((h * 60 / 100)) $((w / 2)) $((h * 40 / 100)) 800
+            sleep 1
+        done
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+            visible "$PACKAGE:id/targetInput" && break
+            $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 60 / 100)) 800
             sleep 1
         done
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
