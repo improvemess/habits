@@ -48,7 +48,6 @@ import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
-import org.isoron.uhabits.activities.common.dialogs.FrequencyPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
@@ -66,7 +65,10 @@ import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.ScheduleChoice
 import org.isoron.uhabits.core.models.ScheduleDescription
+import org.isoron.uhabits.core.models.ScheduleOption
+import org.isoron.uhabits.core.models.ScheduleOptions
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
@@ -103,7 +105,7 @@ class EditHabitActivity : AppCompatActivity() {
     var freqUnit: PeriodUnit? = null
     var calendarPeriod = false
 
-    /** How the frequency is read: the usual "x times in n days", or "every n units" (see #164). The picker cannot set it yet (see #171). */
+    /** How the frequency is read: the usual "x times in n days", or "every n units" (see #164). Set in the frequency sheet (see #171). */
     var intervalMode = IntervalMode.NONE
     var countDays = false
     var recordOnly = false
@@ -124,8 +126,6 @@ class EditHabitActivity : AppCompatActivity() {
      */
     var categoryNames: List<String> = emptyList()
 
-    /** More than one makes a new yes/no habit a measurable one with this target and step 1 (see #43). */
-    var timesPerDay = 1
     var reminderHour = -1
     var reminderMin = -1
     var reminderDays: WeekdayList = WeekdayList.EVERY_DAY
@@ -224,7 +224,6 @@ class EditHabitActivity : AppCompatActivity() {
             cheatDayLevel = CheatDayLevel.fromId(state.getInt("cheatDayLevel", CheatDayOverrides.FOLLOW_GLOBAL_ID))
             fixedWeekdays = state.getInt("fixedWeekdays")
             weeklyPlanValues = state.getDoubleArray("weeklyPlan")?.map { if (it.isNaN()) null else it }
-            timesPerDay = state.getInt("timesPerDay", 1)
             reminderHour = state.getInt("reminderHour")
             reminderMin = state.getInt("reminderMin")
             reminderDays = WeekdayList(state.getInt("reminderDays"))
@@ -311,21 +310,6 @@ class EditHabitActivity : AppCompatActivity() {
             dialog.dismissCurrentAndShow(supportFragmentManager, "targetTimePicker")
         }
         updateUnitKind()
-        updateWeeklyPlan()
-        binding.weeklyPlanOuterBox.setOnClickListener {
-            val asDuration = isDurationHabit()
-            val isTime = habitType == HabitType.TIME_OF_DAY
-            val delay = component.preferences.midnightDelayHours
-            val fallback = when {
-                isTime -> timeOfDayForStorage(durationTarget().toInt(), delay).toDouble()
-                asDuration -> durationTarget()
-                else -> binding.targetInput.text.toString().toDoubleOrNull()
-            }
-            WeeklyPlanDialog.show(this, weeklyPlanValues, fallback, asDuration, isTime, delay) {
-                weeklyPlanValues = it
-                updateWeeklyPlan()
-            }
-        }
         binding.unitKindPicker.setOnClickListener {
             val builder = AlertDialog.Builder(this)
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
@@ -337,7 +321,7 @@ class EditHabitActivity : AppCompatActivity() {
                 if (unitKind == UnitKind.DURATION && targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                 populateTargetType()
                 updateUnitKind()
-                updateWeeklyPlan()
+                populateFrequency()
                 dialog.dismiss()
             }
             builder.create().dismissCurrentAndShow()
@@ -362,35 +346,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         populateFrequency()
-        binding.booleanFrequencyPicker.setOnClickListener {
-            val picker = FrequencyPickerDialog(
-                freqNum,
-                freqDen,
-                calendarPeriod,
-                fixedWeekdays = fixedWeekdays,
-                timesPerDay = timesPerDay,
-                timesPerDayEditable = habitId < 0,
-                freqUnit = freqUnit
-            )
-            picker.onUnitPicked = { freqUnit = it }
-            picker.onFixedDaysPicked = { days ->
-                fixedWeekdays = days
-                populateFrequency()
-            }
-            picker.onTimesPerDayPicked = { times ->
-                timesPerDay = times
-                populateFrequency()
-            }
-            picker.onFrequencyPicked = { num, den, week ->
-                // Another frequency than the stored one is no longer "every n units" (see #171)
-                if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
-                freqNum = num
-                freqDen = den
-                calendarPeriod = week
-                populateFrequency()
-            }
-            picker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
-        }
+        binding.frequencyOuterBox.setOnClickListener { showFrequencySheet() }
 
         binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
 
@@ -450,63 +406,6 @@ class EditHabitActivity : AppCompatActivity() {
             }
             val dialog = builder.create()
             dialog.dismissCurrentAndShow()
-        }
-
-        binding.numericalFrequencyPicker.setOnClickListener {
-            if (habitType == HabitType.TIME_OF_DAY) {
-                // Every day, days per week or month, or specific weekdays: the options that fit a time
-                val timePicker = FrequencyPickerDialog(
-                    freqNum,
-                    freqDen,
-                    calendarPeriod,
-                    fixedWeekdays = fixedWeekdays,
-                    timesPerDayEditable = false,
-                    freqUnit = freqUnit,
-                    timeOfDay = true
-                )
-                timePicker.onUnitPicked = { freqUnit = it }
-                timePicker.onFixedDaysPicked = { days ->
-                    fixedWeekdays = days
-                    populateFrequency()
-                }
-                timePicker.onFrequencyPicked = { num, den, period ->
-                    // Another frequency than the stored one is no longer "every n units" (see #171)
-                    if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
-                    freqNum = num
-                    freqDen = den
-                    calendarPeriod = period
-                    populateFrequency()
-                }
-                timePicker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
-                return@setOnClickListener
-            }
-            val picker = FrequencyPickerDialog(
-                freqNum,
-                freqDen,
-                calendarPeriod,
-                measurable = true,
-                quit = isNegative,
-                fixedWeekdays = fixedWeekdays,
-                countDays = countDays,
-                freqUnit = freqUnit
-            )
-            picker.onUnitPicked = { freqUnit = it }
-            picker.onFixedDaysPicked = { days ->
-                fixedWeekdays = days
-                populateFrequency()
-            }
-            picker.onCountDaysPicked = { days ->
-                countDays = days
-            }
-            picker.onFrequencyPicked = { num, den, period ->
-                // Another frequency than the stored one is no longer "every n units" (see #171)
-                if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
-                freqNum = num
-                freqDen = den
-                calendarPeriod = period
-                populateFrequency()
-            }
-            picker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
         }
 
         populateReminder()
@@ -578,13 +477,9 @@ class EditHabitActivity : AppCompatActivity() {
             habit.reminder = null
         }
 
-        // A new habit with several repetitions per day is a measurable habit with steps of one
-        val counted = habitId < 0 && habitType == HabitType.YES_NO && timesPerDay > 1 && fixedWeekdays == 0 && freqDen == 1
-        if (counted) habitType = HabitType.NUMERICAL
-
         habit.frequency = Frequency(freqNum, freqDen, freqUnit)
         habit.calendarPeriod = calendarPeriod && habit.frequency.hasCalendarChoice
-        // An "every n units" schedule only holds while the frequency stays as it was; the picker cannot express it
+        // The frequency sheet keeps the interval mode together with the frequency (see #171)
         habit.intervalMode = intervalMode
         habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
@@ -598,13 +493,7 @@ class EditHabitActivity : AppCompatActivity() {
         val dueSince = if (habitId >= 0) getToday() else LocalDate(0)
         habit.dueDays = habit.dueDays.changedFrom(dueSince, if (!isNegative) fixedWeekdays else 0)
         habit.weeklyPlan = habit.weeklyPlan.changedFrom(dueSince, weeklyPlanValues.takeIf { habitType != HabitType.YES_NO && !habit.recordOnly })
-        if (counted) {
-            habit.targetValue = timesPerDay.toDouble()
-            habit.targetType = NumericalHabitType.AT_LEAST
-            habit.unit = ""
-            habit.unitKind = UnitKind.OWN
-            habit.stepSize = 1.0
-        } else if (habitType == HabitType.TIME_OF_DAY) {
+        if (habitType == HabitType.TIME_OF_DAY) {
             // A time is judged per day against hours and minutes; there is no unit or step
             habit.unitKind = UnitKind.OWN
             habit.unit = ""
@@ -621,7 +510,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         }
         habit.type = habitType
-        habit.trackProgression = habitType == HabitType.NUMERICAL && !counted && binding.progressionSwitch.isChecked
+        habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) habit.createdOn = getToday()
 
@@ -659,7 +548,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.nameInput.hint = getString(R.string.quit_measurable_short_example)
             binding.unitInput.hint = getString(R.string.quit_units_example)
             binding.targetLabel.text = getString(R.string.quit_target)
-            binding.numericalFrequencyLabel.text = getString(R.string.quit_period)
+            binding.frequencyLabel.text = getString(R.string.quit_period)
             binding.targetInput.hint = getString(R.string.quit_target_example)
             // A limit is always "at most"
             targetType = NumericalHabitType.AT_MOST
@@ -670,19 +559,8 @@ class EditHabitActivity : AppCompatActivity() {
     /** Without a target there is no target, no period and no streak to set (see #166). */
     private fun isDurationHabit() = habitType == HabitType.TIME_OF_DAY || unitKind == UnitKind.DURATION
 
-    /** Shows the weekly plan row for measurable and time-of-day habits and what it currently says (see #157). */
-    private fun updateWeeklyPlan() {
-        binding.weeklyPlanOuterBox.visibility = if (habitType == HabitType.YES_NO || recordOnly) View.GONE else View.VISIBLE
-        val plan = weeklyPlanValues
-        binding.weeklyPlanPicker.text = if (plan == null) {
-            getString(R.string.weekly_plan_off)
-        } else {
-            WeeklyPlanDialog.summary(plan, isDurationHabit(), habitType == HabitType.TIME_OF_DAY)
-        }
-    }
-
     private fun updateRecordOnlyVisibility() {
-        updateWeeklyPlan()
+        populateFrequency()
         if (habitType != HabitType.NUMERICAL) return
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
@@ -697,7 +575,8 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     private fun updateFrequencyVisibility() {
-        val hidden = habitType != HabitType.YES_NO || isNegative
+        // A yes/no habit to quit is always daily: nothing to choose
+        val hidden = habitType == HabitType.YES_NO && isNegative
         binding.frequencyOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
@@ -872,29 +751,98 @@ class EditHabitActivity : AppCompatActivity() {
         populateStreakUnit()
         populateShowStreak()
         populateCheatDays()
-        val timesText = if (timesPerDay > 1 && freqDen == 1) getString(R.string.x_times_per_day, timesPerDay) else null
-        val scheduleText = scheduleText()
-        binding.booleanFrequencyPicker.text = timesText ?: scheduleText
-        binding.numericalFrequencyPicker.text = scheduleText
+        binding.frequencyPicker.text = scheduleText()
     }
 
     /** The schedule as set so far, in the words used everywhere else (see #168). */
     private fun scheduleText(): String {
         val fixed = fixedWeekdays.takeIf { it != 0 && !isNegative }
-        return ScheduleDescription.of(
-            frequency = Frequency(freqNum, freqDen, freqUnit),
-            calendarPeriod = calendarPeriod,
-            countDays = countDays,
-            hasFixedWeekdays = fixed != null,
-            isNumerical = habitType == HabitType.NUMERICAL,
-            recordOnly = recordOnly,
-            isNegative = isNegative
-        ).toText(resources, fixed?.let { DueDays.toWeekdayList(it).toFormattedString(this) })
+        val plan = weeklyPlanValues
+        if (plan != null && usesWeeklyPlan()) return WeeklyPlanDialog.summary(plan, isDurationHabit(), habitType == HabitType.TIME_OF_DAY)
+        return scheduleDescription().toText(resources, fixed?.let { DueDays.toWeekdayList(it).toFormattedString(this) })
+    }
+
+    private fun scheduleDescription() = ScheduleDescription.of(
+        frequency = Frequency(freqNum, freqDen, freqUnit),
+        calendarPeriod = calendarPeriod,
+        countDays = countDays,
+        hasFixedWeekdays = fixedWeekdays != 0 && !isNegative,
+        isNumerical = habitType == HabitType.NUMERICAL,
+        recordOnly = recordOnly,
+        isNegative = isNegative
+    )
+
+    /** A weekly plan is the weekdays option without fixed weekdays (see #157, #171). */
+    private fun usesWeeklyPlan() = weeklyPlanValues != null && fixedWeekdays == 0 && !recordOnly && habitType != HabitType.YES_NO
+
+    /** The choice the frequency sheet starts with; a combination the kind does not offer starts at its default. */
+    private fun currentChoice(): ScheduleChoice {
+        if (usesWeeklyPlan()) return ScheduleChoice(ScheduleOption.WEEKDAYS, plan = true)
+        return ScheduleChoice.of(scheduleDescription(), if (isNegative) 0 else fixedWeekdays)
+            .takeIf { it.isAllowedFor(habitType, isNegative) }
+            ?: ScheduleOptions.default(habitType, isNegative)
+    }
+
+    private fun showFrequencySheet() {
+        val delay = (application as HabitsApplication).component.preferences.midnightDelayHours
+        val isTime = habitType == HabitType.TIME_OF_DAY
+        val fallback = when {
+            isTime -> timeOfDayForStorage(durationTarget().toInt(), delay).toDouble()
+            isDurationHabit() -> durationTarget()
+            else -> binding.targetInput.text.toString().toDoubleOrNull()
+        }
+        FrequencySheet(
+            activity = this,
+            type = habitType,
+            quit = isNegative,
+            initial = currentChoice(),
+            plan = weeklyPlanValues,
+            planFallback = fallback,
+            asDuration = isDurationHabit(),
+            isTimeOfDay = isTime,
+            midnightDelayHours = delay,
+            accent = androidColor,
+            onResult = ::onScheduleChosen
+        ).show()
+    }
+
+    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?) {
+        val targetEntered = if (unitKind == UnitKind.DURATION) {
+            !binding.targetHours.text.isNullOrBlank() || !binding.targetMinutes.text.isNullOrBlank()
+        } else {
+            !binding.targetInput.text.isNullOrBlank()
+        }
+        // Without a target there is no streak either: ask before the entered target is left unused
+        if (choice.option == ScheduleOption.RECORD_ONLY && !recordOnly && targetEntered) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.schedule_record_only_confirm_title)
+                .setMessage(R.string.schedule_record_only_confirm_body)
+                .setPositiveButton(android.R.string.ok) { _, _ -> applyChoice(choice, plan) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+                .dismissCurrentAndShow()
+        } else {
+            applyChoice(choice, plan)
+        }
+    }
+
+    private fun applyChoice(choice: ScheduleChoice, plan: List<Double?>?) {
+        val fields = choice.toFields()
+        freqNum = fields.frequency.numerator
+        freqDen = fields.frequency.denominator
+        freqUnit = fields.frequency.unit
+        calendarPeriod = fields.calendarPeriod
+        countDays = fields.countDays
+        intervalMode = fields.intervalMode
+        fixedWeekdays = fields.fixedWeekdays
+        recordOnly = fields.recordOnly
+        weeklyPlanValues = plan
+        updateRecordOnlyVisibility()
     }
 
     private fun populateFrequencyLabel() {
-        // The value is the whole schedule now, so the label is the same for every kind (see #168)
-        binding.numericalFrequencyLabel.setText(R.string.frequency)
+        // A habit with a limit calls the schedule its period, every other kind a frequency (see #168)
+        binding.frequencyLabel.setText(if (isNegative && habitType != HabitType.YES_NO) R.string.quit_period else R.string.frequency)
     }
 
     /** Shows the target time of a time-of-day habit, or asks for it while it is not set yet (see #165). */
@@ -1027,7 +975,6 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("cheatDayLevel", cheatDayLevel?.id ?: CheatDayOverrides.FOLLOW_GLOBAL_ID)
             putInt("fixedWeekdays", fixedWeekdays)
             weeklyPlanValues?.let { plan -> putDoubleArray("weeklyPlan", DoubleArray(7) { plan[it] ?: Double.NaN }) }
-            putInt("timesPerDay", timesPerDay)
             putInt("reminderHour", reminderHour)
             putInt("reminderMin", reminderMin)
             putInt("reminderDays", reminderDays.toInteger())
