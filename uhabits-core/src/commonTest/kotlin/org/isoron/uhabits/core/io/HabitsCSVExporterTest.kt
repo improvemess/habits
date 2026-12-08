@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.PaletteColor
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -125,5 +126,22 @@ class HabitsCSVExporterTest : BaseUnitTest() {
             val expected = fileOpener.openResourceFile("csv_export/$file").lines()
             assertEquals(expected, entry.content.trimEnd().lines(), "content mismatch for $file")
         }
+    }
+
+    /**
+     * The Health Connect link (#234) is deliberately not part of the CSV export (see #237): it is a
+     * device-local sync setting, not habit content. Linking every habit must not change Habits.csv.
+     */
+    @Test
+    fun testHealthConnectLinkIsNotExported() = runTest {
+        for (h in habitList) h.healthConnectDataType = HealthConnectDataType.STEPS
+        val selected: MutableList<Habit> = mutableListOf()
+        for (h in habitList) selected.add(h)
+        val bytes = HabitsCSVExporter(habitList, selected).writeArchive()
+
+        val entry = ZipReader(bytes).entries().find { it.name == "Habits.csv" }
+        assertNotNull(entry)
+        val expected = fileOpener.openResourceFile("csv_export/Habits.csv").lines()
+        assertEquals(expected, entry.content.trimEnd().lines())
     }
 }
