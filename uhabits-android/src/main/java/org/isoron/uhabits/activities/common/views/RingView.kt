@@ -41,6 +41,7 @@ import org.isoron.uhabits.utils.InterfaceUtils.getFontAwesome
 import org.isoron.uhabits.utils.InterfaceUtils.spToPixels
 import org.isoron.uhabits.utils.PaletteUtils.getAndroidTestColor
 import org.isoron.uhabits.utils.StyledResources
+import org.isoron.uhabits.utils.drawZz
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -59,6 +60,7 @@ class RingView : View {
     private var text: String?
     private var textSize: Float
     private var isStrokedTextEnabled: Boolean = false
+    private var isZz: Boolean = false
     private var enableFontAwesome = false
     private var internalDrawingCache: Bitmap? = null
     private var cacheCanvas: Canvas? = null
@@ -132,6 +134,11 @@ class RingView : View {
         invalidate()
     }
 
+    /** Draws the text as the sleeping marker "zz" with a raised second z. */
+    fun setIsZz(isZz: Boolean) {
+        this.isZz = isZz
+    }
+
     fun setIsStrokedTextEnabled(isStroked: Boolean) {
         this.isStrokedTextEnabled = isStroked
     }
@@ -171,12 +178,16 @@ class RingView : View {
             }
 
             if (enableFontAwesome) pRing!!.typeface = getFontAwesome(context)
-            activeCanvas.drawText(
-                text!!,
-                rect!!.centerX(),
-                rect!!.centerY() + 0.4f * em,
-                pRing!!
-            )
+            if (isZz) {
+                drawZz(activeCanvas, pRing!!, rect!!.centerX(), rect!!.centerY() + 0.4f * em)
+            } else {
+                activeCanvas.drawText(
+                    text!!,
+                    rect!!.centerX(),
+                    rect!!.centerY() + 0.4f * em,
+                    pRing!!
+                )
+            }
         }
         if (activeCanvas !== canvas) canvas.drawBitmap(internalDrawingCache!!, 0f, 0f, null)
     }

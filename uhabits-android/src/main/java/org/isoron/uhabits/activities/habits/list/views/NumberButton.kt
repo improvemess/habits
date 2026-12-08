@@ -38,6 +38,7 @@ import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils.getDimension
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.drawNotesIndicator
+import org.isoron.uhabits.utils.drawZz
 import org.isoron.uhabits.utils.getFontAwesome
 import org.isoron.uhabits.utils.sp
 import org.isoron.uhabits.utils.sres
@@ -281,7 +282,12 @@ class NumberButtonView(
             pUnit.color = activeColor
 
             // A "zz" day shows only the "zz", centered and without the unit
-            if (state.units.isBlank() || state.isDuration || isZz) {
+            if (isZz) {
+                // Draw the "zz" without units, with a raised second z
+                rect.set(0f, 0f, width.toFloat(), height.toFloat())
+                rect.offset(0f, 0.5f * em)
+                drawZz(canvas, pNumber, rect.centerX(), rect.centerY())
+            } else if (state.units.isBlank() || state.isDuration) {
                 // Draw number without units
                 rect.set(0f, 0f, width.toFloat(), height.toFloat())
                 rect.offset(0f, 0.5f * em)
