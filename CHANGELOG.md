@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.1](https://github.com/improvemess/habits/compare/v3.3.0...v3.3.1) (2026-12-08)
+
+* **release:** dev → main ([#283](https://github.com/improvemess/habits/issues/283)) ([c3867f6](https://github.com/improvemess/habits/commit/c3867f62b77c8cb934dff912aa8457ab23ed793a))
+* **release:** merge main into dev ([acb941a](https://github.com/improvemess/habits/commit/acb941a32aec9f0297a10264a7f8ddc49bd6984b))
+
+### Bug Fixes
+
+* show Health Connect sleep duration as h:mm instead of raw minutes ([#286](https://github.com/improvemess/habits/issues/286)) ([24f8dc3](https://github.com/improvemess/habits/commit/24f8dc3185cb46d31b9de70a402bde076c28ff2b)), closes [#285](https://github.com/improvemess/habits/issues/285), references [#167](https://github.com/improvemess/habits/issues/167)
+
 ## [3.3.0](https://github.com/improvemess/habits/compare/v3.2.0...v3.3.0) (2026-12-08)
 
 * **release:** dev → main ([#277](https://github.com/improvemess/habits/issues/277)) ([7b66bbc](https://github.com/improvemess/habits/commit/7b66bbcf1633ab9889aa38c986829c502dfb4823))
