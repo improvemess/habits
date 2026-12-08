@@ -344,60 +344,85 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- More: notes, category and streak unit (placed for good in #172) -->
+            <!-- More: notes, category and streak settings, collapsed by default (see #172) -->
             <LinearLayout style="@style/EditorCard">
-                <LinearLayout style="@style/EditorRow">
+                <LinearLayout
+                    android:id="@+id/moreHeader"
+                    style="@style/EditorRow"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true">
                     <TextView
                         style="@style/EditorLabel"
-                        android:text="@string/notes" />
-                    <EditText
-                        android:id="@+id/notesInput"
-                        style="@style/EditorInput"
-                        android:hint="@string/example_notes"
-                        android:imeOptions="actionDone"
-                        android:inputType="textCapSentences" />
-                </LinearLayout>
-
-                <LinearLayout style="@style/EditorRow">
+                        android:text="@string/more_summary" />
                     <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/category" />
-                    <TextView
-                        android:id="@+id/categoryPicker"
-                        style="@style/EditorValue" />
+                        android:id="@+id/moreToggle"
+                        style="@style/EditorValue"
+                        android:drawableEnd="@drawable/ic_editor_chevron"
+                        android:text="@string/more" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/streakUnitOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/streak_unit" />
-                    <TextView
-                        android:id="@+id/streakUnitPicker"
-                        style="@style/EditorValue" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/cheatDaysOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/cheat_days_title" />
-                    <TextView
-                        android:id="@+id/cheatDaysPicker"
-                        style="@style/EditorValue" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/showStreakOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/show_streak" />
-                    <TextView
-                        android:id="@+id/showStreakPicker"
-                        style="@style/EditorValue" />
+                    android:id="@+id/moreContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:divider="@drawable/editor_divider_h"
+                    android:orientation="vertical"
+                    android:showDividers="beginning|middle"
+                    android:visibility="gone">
+                    <LinearLayout style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/notes" />
+                        <EditText
+                            android:id="@+id/notesInput"
+                            style="@style/EditorInput"
+                            android:hint="@string/example_notes"
+                            android:imeOptions="actionDone"
+                            android:inputType="textCapSentences" />
+                    </LinearLayout>
+    
+                    <LinearLayout style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/category" />
+                        <TextView
+                            android:id="@+id/categoryPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
+    
+                    <LinearLayout
+                        android:id="@+id/streakUnitOuterBox"
+                        style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/streak_unit" />
+                        <TextView
+                            android:id="@+id/streakUnitPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
+    
+                    <LinearLayout
+                        android:id="@+id/cheatDaysOuterBox"
+                        style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/cheat_days_title" />
+                        <TextView
+                            android:id="@+id/cheatDaysPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
+    
+                    <LinearLayout
+                        android:id="@+id/showStreakOuterBox"
+                        style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/show_streak" />
+                        <TextView
+                            android:id="@+id/showStreakPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
