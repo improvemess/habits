@@ -40,6 +40,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
@@ -80,6 +81,7 @@ import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.healthconnect.HealthConnectAvailability
 import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
+import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
 import org.isoron.uhabits.healthconnect.readPermission
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -991,7 +993,9 @@ class EditHabitActivity : AppCompatActivity() {
             .setMessage(getString(R.string.health_connect_permission_rationale_message, explanation))
             .setPositiveButton(R.string.health_connect_permission_continue) { _, _ ->
                 pendingHealthConnectRequest = type
-                requestHealthConnectPermission.launch(setOf(type.readPermission()))
+                requestHealthConnectPermission.launch(
+                    setOf(type.readPermission()) + backgroundReadPermissions(HealthConnectClient.getOrCreate(this))
+                )
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

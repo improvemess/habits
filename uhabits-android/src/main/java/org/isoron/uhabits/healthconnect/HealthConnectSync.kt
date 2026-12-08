@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HealthConnectDataType
+import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 /**
@@ -40,6 +41,10 @@ import kotlin.math.roundToInt
  *   made, or that a previous sync wrote, is never overwritten; this is a deliberate "fill gaps
  *   only" policy, since entries don't record where they came from, so a later sync could not
  *   tell its own earlier entry apart from a manual one.
+ * - A day is only filled in once its Health Connect window ([window]) has ended. Since nothing is
+ *   ever overwritten, a value read while the day is still running (today's steps at 8:00) would
+ *   otherwise stay incomplete for good. Today's steps therefore show up the next day, last
+ *   night's sleep from [SLEEP_DAY_START_HOUR]:00 on.
  * - Up to [backfillDays] are checked each run (today included), so a habit just linked to Health
  *   Connect also gets its recent history filled in, not only today onward.
  */
@@ -47,7 +52,8 @@ class HealthConnectSync(
     private val habitList: HabitList,
     private val commandRunner: CommandRunner,
     private val reader: HealthConnectValueReader,
-    private val backfillDays: Int = 7
+    private val backfillDays: Int = 7,
+    private val now: () -> LocalDateTime = { LocalDateTime.now() }
 ) {
     suspend fun sync() {
         if (!reader.isAvailable()) return
@@ -64,6 +70,7 @@ class HealthConnectSync(
 
     private suspend fun syncDay(habit: Habit, type: HealthConnectDataType, date: LocalDate) {
         if (habit.originalEntries.get(date).value != Entry.UNKNOWN) return
+        if (type.window(date).end > now()) return
         val value = reader.read(type, date) ?: return
         val notes = habit.originalEntries.get(date).notes
         commandRunner.run(
