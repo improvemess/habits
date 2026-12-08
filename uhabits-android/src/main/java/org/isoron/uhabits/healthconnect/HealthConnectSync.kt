@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HealthConnectDataType
+import org.isoron.uhabits.core.models.UnitKind
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
@@ -61,11 +62,24 @@ class HealthConnectSync(
         for (habit in habitList) {
             val type = habit.healthConnectDataType ?: continue
             if (!habit.isNumerical) continue
+            ensureDurationUnit(habit, type)
             if (!reader.hasPermission(type)) continue
             for (offset in 0 until backfillDays) {
                 syncDay(habit, type, today.minus(offset))
             }
         }
+    }
+
+    /**
+     * Sleep duration is always shown as h:mm, not as a bare minutes number (see #285). Fixes
+     * habits linked to it before the unit kind was set automatically; new links are already
+     * handled in the editor.
+     */
+    private fun ensureDurationUnit(habit: Habit, type: HealthConnectDataType) {
+        if (type != HealthConnectDataType.SLEEP_DURATION || habit.unitKind == UnitKind.DURATION) return
+        habit.unitKind = UnitKind.DURATION
+        habit.unit = ""
+        habitList.update(habit)
     }
 
     private suspend fun syncDay(habit: Habit, type: HealthConnectDataType, date: LocalDate) {
