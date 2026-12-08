@@ -82,8 +82,10 @@ class BarCardPresenter(
             )
             if (habit.isTimeOfDay) {
                 // Times are not summed: a bar is the mean time of its period, shown as on the clock (see #174)
+                // Without any time the chart still needs one (empty) bar to draw
                 entries = days.groupedAverageTime(truncateField, firstWeekday)
                     .map { Entry(it.date, timeOfDayOnClock(it.value / 1000) * 1000) }
+                    .ifEmpty { entries }
             }
             var redParts = emptyList<Double>()
             var labels = emptyList<String>()

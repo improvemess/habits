@@ -73,4 +73,12 @@ class TimeOfDayStatisticsTest : BaseUnitTest() {
         assertEquals(30.0, event.value)
         assertEquals(7 * 60.0, event.target)
     }
+
+    @Test
+    fun testBarsKeepOneEmptyBarWithoutAnyTime() {
+        // The chart cannot draw an empty list
+        val h = habit()
+        val state = BarCardPresenter.buildState(h, 1, 0, 0, LightTheme())
+        assertEquals(1, state.entries.size)
+    }
 }
