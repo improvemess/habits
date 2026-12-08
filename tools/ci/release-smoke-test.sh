@@ -108,6 +108,25 @@ hide_keyboard() {
     fi
 }
 
+# Scrolls the editor until the view with the given id is on screen. Slow drags do not fling;
+# scroll back up if it was passed.
+scroll_to() {
+    local id=$1 size w h i
+    size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
+    w=${size%x*}
+    h=${size#*x}
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        visible "$PACKAGE:id/$id" && return 0
+        $ADB shell input swipe $((w / 2)) $((h * 60 / 100)) $((w / 2)) $((h * 40 / 100)) 800
+        sleep 1
+    done
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        visible "$PACKAGE:id/$id" && return 0
+        $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 60 / 100)) 800
+        sleep 1
+    done
+}
+
 # Legt eine Gewohnheit über den Editor an. Mit drittem Argument wird es als Ziel
 # eingetragen (Pflichtfeld bei messbaren Gewohnheiten).
 create_habit() {
@@ -123,20 +142,11 @@ create_habit() {
         # still when the save button does not give way in time), and a swipe can land on the save
         # button or fling past the field. Slow drags do not fling; scroll back up if it was passed.
         hide_keyboard
-        local size w h i
-        size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
-        w=${size%x*}
-        h=${size#*x}
-        for i in 1 2 3 4 5 6 7 8 9 10; do
-            visible "$PACKAGE:id/targetInput" && break
-            $ADB shell input swipe $((w / 2)) $((h * 60 / 100)) $((w / 2)) $((h * 40 / 100)) 800
-            sleep 1
-        done
-        for i in 1 2 3 4 5 6 7 8 9 10; do
-            visible "$PACKAGE:id/targetInput" && break
-            $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 60 / 100)) 800
-            sleep 1
-        done
+        # A measurable habit has no unit type preselected: choose one (see #266)
+        scroll_to unitKindPicker
+        step "Einheitentyp" "$PACKAGE:id/unitKindPicker" &&
+            step "Eigene Einheit" "Own unit" || return 1
+        scroll_to targetInput
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
     fi
     # The save button gives way to the fields while the keyboard is open

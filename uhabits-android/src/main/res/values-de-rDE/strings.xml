@@ -273,6 +273,7 @@
     <string name="calendar">Kalender</string>
     <string name="unit">Einheit</string>
     <string name="unit_kind">Einheitenart</string>
+    <string name="unit_kind_choose">Einheitentyp wählen</string>
     <string name="unit_kind_own">Eigene Einheit</string>
     <string name="unit_kind_duration">Dauer (h:mm)</string>
     <string name="step_size_minutes">Schrittweite (Minuten)</string>

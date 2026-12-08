@@ -15,6 +15,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.applyFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openFrequencySheet
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
@@ -48,6 +49,7 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         clickText(R.string.measurable)
         device.waitForIdle()
         verifyShowsScreen(EDIT_HABIT)
+        pickOwnUnit()
     }
 
     @Test
