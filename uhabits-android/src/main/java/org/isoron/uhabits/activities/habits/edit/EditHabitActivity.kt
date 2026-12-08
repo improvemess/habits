@@ -61,6 +61,7 @@ import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
@@ -101,6 +102,9 @@ class EditHabitActivity : AppCompatActivity() {
     /** Unit of the period when it is not what the denominator stands for, see [Frequency.unit]. */
     var freqUnit: PeriodUnit? = null
     var calendarPeriod = false
+
+    /** How the frequency is read: the usual "x times in n days", or "every n units" (see #164). The picker cannot set it yet (see #171). */
+    var intervalMode = IntervalMode.NONE
     var countDays = false
     var recordOnly = false
     var unitKind = UnitKind.OWN
@@ -162,6 +166,7 @@ class EditHabitActivity : AppCompatActivity() {
             freqDen = habit.frequency.denominator
             freqUnit = habit.frequency.unit
             calendarPeriod = habit.calendarPeriod
+            intervalMode = habit.intervalMode
             countDays = habit.countDays
             recordOnly = habit.recordOnly
             unitKind = habit.unitKind
@@ -210,6 +215,7 @@ class EditHabitActivity : AppCompatActivity() {
             freqDen = state.getInt("freqDen")
             freqUnit = PeriodUnit.fromId(state.getInt("freqUnit", -1))
             calendarPeriod = state.getBoolean("calendarPeriod")
+            intervalMode = IntervalMode.fromId(state.getInt("intervalMode"))
             countDays = state.getBoolean("countDays")
             recordOnly = state.getBoolean("recordOnly")
             unitKind = UnitKind.fromId(state.getInt("unitKind"))
@@ -369,6 +375,8 @@ class EditHabitActivity : AppCompatActivity() {
                 populateFrequency()
             }
             picker.onFrequencyPicked = { num, den, week ->
+                // Another frequency than the stored one is no longer "every n units" (see #171)
+                if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
                 freqNum = num
                 freqDen = den
                 calendarPeriod = week
@@ -455,6 +463,8 @@ class EditHabitActivity : AppCompatActivity() {
                     populateFrequency()
                 }
                 timePicker.onFrequencyPicked = { num, den, period ->
+                    // Another frequency than the stored one is no longer "every n units" (see #171)
+                    if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
                     freqNum = num
                     freqDen = den
                     calendarPeriod = period
@@ -482,6 +492,8 @@ class EditHabitActivity : AppCompatActivity() {
                 countDays = days
             }
             picker.onFrequencyPicked = { num, den, period ->
+                // Another frequency than the stored one is no longer "every n units" (see #171)
+                if (num != freqNum || den != freqDen) intervalMode = IntervalMode.NONE
                 freqNum = num
                 freqDen = den
                 calendarPeriod = period
@@ -565,6 +577,8 @@ class EditHabitActivity : AppCompatActivity() {
 
         habit.frequency = Frequency(freqNum, freqDen, freqUnit)
         habit.calendarPeriod = calendarPeriod && habit.frequency.hasCalendarChoice
+        // An "every n units" schedule only holds while the frequency stays as it was; the picker cannot express it
+        habit.intervalMode = intervalMode
         habit.recordOnly = recordOnly && habitType == HabitType.NUMERICAL && !isNegative
         habit.countDays = countDays && !habit.recordOnly && habitType == HabitType.NUMERICAL && freqDen > 1 && fixedWeekdays == 0
         habit.streakUnit = streakUnit
@@ -982,6 +996,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("freqDen", freqDen)
             putInt("freqUnit", freqUnit?.id ?: -1)
             putBoolean("calendarPeriod", calendarPeriod)
+            putInt("intervalMode", intervalMode.id)
             putBoolean("countDays", countDays)
             putBoolean("recordOnly", recordOnly)
             putInt("unitKind", unitKind.id)
