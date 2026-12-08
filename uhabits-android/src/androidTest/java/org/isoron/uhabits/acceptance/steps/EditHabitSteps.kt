@@ -121,7 +121,7 @@ object EditHabitSteps {
      */
     fun typeTarget(target: String) {
         Espresso.onView(ViewMatchers.withId(R.id.targetInput))
-            .perform(ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
     }
 
     /** Opens the "Source" picker (see #236) and chooses one of its options by their visible text. */
