@@ -287,7 +287,7 @@
     <string name="source_health_connect_steps">Health Connect – Steps</string>
     <string name="source_health_connect_sleep_duration">Health Connect – Sleep duration</string>
     <string name="health_connect_permission_rationale_title">Read from Health Connect?</string>
-    <string name="health_connect_permission_rationale_message">uHabits will read %1$s from Health Connect to fill in this habit automatically. uHabits never writes anything to Health Connect.</string>
+    <string name="health_connect_permission_rationale_message">uHabits will read %1$s from Health Connect to fill in this habit automatically, also while the app is closed. uHabits never writes anything to Health Connect.</string>
     <string name="health_connect_permission_rationale_steps">your step count</string>
     <string name="health_connect_permission_rationale_sleep_duration">your sleep duration</string>
     <string name="health_connect_permission_continue">Continue</string>

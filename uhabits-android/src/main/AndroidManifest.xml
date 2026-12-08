@@ -29,6 +29,8 @@
     <!-- Health Connect: read steps and sleep data to fill in habits automatically (optional, off by default). -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <!-- Lets the periodic sync read while the app is closed (Android 15+ or a recent Health Connect app). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <!-- Lets us detect whether the Health Connect app is installed. -->
     <queries>

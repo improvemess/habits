@@ -40,6 +40,7 @@ import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.ThemeSwitcher.Companion.THEME_DARK
 import org.isoron.uhabits.core.utils.MidnightTimer
 import org.isoron.uhabits.database.AutoBackup
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
@@ -108,6 +109,12 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         screen.showCheatDayNoticeIfNeeded()
         rootView.postInvalidate()
         midnightTimer.onResume()
+
+        // Without the background read permission Health Connect only answers while the app is in
+        // the foreground: sync linked habits whenever the list is shown (it is cheap, see #235).
+        if (appComponent.habitList.any { it.healthConnectDataType != null }) {
+            HealthConnectSyncWork.syncNow(this)
+        }
 
         if (appComponent.reminderScheduler.hasHabitsWithReminders()) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {

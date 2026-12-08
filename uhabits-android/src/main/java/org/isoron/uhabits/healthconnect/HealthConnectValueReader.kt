@@ -36,7 +36,7 @@ interface HealthConnectValueReader {
     suspend fun hasPermission(type: HealthConnectDataType): Boolean
 
     /**
-     * The aggregated value of [type] on [date] (a device-local calendar day), or null if
+     * The aggregated value of [type] for the habit day [date] (its [window]), or null if
      * Health Connect has no data for that day. Steps as a plain count, sleep duration in minutes.
      */
     suspend fun read(type: HealthConnectDataType, date: LocalDate): Double?
