@@ -26,6 +26,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.NumericalHabitType
+import org.isoron.uhabits.core.models.UnitKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -163,6 +164,25 @@ class HealthConnectSyncTest : BaseAndroidJVMTest() {
         sync().sync()
 
         assertEquals(445_000, habit.valueOn(getToday()))
+    }
+
+    @Test
+    fun switchesSleepDurationHabitsToTheDurationUnit() = runTest {
+        habit.healthConnectDataType = HealthConnectDataType.SLEEP_DURATION
+        habit.unit = "min"
+        reader.grantedPermissions.add(HealthConnectDataType.SLEEP_DURATION)
+
+        sync().sync()
+
+        assertEquals(UnitKind.DURATION, habit.unitKind)
+        assertEquals("", habit.unit)
+    }
+
+    @Test
+    fun leavesStepsHabitsOnTheirOwnUnit() = runTest {
+        sync().sync()
+
+        assertEquals(UnitKind.OWN, habit.unitKind)
     }
 
     @Test
