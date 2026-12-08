@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.0](https://github.com/improvemess/habits/compare/v3.3.1...v3.4.0) (2026-12-08)
+
+* **release:** dev → main ([#287](https://github.com/improvemess/habits/issues/287)) ([ed7ef35](https://github.com/improvemess/habits/commit/ed7ef3512b8abd881f6c31a8d1de3d17d2ecc9ad))
+* **release:** merge main into dev ([c0cad19](https://github.com/improvemess/habits/commit/c0cad197eae87e678295d69c2c2fe5a2607a4c01))
+
+### Features
+
+* require an explicit unit type for new measurable habits ([#266](https://github.com/improvemess/habits/issues/266)) ([#281](https://github.com/improvemess/habits/issues/281)) ([0f5e025](https://github.com/improvemess/habits/commit/0f5e025efdca3785a094b9afad9172d4cfa4b067))
+
 ## [3.3.1](https://github.com/improvemess/habits/compare/v3.3.0...v3.3.1) (2026-12-08)
 
 * **release:** dev → main ([#283](https://github.com/improvemess/habits/issues/283)) ([c3867f6](https://github.com/improvemess/habits/commit/c3867f62b77c8cb934dff912aa8457ab23ed793a))
