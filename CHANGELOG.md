@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.3.0](https://github.com/improvemess/habits/compare/v3.2.0...v3.3.0) (2026-12-08)
+
+* **release:** dev → main ([#277](https://github.com/improvemess/habits/issues/277)) ([7b66bbc](https://github.com/improvemess/habits/commit/7b66bbcf1633ab9889aa38c986829c502dfb4823))
+* **release:** merge main into dev ([613b961](https://github.com/improvemess/habits/commit/613b961dfe8a9a3c126f14ffc049cbae95a6c64d))
+
+### Features
+
+* mark required fields in the habit editor with an asterisk ([#270](https://github.com/improvemess/habits/issues/270)) ([#276](https://github.com/improvemess/habits/issues/276)) ([80747f1](https://github.com/improvemess/habits/commit/80747f192618ab0379866485609dbeeea454d1bb))
+* render the second z of "zz" raised and fix the Track progression hint ([#265](https://github.com/improvemess/habits/issues/265), [#267](https://github.com/improvemess/habits/issues/267)) ([#278](https://github.com/improvemess/habits/issues/278)) ([62b0c10](https://github.com/improvemess/habits/commit/62b0c1043a68f35323381d75f07c0de16237d306))
+
+### Bug Fixes
+
+* declare Health Connect's privacy-policy rationale activity so the permission prompt appears ([#282](https://github.com/improvemess/habits/issues/282)) ([f370a2b](https://github.com/improvemess/habits/commit/f370a2b84bae48c95ebac1114d37ffb8cdba6a77)), references [#236](https://github.com/improvemess/habits/issues/236)
+
 ## [3.2.0](https://github.com/improvemess/habits/compare/v3.1.0...v3.2.0) (2026-12-08)
 
 * clean up Gradle repositories for F-Droid ([#109](https://github.com/improvemess/habits/issues/109)) ([#129](https://github.com/improvemess/habits/issues/129)) ([828aeb7](https://github.com/improvemess/habits/commit/828aeb7c7f65691f02fd849107d81b62ced1ee65))
