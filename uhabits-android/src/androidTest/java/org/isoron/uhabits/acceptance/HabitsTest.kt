@@ -239,7 +239,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         // Still in the editor, with the error on the picker
         verifyShowsScreen(EDIT_HABIT)
         Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker))
-            .check(ViewAssertions.matches(ViewMatchers.hasErrorText("Cannot be blank")))
+            .check { view, _ -> org.junit.Assert.assertEquals("Cannot be blank", (view as android.widget.TextView).error?.toString()) }
         pickOwnUnit()
         clickSave()
         verifyShowsScreen(LIST_HABITS)
