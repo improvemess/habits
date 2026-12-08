@@ -34,6 +34,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickHealthConnectSource
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps
@@ -96,6 +97,7 @@ class HealthConnectSourceTest : BaseUserInterfaceTest() {
         ListHabitsSteps.clickMenu(ListHabitsSteps.MenuItem.ADD)
         chooseMeasurableHabitToBuild()
         typeName("Run")
+        pickOwnUnit()
         typeTarget("5")
         Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker))
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.source_manual)))

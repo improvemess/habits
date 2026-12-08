@@ -119,7 +119,9 @@ class EditHabitActivity : AppCompatActivity() {
     var intervalMode = IntervalMode.NONE
     var countDays = false
     var recordOnly = false
-    var unitKind = UnitKind.OWN
+
+    /** `null` = not chosen yet: a new measurable habit has to pick a unit kind explicitly (see #266). Editor only, never stored. */
+    var unitKind: UnitKind? = null
     var streakUnit: StreakUnit? = null
     var showStreak = true
 
@@ -245,7 +247,7 @@ class EditHabitActivity : AppCompatActivity() {
             intervalMode = IntervalMode.fromId(state.getInt("intervalMode"))
             countDays = state.getBoolean("countDays")
             recordOnly = state.getBoolean("recordOnly")
-            unitKind = UnitKind.fromId(state.getInt("unitKind"))
+            unitKind = UnitKind.values().firstOrNull { it.id == state.getInt("unitKind", -1) }
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             showStreak = state.getBoolean("showStreak", true)
             cheatDayLevel = CheatDayLevel.fromId(state.getInt("cheatDayLevel", CheatDayOverrides.FOLLOW_GLOBAL_ID))
@@ -533,7 +535,7 @@ class EditHabitActivity : AppCompatActivity() {
             habit.recordOnly = false
             habit.healthConnectDataType = null
         } else if (habitType == HabitType.NUMERICAL) {
-            habit.unitKind = unitKind
+            habit.unitKind = unitKind ?: UnitKind.OWN
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
             if (!habit.recordOnly) habit.targetType = targetType
             habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
@@ -642,6 +644,10 @@ class EditHabitActivity : AppCompatActivity() {
         var isValid = true
         if (binding.nameInput.text.isEmpty()) {
             binding.nameInput.error = getFormattedValidationError(R.string.validation_cannot_be_blank)
+            isValid = false
+        }
+        if (habitType == HabitType.NUMERICAL && unitKind == null) {
+            binding.unitKindPicker.error = getString(R.string.validation_cannot_be_blank)
             isValid = false
         }
         if (isTargetRequired()) {
@@ -942,8 +948,9 @@ class EditHabitActivity : AppCompatActivity() {
             return
         }
         val duration = unitKind == UnitKind.DURATION
-        binding.unitKindPicker.text = getString(if (duration) R.string.unit_kind_duration else R.string.unit_kind_own)
-        binding.unitOuterBox.visibility = if (duration) View.GONE else View.VISIBLE
+        binding.unitKindPicker.text = getString(when (unitKind) { UnitKind.DURATION -> R.string.unit_kind_duration; UnitKind.OWN -> R.string.unit_kind_own; null -> R.string.unit_kind_choose })
+        if (unitKind != null) binding.unitKindPicker.error = null
+        binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         binding.targetInput.visibility = if (duration) View.GONE else View.VISIBLE
         binding.targetDurationBox.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
@@ -1111,7 +1118,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("intervalMode", intervalMode.id)
             putBoolean("countDays", countDays)
             putBoolean("recordOnly", recordOnly)
-            putInt("unitKind", unitKind.id)
+            putInt("unitKind", unitKind?.id ?: -1)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putBoolean("showStreak", showStreak)
             putInt("cheatDayLevel", cheatDayLevel?.id ?: CheatDayOverrides.FOLLOW_GLOBAL_ID)

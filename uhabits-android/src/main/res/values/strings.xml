@@ -282,6 +282,7 @@
     <string name="calendar">Calendar</string>
     <string name="unit">Unit</string>
     <string name="unit_kind">Unit type</string>
+    <string name="unit_kind_choose">Choose unit type</string>
     <string name="unit_kind_own">Own unit</string>
     <string name="unit_kind_duration">Duration (h:mm)</string>
     <string name="source">Source</string>
