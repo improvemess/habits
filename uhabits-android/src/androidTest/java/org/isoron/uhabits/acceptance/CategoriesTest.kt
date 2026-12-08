@@ -26,6 +26,7 @@ import androidx.test.espresso.matcher.RootMatchers
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
@@ -108,20 +109,21 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
     }
 
-    /** The header check mark is derived from the habits and follows them; it cannot be tapped (see #199). */
+    /** The streak in the category row is derived from the habits and follows them; it cannot be tapped (see #199, #261). */
     @Test
-    fun shouldShowTheDerivedCheckMarkAndStreakInTheHeader() {
+    fun shouldShowTheDerivedStreakInTheCategoryRow() {
         launchApp()
         createHabitInCategory("Run", "Health", create = true)
 
-        // Not done yet: the check mark is dimmed
-        Espresso.onView(ViewMatchers.withContentDescription(R.string.category_open_today))
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        val streak = ViewMatchers.withContentDescription(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.category_streak, 1)
+        )
+        // Nothing done yet: no streak
+        Espresso.onView(streak).check(ViewAssertions.doesNotExist())
 
         toggleCheckmarks("Run", 1)
 
-        Espresso.onView(ViewMatchers.withContentDescription(R.string.category_done_today))
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        Espresso.onView(streak).check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
     }
 
     /** Tap collapses the habits of a header and expands them again (see #198). */

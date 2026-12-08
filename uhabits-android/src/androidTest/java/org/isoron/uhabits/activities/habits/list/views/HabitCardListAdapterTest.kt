@@ -94,28 +94,22 @@ class HabitCardListAdapterTest : BaseAndroidTest() {
         assertThat(adapter.habitAt(2)?.id, equalTo(2L))
     }
 
+    /** The days of a category are shown inline in its own row, there is no separate history row (see #261). */
     @Test
-    fun testSetState_expandedCategoryHasAReadOnlyHistoryRowUnderItsHeader() {
+    fun testSetState_categoryShowsItsHistoryInItsOwnRow() {
         val adapter = HabitCardListAdapter(habitList, prefs)
         val days = listOf(CategoryDay.DONE, CategoryDay.MISSED, CategoryDay.NEUTRAL)
-        val progress = CategoryProgressResult(days, 1)
-        val withHistory = health.copy(progress = progress)
+        val withHistory = health.copy(progress = CategoryProgressResult(days, 1))
         adapter.setState(state(listOf(card(1L, 1L), card(2L, 2L)), listOf(withHistory, work.copy(collapsed = true))))
 
-        // Health header / history / habit 1 / Work header (collapsed: no history)
-        assertThat(adapter.itemCount, equalTo(4))
+        // Health header / habit 1 / Work header (collapsed)
+        assertThat(adapter.itemCount, equalTo(3))
         assertThat(adapter.getItemViewType(0), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
-        assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_HISTORY))
-        assertThat(adapter.habitAt(1), nullValue())
-        assertThat(adapter.categoryAt(1), nullValue())
-        assertThat(adapter.habitAt(2)?.id, equalTo(1L))
-        assertThat(adapter.getItemViewType(3), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
+        assertThat(adapter.getItemViewType(1), equalTo(HabitCardListAdapter.VIEW_TYPE_HABIT))
+        assertThat(adapter.getItemViewType(2), equalTo(HabitCardListAdapter.VIEW_TYPE_CATEGORY))
+        assertThat(adapter.habitAt(1)?.id, equalTo(1L))
         val ids = (0 until adapter.itemCount).map { adapter.getItemId(it) }
         assertThat(ids.toSet().size, equalTo(ids.size))
-
-        // Tapping a history row never selects anything
-        adapter.toggleSelection(1)
-        assertThat(adapter.isSelectionEmpty, equalTo(true))
     }
 
     @Test
