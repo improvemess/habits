@@ -218,6 +218,24 @@ class HabitCardListAdapter(
     val isSortable: Boolean
         get() = state?.isSortable == true
 
+    /**
+     * Where the row sits in the card of its category (see #280): the header is the top, the last
+     * habit of the category the bottom. Habits without a category, and a collapsed header, are
+     * cards of their own.
+     */
+    fun shapeAt(position: Int): RowShape {
+        val row = rows[position]
+        val next = rows.getOrNull(position + 1)
+        return when (row) {
+            is Row.Category -> if (next is Row.Habit && next.categoryId == row.id - CATEGORY_ID_BASE) RowShape.TOP else RowShape.SINGLE
+            is Row.Habit -> when {
+                row.categoryId == null -> RowShape.SINGLE
+                next is Row.Habit && next.categoryId == row.categoryId -> RowShape.MIDDLE
+                else -> RowShape.BOTTOM
+            }
+        }
+    }
+
     override fun onBindViewHolder(
         holder: RecyclerView.ViewHolder,
         position: Int
@@ -229,14 +247,14 @@ class HabitCardListAdapter(
                 val isSelected = selected.contains(row.card.id)
                 listView!!.bindCardView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.card, isSelected, st.checkmarkCount, st.showStreak)
+                    HabitCardViewState(row.card, isSelected, st.checkmarkCount, st.showStreak, shape = shapeAt(position))
                 )
             }
             is Row.Category -> {
                 val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE)
                 listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category)
+                    HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
                 )
             }
         }
