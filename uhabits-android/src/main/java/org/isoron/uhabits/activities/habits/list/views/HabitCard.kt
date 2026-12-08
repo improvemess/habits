@@ -181,8 +181,7 @@ class HabitCardView(
             unitLabel = context.getString(R.string.streak_unit_days_short)
             isActive = category.streakDone
             contentDescription = context.getString(R.string.category_streak, category.streak)
-            // The slot stays reserved, so that the names stay aligned
-            visibility = if (category.streak > 0) View.VISIBLE else View.INVISIBLE
+            visibility = if (category.streak > 0) View.VISIBLE else View.GONE
         }
         // The days of a category are derived, so there is never an amount to enter
         checkmarkPanel.visibility = View.VISIBLE
@@ -255,7 +254,7 @@ class HabitCardView(
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = context.getString(R.string.add_habit_to_category)
             visibility = GONE
-            layoutParams = LinearLayout.LayoutParams(dp(40f).toInt(), dp(40f).toInt()).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(32f).toInt(), dp(40f).toInt()).apply {
                 gravity = Gravity.CENTER
             }
             setOnClickListener { onAddClick() }

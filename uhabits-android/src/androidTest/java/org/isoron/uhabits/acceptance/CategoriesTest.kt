@@ -27,6 +27,7 @@ import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matchers
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
@@ -88,7 +89,12 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
 
         // The "+" at the right edge of the header opens the create flow with the category chosen
-        Espresso.onView(ViewMatchers.withContentDescription(R.string.add_habit_to_category))
+        Espresso.onView(
+            Matchers.allOf(
+                ViewMatchers.withContentDescription(R.string.add_habit_to_category),
+                ViewMatchers.isDisplayed()
+            )
+        )
             .perform(ViewActions.click())
         chooseYesOrNoHabitToBuild()
         verifyShowsScreen(EDIT_HABIT)
