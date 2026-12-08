@@ -841,11 +841,16 @@ class EditHabitActivity : AppCompatActivity() {
             isTimeOfDay = isTime,
             midnightDelayHours = delay,
             accent = androidColor,
+            // Duration and time-of-day targets keep their own fields in the editor
+            target = binding.targetInput.text.toString().takeIf { habitType == HabitType.NUMERICAL && !isDurationHabit() },
+            targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
     }
 
-    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?) {
+    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
+        // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
+        if (target != null) binding.targetInput.setText(target)
         val targetEntered = if (unitKind == UnitKind.DURATION) {
             !binding.targetHours.text.isNullOrBlank() || !binding.targetMinutes.text.isNullOrBlank()
         } else {

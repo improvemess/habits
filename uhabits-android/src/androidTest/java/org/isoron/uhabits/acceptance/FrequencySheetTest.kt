@@ -15,6 +15,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.applyFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openFrequencySheet
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.junit.Test
@@ -100,5 +101,42 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         applyFrequency()
         Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
             .check(ViewAssertions.matches(ViewMatchers.withText(org.hamcrest.Matchers.containsString("5"))))
+    }
+
+    @Test
+    fun shouldEditTheTargetInTheFrequencySheet() {
+        startMeasurable()
+        typeTarget("5")
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionSum)).perform(ViewActions.click())
+        // The sheet starts with the target of the editor
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleTarget))
+            .check(ViewAssertions.matches(ViewMatchers.withText("5")))
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleTarget))
+            .perform(ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
+        applyFrequency()
+        Espresso.onView(ViewMatchers.withId(R.id.targetInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("8")))
+    }
+
+    @Test
+    fun shouldNotOfferTheTargetWithoutOne() {
+        startMeasurable()
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.click())
+        missing(R.id.scheduleTarget)
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionWeekdays)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.schedulePlanWeekly)).perform(ViewActions.click())
+        missing(R.id.scheduleTarget)
+        Espresso.onView(ViewMatchers.withId(R.id.schedulePlanSame)).perform(ViewActions.click())
+        exists(R.id.scheduleTarget)
+    }
+
+    @Test
+    fun shouldNotOfferTheTargetToAYesNoHabit() {
+        startYesNo()
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionDays)).perform(ViewActions.click())
+        missing(R.id.scheduleTarget)
     }
 }

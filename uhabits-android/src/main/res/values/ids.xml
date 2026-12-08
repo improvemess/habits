@@ -9,6 +9,7 @@
     <item name="scheduleOptionWeekdays" type="id" />
     <item name="scheduleOptionRecordOnly" type="id" />
     <item name="scheduleCount" type="id" />
+    <item name="scheduleTarget" type="id" />
     <item name="schedulePeriodCount" type="id" />
     <item name="scheduleUnit" type="id" />
     <item name="scheduleRolling" type="id" />
