@@ -78,6 +78,7 @@ import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsSelectionMenuBehavior
 import org.isoron.uhabits.core.utils.MidnightTimer
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.homeassistant.HomeAssistantPreferences
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
@@ -527,6 +528,12 @@ class ListHabitsScreen(
                     ImportDataTask.SUCCESS -> {
                         // Old cheat day uses are not announced after an import or restore (see #210)
                         preferences.cheatDayNotifiedUntil = getToday().minus(1)
+                        // A restored backup can carry Health Connect links (see #237): start their sync now,
+                        // not only at the next app start. The sync never overwrites an existing entry.
+                        if (allHabits.any { it.healthConnectDataType != null }) {
+                            HealthConnectSyncWork.schedulePeriodicSync(activity)
+                            HealthConnectSyncWork.syncNow(activity)
+                        }
                         refresh()
                         activity.showMessage(activity.resources.getString(R.string.habits_imported))
                     }
