@@ -46,18 +46,6 @@ open class MemoryHabitList : HabitList {
             resort()
         }
 
-    private val categoryComparator: Comparator<Habit> = Comparator { h1, h2 ->
-        val c1 = h1.categories.firstOrNull()
-        val c2 = h2.categories.firstOrNull()
-        when {
-            c1 == null && c2 == null -> 0
-            c1 == null -> -1
-            c2 == null -> 1
-            c1.position != c2.position -> c1.position.compareTo(c2.position)
-            else -> c1.name.lowercase().compareTo(c2.name.lowercase())
-        }
-    }
-
     private var comparator: Comparator<Habit>? =
         getComposedComparatorByOrder(primaryOrder, secondaryOrder)
     private var parent: MemoryHabitList? = null
@@ -128,10 +116,6 @@ open class MemoryHabitList : HabitList {
         secondOrder: Order?
     ): Comparator<Habit> {
         return Comparator { h1: Habit, h2: Habit ->
-            val categoryResult = categoryComparator.compare(h1, h2)
-            if (categoryResult != 0) {
-                return@Comparator categoryResult
-            }
             val firstResult = getComparatorByOrder(firstOrder).compare(h1, h2)
             if (firstResult != 0 || secondOrder == null) {
                 return@Comparator firstResult

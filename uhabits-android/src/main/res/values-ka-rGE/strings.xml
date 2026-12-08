@@ -18,7 +18,7 @@
   ~ with this program. If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Loop — ჩვევების ტრეკერი</string>
+    <string name="app_name">Improvemess Habits</string>
     <string name="main_activity_title">ჩვევები</string>
     <string name="action_settings">პარამეტრები</string>
     <string name="edit">რედაქტირება</string>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Views of the frequency sheet, found by the acceptance tests (see #171) -->
+    <item name="scheduleOptionDaily" type="id" />
+    <item name="scheduleOptionDays" type="id" />
+    <item name="scheduleOptionSum" type="id" />
+    <item name="scheduleOptionTargetDays" type="id" />
+    <item name="scheduleOptionInterval" type="id" />
+    <item name="scheduleOptionWeekdays" type="id" />
+    <item name="scheduleOptionRecordOnly" type="id" />
+    <item name="scheduleCount" type="id" />
+    <item name="scheduleTarget" type="id" />
+    <item name="schedulePeriodCount" type="id" />
+    <item name="scheduleUnit" type="id" />
+    <item name="scheduleRolling" type="id" />
+    <item name="scheduleCalendar" type="id" />
+    <item name="scheduleFromLast" type="id" />
+    <item name="schedulePlanSame" type="id" />
+    <item name="schedulePlanWeekly" type="id" />
+    <item name="schedulePlanMonday" type="id" />
+    <item name="scheduleApply" type="id" />
+    <item name="scheduleCancel" type="id" />
+</resources>

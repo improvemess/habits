@@ -213,12 +213,57 @@ class CheatDaysTest : BaseUnitTest() {
 
     @Test
     fun testBridgedUnitsKeepEarlierUsesWhenTheStreakBreaksLater() {
-        // The miss on day 1 was bridged; the one on day 3 breaks the streak and is not bridged
+        // The miss on day 1 was bridged and a done day followed; the one on day 3 breaks the streak
         val r = eval("x.x.", CheatDayLevel.BALANCED)
         assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), r.bridged)
+    }
+
+    @Test
+    fun testBridgedUnitsAfterTheLastDoneUnitAreDroppedWhenTheStreakBreaks() {
+        // The start cheat day went to day 1, day 2 broke the streak: nothing was saved, nothing is marked
         val broken = eval("x..", CheatDayLevel.BALANCED)
         assertFalse(broken.alive)
-        assertEquals(listOf(BridgedUnit(LocalDate(1), LocalDate(1))), broken.bridged)
+        assertTrue(broken.bridged.isEmpty())
+        // Still alive: the cheat day on day 1 stays marked
+        assertEquals(1, eval("x.", CheatDayLevel.BALANCED).bridged.size)
+    }
+
+    @Test
+    fun testStartCheatDayIsGrantedAtCreation() {
+        // Created on day 0, nothing done yet: the start cheat day is already there
+        val fresh = CheatDayEvaluator.evaluate(emptyList(), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertTrue(fresh.alive)
+        assertEquals(1, fresh.cheatDays)
+        assertEquals(0, fresh.count)
+        // Day 0 is missed and uses it; ticking later does not grant a second one
+        val r = CheatDayEvaluator.evaluate(units(".x"), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertEquals(1, r.count)
+        assertEquals(0, r.cheatDays)
+        assertEquals(listOf(BridgedUnit(LocalDate(0), LocalDate(0))), r.bridged)
+        // Two misses after creation break the streak, a later tick starts a new one with a start cheat day
+        val again = CheatDayEvaluator.evaluate(units("..x"), StreakUnit.DAYS, LocalDate(0)) { CheatDayLevel.BALANCED }
+        assertEquals(1, again.count)
+        assertEquals(1, again.cheatDays)
+        assertTrue(again.bridged.isEmpty())
+    }
+
+    @Test
+    fun testHabitStreakStartsAtItsCreationDay() {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        habit.createdOn = today.minus(3)
+        habit.originalEntries.add(Entry(today.minus(3), Entry.YES_MANUAL))
+        habit.recompute()
+        // Done 3 days ago, missed 2 days ago and yesterday: the streak is broken, no cheat day, no marker
+        val r = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertFalse(r.alive)
+        assertEquals(0, r.cheatDays)
+        assertTrue(r.bridged.isEmpty())
+        // A habit without any entry yet already holds its start cheat day
+        val fresh = fixtures.createEmptyHabit()
+        fresh.createdOn = today
+        fresh.recompute()
+        assertEquals(1, CheatDayEvaluator.forHabit(fresh, CheatDayHistory(), today, DayOfWeek.MONDAY).cheatDays)
     }
 
     @Test
@@ -240,6 +285,39 @@ class CheatDaysTest : BaseUnitTest() {
         assertTrue(LocalDate(7) in r.bridged[0])
         assertTrue(LocalDate(13) in r.bridged[0])
         assertFalse(LocalDate(14) in r.bridged[0])
+    }
+
+    private fun weeks(missing: Int, level: CheatDayLevel = CheatDayLevel.RELAXED): CheatDayResult {
+        val empty = (7..13).map { LocalDate(it) }
+        val units = listOf(
+            UnitOutcome(LocalDate(6), true, true, LocalDate(0)),
+            UnitOutcome(LocalDate(13), false, false, LocalDate(7), missing, empty),
+            UnitOutcome(LocalDate(20), true, true, LocalDate(14))
+        )
+        return CheatDayEvaluator.evaluate(units, StreakUnit.WEEKS) { level }
+    }
+
+    @Test
+    fun testMissingRepetitionsNeedOneCheatDayEach() {
+        // Relaxed starts with 2 cheat days: 2 missing repetitions use both, the streak survives
+        val r = weeks(missing = 2)
+        assertTrue(r.alive)
+        assertEquals(2, r.count)
+        // Only the replaced days are marked, not every empty day of the week
+        assertEquals(listOf(LocalDate(7), LocalDate(8)), r.bridged[0].days)
+        assertTrue(LocalDate(8) in r.bridged[0])
+        assertFalse(LocalDate(9) in r.bridged[0])
+    }
+
+    @Test
+    fun testNotEnoughCheatDaysBreakTheStreakAndUseNone() {
+        // Balanced has 1 cheat day, 2 repetitions are missing: the week counts as missed
+        val r = weeks(missing = 2, level = CheatDayLevel.BALANCED)
+        assertTrue(r.alive) // the later done week starts a new streak
+        assertEquals(1, r.count)
+        assertTrue(r.bridged.isEmpty())
+        // The cheat day of the new streak is untouched
+        assertEquals(1, r.cheatDays)
     }
 
     @Test
@@ -299,5 +377,186 @@ class CheatDaysTest : BaseUnitTest() {
         val strict = CheatDayHistory().changedFrom(today.minus(30), CheatDayLevel.STRICT)
         val plain = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme(), strict).series
         assertEquals(0, plain.count { it == HistoryChart.Square.BRIDGED })
+    }
+
+    private fun habitWithMiss(missedDaysAgo: Int): Habit {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        for (i in 0..9) if (i != missedDaysAgo) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testNoticeListsOnlyUsesAfterTheNotifiedDay() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        val all = CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30))
+        assertEquals(1, all.size)
+        assertEquals(listOf(BridgedUnit(today.minus(3), today.minus(3))), all[0].units)
+        // Already announced up to the day of the miss: nothing new
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(3)).isEmpty())
+        // Announced up to the day before: still new
+        assertEquals(1, CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(4)).size)
+    }
+
+    @Test
+    fun testNoticeNeverIncludesTodayAndSkipsStrict() {
+        val today = getToday()
+        val habit = fixtures.createEmptyHabit()
+        for (i in 1..9) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        // Today is still pending, so it is never bridged
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+        val strict = CheatDayHistory().changedFrom(today.minus(30), CheatDayLevel.STRICT)
+        assertTrue(CheatDayNotices.newUses(listOf(habitWithMiss(3)), strict, today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testNoticeGroupsSeveralHabits() {
+        val today = getToday()
+        val uses = CheatDayNotices.newUses(
+            listOf(habitWithMiss(3), habitWithMiss(5)),
+            CheatDayHistory(),
+            today,
+            DayOfWeek.MONDAY,
+            today.minus(30)
+        )
+        assertEquals(2, uses.size)
+    }
+
+    @Test
+    fun testNoticeForAWeekCoversTheWholeUnit() {
+        val habit = fixtures.createEmptyHabit()
+        habit.frequency = Frequency(1, 7)
+        habit.streakUnit = StreakUnit.WEEKS
+        val today = getToday()
+        habit.originalEntries.add(Entry(today.minus(21), Entry.YES_MANUAL))
+        habit.originalEntries.add(Entry(today.minus(7), Entry.YES_MANUAL))
+        habit.recompute()
+        val uses = CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30))
+        assertEquals(1, uses.size)
+        assertEquals(6, uses[0].units[0].start.daysUntil(uses[0].units[0].end))
+    }
+
+    /** A measurable habit that only records values has no streak (see #166, #226). */
+    private fun recordOnlyHabit(): Habit {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.recordOnly = true
+        val today = getToday()
+        for (i in 0..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), 5_000))
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testHabitWithoutStreakNeverUsesCheatDays() {
+        val habit = recordOnlyHabit()
+        assertFalse(habit.hasStreak)
+        val result = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), getToday(), DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(result.used)
+        assertEquals(0, result.cheatDays)
+        assertFalse(result.atRisk)
+    }
+
+    @Test
+    fun testHabitWithStreakHiddenHasNoStreakAndNoCheatDays() {
+        val habit = fixtures.createEmptyHabit()
+        assertTrue(habit.hasStreak)
+        habit.showStreak = false
+        assertFalse(habit.hasStreak)
+        assertTrue(habit.hasTarget)
+        assertFalse(ListHabitsPresenter.cardState(habit, 1, 6).hasStreak)
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+    }
+
+    @Test
+    fun testHabitWithoutStreakHasNoCardMarkersOrNotice() {
+        val habit = recordOnlyHabit()
+        val today = getToday()
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+        assertTrue(ListHabitsPresenter.cardState(habit, 1, 6).bridged.isEmpty())
+        val series = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme()).series
+        assertEquals(0, series.count { it == HistoryChart.Square.BRIDGED })
+        assertTrue(CheatDayNotices.newUses(listOf(recordOnlyHabit()), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testStrictHidesEvenOlderMarkers() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Balanced back then (the miss was bridged), Strict since yesterday
+        val history = CheatDayHistory().changedFrom(today.minus(1), CheatDayLevel.STRICT)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        val result = CheatDayEvaluator.forHabit(habit, history, today, DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(result.used)
+        assertTrue(ListHabitsPresenter.cardState(habit, 1, 6, cheatDayHistory = history).bridged.isEmpty())
+        val series = HistoryCardPresenter.buildState(habit, DayOfWeek.MONDAY, LightTheme(), history).series
+        assertEquals(0, series.count { it == HistoryChart.Square.BRIDGED })
+        assertTrue(CheatDayNotices.newUses(listOf(habit), history, today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testHabitLevelOverridesTheGlobalLevel() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Global Balanced bridges the miss, the habit's own Strict does not and hides the card
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(100), CheatDayLevel.STRICT)
+        val result = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertTrue(result.bridged.isEmpty())
+        assertFalse(CheatDaysCardPresenter.buildState(habit, CheatDayHistory(), DayOfWeek.MONDAY, LightTheme()).visible)
+        assertTrue(CheatDayNotices.newUses(listOf(habit), CheatDayHistory(), today, DayOfWeek.MONDAY, today.minus(30)).isEmpty())
+    }
+
+    @Test
+    fun testHabitCanBeRelaxedWhileGlobalIsStrict() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        val global = CheatDayHistory().changedFrom(today.minus(100), CheatDayLevel.STRICT)
+        assertTrue(CheatDayEvaluator.forHabit(habit, global, today, DayOfWeek.MONDAY).bridged.isEmpty())
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(100), CheatDayLevel.RELAXED)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, global, today, DayOfWeek.MONDAY).bridged.size)
+        val card = CheatDaysCardPresenter.buildState(habit, global, DayOfWeek.MONDAY, LightTheme())
+        assertTrue(card.visible)
+        assertEquals(CheatDayLevel.RELAXED.cap, card.cap)
+    }
+
+    @Test
+    fun testOverrideChangeIsNeverRetroactive() {
+        val today = getToday()
+        val habit = habitWithMiss(3)
+        // Relaxed only from yesterday on: the miss three days ago was still judged by the global Balanced level
+        habit.cheatDayOverrides = CheatDayOverrides().changedFrom(today.minus(1), CheatDayLevel.RELAXED)
+        assertEquals(1, CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY).bridged.size)
+        val overrides = habit.cheatDayOverrides
+        assertEquals(null, overrides.overrideOn(today.minus(2)))
+        assertEquals(CheatDayLevel.RELAXED, overrides.overrideOn(today))
+    }
+
+    @Test
+    fun testOverridesFollowGlobalAgain() {
+        val today = getToday()
+        val strict = CheatDayOverrides().changedFrom(today.minus(10), CheatDayLevel.STRICT)
+        val following = strict.changedFrom(today.minus(5), null)
+        assertEquals(CheatDayLevel.STRICT, following.overrideOn(today.minus(7)))
+        assertEquals(null, following.overrideOn(today))
+        assertEquals(null, following.current)
+        // Choosing the same as before records no change, and following from the start records nothing
+        assertEquals(strict, strict.changedFrom(today.minus(2), CheatDayLevel.STRICT))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides().changedFrom(today, null))
+    }
+
+    @Test
+    fun testOverridesEncodeAndDecode() {
+        val overrides = CheatDayOverrides(
+            listOf(CheatDayChange(LocalDate(9000), CheatDayLevel.RELAXED.id), CheatDayChange(LocalDate(9010), CheatDayOverrides.FOLLOW_GLOBAL_ID))
+        )
+        assertEquals(overrides, CheatDayOverrides.decode(overrides.encode()))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(""))
+        assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(null))
+        assertEquals("", CheatDayOverrides().encode())
     }
 }

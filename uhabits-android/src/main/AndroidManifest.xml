@@ -26,6 +26,17 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Health Connect: read steps and sleep data to fill in habits automatically (optional, off by default). -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <!-- Lets the periodic sync read while the app is closed (Android 15+ or a recent Health Connect app). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
+    <!-- Lets us detect whether the Health Connect app is installed. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
     <application
         android:name=".HabitsApplication"
         android:allowBackup="true"
@@ -98,6 +109,15 @@
 
         <activity
             android:name=".widgets.activities.BooleanHabitPickerDialog"
+            android:exported="true"
+            android:theme="@style/Theme.AppCompat.Light.Dialog.Alert">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widgets.activities.ScoreHabitPickerDialog"
             android:exported="true"
             android:theme="@style/Theme.AppCompat.Light.Dialog.Alert">
             <intent-filter>

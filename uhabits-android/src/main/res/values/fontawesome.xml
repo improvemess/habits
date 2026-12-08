@@ -22,6 +22,7 @@
     <string translatable="false" name="fa_star_half_o">&#xf5c0;</string>
 	<string translatable="false" name="fa_arrow_circle_up">&#xf0aa;</string>
 	<string translatable="false" name="fa_arrow_circle_down">&#xf0ab;</string>
+	<string translatable="false" name="fa_arrows_v">&#xf07d;</string>
 	<string translatable="false" name="fa_check">&#xf00c;</string>
 	<string translatable="false" name="fa_times">&#xf00d;</string>
 	<string translatable="false" name="fa_skipped">&#xf068;</string>

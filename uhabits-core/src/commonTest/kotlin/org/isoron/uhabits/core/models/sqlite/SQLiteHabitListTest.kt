@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.models.sqlite
 import dev.mokkery.mock
 import dev.mokkery.verify
 import kotlinx.coroutines.test.runTest
+import org.isoron.platform.io.Database
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.database.HabitRepository
@@ -49,9 +50,10 @@ class SQLiteHabitListTest : BaseUnitTest() {
     private lateinit var habitsArray: ArrayList<Habit>
     private lateinit var activeHabits: HabitList
     private lateinit var reminderHabits: HabitList
+    private lateinit var db: Database
 
     private suspend fun initDb() {
-        val db = buildMemoryDatabase()
+        db = buildMemoryDatabase()
         modelFactory = SQLModelFactory(db)
         habitList = SQLiteHabitList(modelFactory)
         fixtures = HabitFixtures(modelFactory, habitList)
@@ -85,6 +87,8 @@ class SQLiteHabitListTest : BaseUnitTest() {
             block()
         } finally {
             habitList.observable.removeListener(listener)
+            // sql.js keeps every open database in one WebAssembly heap; close it, or later tests run out of memory
+            db.close()
         }
     }
 
@@ -318,15 +322,19 @@ class SQLiteHabitListTest : BaseUnitTest() {
     }
 
     @Test
-    fun testRecordOnly_isPersistedAndRestored() = dbTest {
+    fun testRecordOnlyAndTrackProgression_arePersistedAndRestored() = dbTest {
         val habit = habitsArray[2]
+        assertEquals(0, repository.findAll().first { it.id == habit.id }.trackProgression)
         habit.recordOnly = true
+        habit.trackProgression = true
         habitList.update(habit)
         val data = repository.findAll().first { it.id == habit.id }
         assertEquals(1, data.recordOnly)
+        assertEquals(1, data.trackProgression)
         val restored = modelFactory.buildHabit()
         SQLiteHabitList.copyTo(data, restored)
         assertTrue(restored.recordOnly)
+        assertTrue(restored.trackProgression)
     }
 
     @Test

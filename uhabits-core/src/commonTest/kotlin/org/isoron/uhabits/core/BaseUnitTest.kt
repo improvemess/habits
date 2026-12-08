@@ -35,6 +35,7 @@ import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.test.HabitFixtures
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 
 open class BaseUnitTest {
@@ -66,6 +67,14 @@ open class BaseUnitTest {
         commandRunner = CommandRunner(taskRunner)
     }
 
+    // sql.js keeps every open database in one WebAssembly heap; databases that a test forgot to close
+    // would add up and let later tests run out of memory, so they are closed here.
+    @AfterTest
+    fun closeDatabases() {
+        openedDatabases.forEach { runCatching { it.close() } }
+        openedDatabases.clear()
+    }
+
     protected suspend fun createTempDir(): UserFile {
         val dir = fileOpener.openUserFile("test-temp-dir-${tempFileCounter++}")
         dir.mkdirs()
@@ -81,14 +90,17 @@ open class BaseUnitTest {
 
     protected suspend fun openDatabaseResource(resourcePath: String): Database {
         val tempFile = copyResourceToTempFile(resourcePath)
-        return databaseOpener().open(tempFile.pathString)
+        return databaseOpener().open(tempFile.pathString).also { openedDatabases.add(it) }
     }
 
     companion object {
         private var tempFileCounter = 0
 
+        /** Databases opened by the tests, closed after each test (see [closeDatabases]). */
+        private val openedDatabases = mutableListOf<Database>()
+
         suspend fun buildMemoryDatabase(): Database {
-            return TestDatabaseHelper.createEmptyDatabase()
+            return TestDatabaseHelper.createEmptyDatabase().also { openedDatabases.add(it) }
         }
     }
 }

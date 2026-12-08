@@ -69,6 +69,13 @@
                 app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_cheat_day_notice"
+                android:summary="@string/pref_cheat_day_notice_description"
+                android:title="@string/pref_cheat_day_notice_title"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
                 android:defaultValue="false"
                 android:key="pref_pure_black"
                 android:summary="@string/pure_black_description"
@@ -120,6 +127,24 @@
                 android:key="reminderCustomize"
                 android:summary="@string/customize_notification_summary"
                 android:title="@string/customize_notification"
+                app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+            android:key="healthConnectCategory"
+            android:title="@string/health_connect_category">
+
+        <Preference
+                android:key="healthConnectStatus"
+                android:title="@string/health_connect_category"
+                android:selectable="false"
+                app:iconSpaceReserved="false" />
+
+        <Preference
+                android:key="healthConnectDisconnect"
+                android:summary="@string/health_connect_disconnect_summary"
+                android:title="@string/health_connect_disconnect"
                 app:iconSpaceReserved="false" />
 
     </PreferenceCategory>

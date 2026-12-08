@@ -21,16 +21,22 @@ package org.isoron.uhabits.activities.habits.list.views
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.models.CategoryDay
+import org.isoron.uhabits.core.models.CategoryProgressResult
+import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
+import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsSelectionMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsState
+import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.inject.ActivityScope
 import java.util.LinkedList
 
@@ -69,18 +75,20 @@ class HabitCardListAdapter(
 
     private var items: MutableList<HabitCardState> = mutableListOf()
     private var rows: MutableList<Row> = mutableListOf()
-    private val categoryIds = HashMap<String, Long>()
-    private var nextCategoryId = CATEGORY_ID_BASE
 
     companion object {
         const val VIEW_TYPE_HABIT = 0
         const val VIEW_TYPE_CATEGORY = 1
+        private const val HISTORY_CARD_ID = -1L
         private const val CATEGORY_ID_BASE = 1L shl 62
+
+        /** Row ids must be unique, also for the copies of a habit under several categories. */
+        private const val HABIT_ID_FACTOR = 1_000_003L
     }
 
     private var isDragging = false
 
-    private var draggedId: Long? = null
+    private var draggedRow: Row.Habit? = null
 
     private var dragMoved = false
 
@@ -103,48 +111,73 @@ class HabitCardListAdapter(
         items = state.items.toMutableList()
         val visibleIds = state.items.mapTo(mutableSetOf()) { it.id }
         selected.retainAll(visibleIds)
-        rows = buildRows(items).toMutableList()
+        rows = buildRows(items, state.categories).toMutableList()
         notifyDataSetChanged()
         observable.notifyListeners()
     }
 
-    private fun buildRows(habits: List<HabitCardState>): List<Row> {
+    /**
+     * Habits without a category come first, without a header. Then every category with habits
+     * gets a header, followed by its habits unless it is collapsed. A habit with several
+     * categories is listed under each of them (see #198); all copies show the same card, and
+     * their order follows the order of the habit list.
+     */
+    private fun buildRows(habits: List<HabitCardState>, headers: List<CategoryHeader>): List<Row> {
         if (habits.isEmpty()) return emptyList()
         val built = mutableListOf<Row>()
-        var lastHeader: String? = null
-        habits.forEach { card ->
-            val cat = card.category
-            if (cat.isNotBlank() && cat != lastHeader) {
-                built.add(Row.Category(categoryIdFor(cat), cat))
-                lastHeader = cat
+        habits.filter { it.categoryIds.isEmpty() }.forEach { built.add(Row.Habit(it, null)) }
+        headers.forEach { header ->
+            val members = habits.filter { header.id in it.categoryIds }
+            if (members.isEmpty()) return@forEach
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress, historyCard(header.progress)))
+            if (!header.collapsed) {
+                members.forEach { built.add(Row.Habit(it, header.id)) }
             }
-            built.add(Row.Habit(card))
         }
         return built
     }
 
-    private fun categoryIdFor(category: String): Long {
-        val existing = categoryIds[category]
-        if (existing != null) return existing
-        val id = nextCategoryId
-        nextCategoryId++
-        categoryIds[category] = id
-        return id
+    /**
+     * The history row under a category header (see #199): one day per column, shown like the check
+     * marks of a habit but read-only. A day without anything due is a gray "zz".
+     */
+    private fun historyCard(progress: CategoryProgressResult): HabitCardState {
+        val days = progress.history
+        return HabitCardState(
+            id = HISTORY_CARD_ID,
+            name = "",
+            color = PaletteColor(1),
+            unit = "",
+            isNumerical = false,
+            hasTarget = false,
+            hasStreak = false,
+            archived = true,
+            score = 0.0,
+            checkmarks = days.map {
+                when (it) {
+                    CategoryDay.DONE -> Entry.YES_MANUAL
+                    CategoryDay.MISSED -> Entry.NO
+                    CategoryDay.NEUTRAL -> Entry.SKIP
+                }
+            },
+            completed = days.map { it == CategoryDay.DONE },
+            notes = emptyList(),
+            zz = days.map { if (it == CategoryDay.NEUTRAL) ZzState.GRAY else ZzState.NONE },
+            category = ""
+        )
     }
 
     fun habitAt(position: Int): HabitCardState? {
         return when (val row = rows.getOrNull(position)) {
             is Row.Habit -> row.card
-            is Row.Category -> null
-            null -> null
+            is Row.Category, null -> null
         }
     }
 
     fun categoryAt(position: Int): String? {
         return when (val row = rows.getOrNull(position)) {
             is Row.Category -> row.title
-            is Row.Habit -> null
-            null -> null
+            is Row.Habit, null -> null
         }
     }
 
@@ -162,7 +195,7 @@ class HabitCardListAdapter(
 
     override fun getItemId(position: Int): Long {
         return when (val row = rows[position]) {
-            is Row.Habit -> row.card.id
+            is Row.Habit -> row.card.id * HABIT_ID_FACTOR + (row.categoryId ?: 0L)
             is Row.Category -> row.id
         }
     }
@@ -200,9 +233,11 @@ class HabitCardListAdapter(
                 )
             }
             is Row.Category -> {
-                val categoryView = (holder as CategoryViewHolder).itemView as CategoryView
-                categoryView.setState(CategoryViewState(row.title, showAdd = true))
-                listView!!.bindCategoryView(holder as CategoryViewHolder)
+                val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE)
+                listView!!.bindCategoryView(
+                    holder as HabitCardViewHolder,
+                    HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category)
+                )
             }
         }
     }
@@ -224,7 +259,7 @@ class HabitCardListAdapter(
         viewType: Int
     ): RecyclerView.ViewHolder {
         return when (viewType) {
-            VIEW_TYPE_CATEGORY -> CategoryViewHolder(CategoryView(parent.context))
+            VIEW_TYPE_CATEGORY -> HabitCardViewHolder(listView!!.createHabitCardView())
             else -> HabitCardViewHolder(listView!!.createHabitCardView())
         }
     }
@@ -296,7 +331,7 @@ class HabitCardListAdapter(
 
     fun onDragStart(position: Int) {
         isDragging = true
-        draggedId = (rows.getOrNull(position) as? Row.Habit)?.card?.id
+        draggedRow = rows.getOrNull(position) as? Row.Habit
         dragMoved = false
     }
 
@@ -309,17 +344,23 @@ class HabitCardListAdapter(
         notifyItemMoved(from, to)
     }
 
+    /**
+     * Where the dragged copy was dropped. A habit has one position in the habit list, shared by
+     * all its copies, so the new position is relative to a neighbor in the section it was dropped
+     * into. Dropping into a section the habit is not in moves it there (it leaves the section it
+     * was dragged out of, its other categories stay); dropping into one it is in only reorders it.
+     */
     fun onDragEnd(): ReorderDragResult? {
-        val id = draggedId
+        val dragged = draggedRow
         val moved = dragMoved
         isDragging = false
-        draggedId = null
+        draggedRow = null
         dragMoved = false
-        if (id == null) return null
+        if (dragged == null) return null
         if (!moved) return null
-        val habitCount = rows.count { it is Row.Habit }
-        if (habitCount < 2) return null
-        val k = rows.indexOfFirst { it is Row.Habit && it.card.id == id }
+        val id = dragged.card.id
+        if (rows.count { it is Row.Habit } < 2) return null
+        val k = rows.indexOfFirst { it === dragged }
         if (k < 0) return null
         var targetCategory = ""
         for (i in (k - 1) downTo 0) {
@@ -329,12 +370,14 @@ class HabitCardListAdapter(
                 break
             }
         }
-        val above = rows.getOrNull(k - 1)
-        val below = rows.getOrNull(k + 1)
+        val sourceCategory = state?.categories?.firstOrNull { it.id == dragged.categoryId }?.name ?: ""
+
+        val above = rows.getOrNull(k - 1) as? Row.Habit
+        val below = rows.getOrNull(k + 1) as? Row.Habit
         return when {
-            above is Row.Habit -> ReorderDragResult(id, above.card.id, false, targetCategory)
-            below is Row.Habit -> ReorderDragResult(id, below.card.id, true, targetCategory)
-            else -> ReorderDragResult(id, null, false, targetCategory)
+            above != null -> ReorderDragResult(id, above.card.id, false, targetCategory, sourceCategory)
+            below != null -> ReorderDragResult(id, below.card.id, true, targetCategory, sourceCategory)
+            else -> ReorderDragResult(id, null, false, targetCategory, sourceCategory)
         }
     }
 
@@ -346,15 +389,24 @@ class HabitCardListAdapter(
 }
 
 sealed class Row {
-    data class Habit(val card: HabitCardState) : Row()
-    data class Category(val id: Long, val title: String) : Row()
+    /** [categoryId]: the category whose section this copy is in; null for habits without one. */
+    data class Habit(val card: HabitCardState, val categoryId: Long?) : Row()
+
+    /** [history]: the derived days of the category, shown inline in its row (see #199, #261). */
+    data class Category(
+        val id: Long,
+        val title: String,
+        val collapsed: Boolean,
+        val progress: CategoryProgressResult,
+        val history: HabitCardState
+    ) : Row()
 }
 
 data class ReorderDragResult(
     val habitId: Long,
     val refId: Long?,
     val placeBefore: Boolean,
-    val targetCategory: String
+    val targetCategory: String,
+    /** The category the dragged copy was in; "" for a habit without one. */
+    val sourceCategory: String = ""
 )
-
-class CategoryViewHolder(itemView: CategoryView) : RecyclerView.ViewHolder(itemView)

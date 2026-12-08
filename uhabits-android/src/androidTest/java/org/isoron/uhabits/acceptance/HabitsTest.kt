@@ -42,8 +42,11 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysTextInSeque
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
@@ -92,6 +95,34 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
         verifyDisplaysText(testName)
         verifyDoesNotDisplayText("Build")
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldNotAcceptLineBreaksInTextFields() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickMenu(ADD)
+        verifyShowsScreen(SELECT_HABIT_TYPE)
+        chooseYesOrNoHabitToBuild()
+        verifyShowsScreen(EDIT_HABIT)
+
+        // Pasted text: line breaks become spaces
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
+        openMore()
+        Espresso.onView(ViewMatchers.withId(R.id.notesInput))
+            .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Line break")))
+        Espresso.onView(ViewMatchers.withId(R.id.notesInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("First Second")))
+
+        // Typing Enter does not insert a line break
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .perform(ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Typed")))
     }
 
     @Test
@@ -230,6 +261,47 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Track time")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplayGraphs()
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldHideStreakCardWhenStreakIsTurnedOffForHabit() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickText("Track time")
+        verifyShowsScreen(SHOW_HABIT)
+        // The card sits below the fold, so check its visibility state, not what is on screen
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Take a walk")
+        toggleShowStreak()
+        clickSave()
+        Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun shouldHideCheatDaysCardWhenHabitIsStrict() {
+        launchApp()
+        verifyShowsScreen(LIST_HABITS)
+        clickText("Track time")
+        verifyShowsScreen(SHOW_HABIT)
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Take a walk")
+        openCheatDaysPicker()
+        clickText("Strict")
+        clickSave()
+        // The card sits below the fold, so check its visibility state, not what is on screen
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+        // The choice is kept when the editor is opened again
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        verifyDisplaysText("Strict")
     }
 
     @Test

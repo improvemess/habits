@@ -24,6 +24,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.CheatDayEvaluator
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.Entry
@@ -152,7 +153,8 @@ class HistoryCardPresenter(
             allowUnknown = habit.isUnknownAllowedOn(date),
             timeOfDay = entry.timeOfDay,
             isDuration = habit.isDuration,
-            isTimeOfDay = habit.isTimeOfDay
+            isTimeOfDay = habit.isTimeOfDay,
+            amounts = entry.amounts
         ) { newValue: Double, newNotes: String, newTime: Int? ->
             var thousands = (newValue * 1000).roundToInt()
             if (habit.isTimeOfDay && thousands >= 0) {
@@ -251,6 +253,7 @@ class HistoryCardPresenter(
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
             isTimeOfDay: Boolean = false,
+            amounts: List<Amount> = emptyList(),
             callback: NumberPickerCallback
         )
 

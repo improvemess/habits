@@ -18,7 +18,7 @@
   ~ with this program. If not, see <http://www.gnu.org/licenses/>.
   -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Loop - Gewohnheiten Tracking</string>
+    <string name="app_name">Improvemess Habits</string>
     <string name="main_activity_title">Gewohnheiten</string>
     <string name="action_settings">Einstellungen</string>
     <string name="edit">Bearbeiten</string>
@@ -116,6 +116,8 @@
     <string name="time_at_latest">Spätestens</string>
     <string name="time_at_earliest">Frühestens</string>
     <string name="time_of_day_pick">Uhrzeit wählen</string>
+    <string name="amounts_logged">Erfasste Mengen</string>
+    <string name="amount_without_time">ohne Uhrzeit</string>
     <string name="time_of_day_midnight_hint">Zeiten nach Mitternacht zählen für den neuen Tag. Damit sie noch für den Vortag zählen, schalte in den Einstellungen &quot;Verlängere den Tag um ein paar Stunden nach Mitternacht&quot; ein (hier tippen).</string>
     <string name="create_time_of_day_body">Die Uhrzeit, zu der etwas passiert</string>
     <string name="create_time_of_day_example">z. B. bis 6:45 aufstehen, letzte Mahlzeit vor 20:00</string>
@@ -237,6 +239,12 @@
     <string name="category">Kategorie</string>
     <string name="category_new">Neue Kategorie</string>
     <string name="add_habit_to_category">Gewohnheit zu dieser Kategorie hinzufügen</string>
+    <string name="rename_category">Umbenennen</string>
+    <string name="move_category_up">Nach oben</string>
+    <string name="move_category_down">Nach unten</string>
+    <string name="delete_category_title">Kategorie &quot;%s&quot; löschen?</string>
+    <string name="delete_category_message">Nur die Kategorie wird entfernt. Ihre Gewohnheiten bleiben in der Liste.</string>
+    <string name="expand_category">Kategorie auf- oder zuklappen</string>
     <string name="filter">Filter</string>
     <string name="hide_completed">Erledigte verbergen</string>
     <string name="hide_entered" comment="&quot;Hide entered&quot; appears in place of &quot;hide completed&quot; if the user has enabled the question marks option. This option hides all habits that have any data entered, not just the ones that have been completed. This allows the user to hide habits that have already failed early in the day.">Eingegebenes ausblenden</string>
@@ -269,12 +277,42 @@
     <string name="duration_hours_hint">Stunden</string>
     <string name="duration_minutes_hint">Minuten</string>
     <string name="step_size">Schrittweite</string>
+    <string name="track_progression">Verlauf verfolgen</string>
+    <string name="track_progression_hint">Für Werte wie das Körpergewicht: schlägt den letzten Wert vor, und Tage ohne Eintrag zeigen zz statt 0</string>
     <string name="step_size_example">z.B. 200</string>
     <string name="counter_now_at">Jetzt: %1$s</string>
     <string name="undo">Rückgängig</string>
     <string name="target_type">Zieltyp</string>
+    <string name="weekly_plan">Wochenplan</string>
+    <string name="weekly_plan_off">Jeden Tag gleich</string>
+    <string name="weekly_plan_description">Ein anderes Ziel pro Wochentag. Ein leeres Feld bedeutet: Der Tag wird nicht bewertet, er zählt weder als erledigt noch als verpasst.</string>
+    <string name="apply">Übernehmen</string>
+    <string name="schedule_option_days">Eine Anzahl Tage pro Zeitraum</string>
+    <string name="schedule_option_sum">Summe pro Zeitraum</string>
+    <string name="schedule_option_limit">Limit pro Zeitraum</string>
+    <string name="schedule_option_target_days">Ziel an einigen Tagen erreicht</string>
+    <string name="schedule_option_interval">Alle paar Tage, Wochen oder Monate</string>
+    <string name="schedule_option_weekdays">An bestimmten Wochentagen</string>
+    <string name="schedule_option_record_only">Nur erfassen</string>
+    <string name="schedule_days_per">Tage pro</string>
+    <string name="schedule_per">pro</string>
+    <string name="schedule_every">Alle</string>
+    <string name="schedule_unit_days">Tage</string>
+    <string name="schedule_unit_weeks">Wochen</string>
+    <string name="schedule_unit_months">Monate</string>
+    <string name="schedule_unit_years">Jahre</string>
+    <string name="schedule_rolling">Gleitend</string>
+    <string name="schedule_plan_same">Jeden Tag gleich</string>
+    <string name="schedule_from_last_switch">Ab der letzten Erledigung zählen</string>
+    <string name="schedule_record_only_confirm_title">Nur erfassen?</string>
+    <string name="schedule_record_only_confirm_body">Eine Gewohnheit, die nur Werte erfasst, hat kein Ziel und keine Serie. Das eingegebene Ziel wird nicht verwendet.</string>
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
+    <string name="target_type_between">Zwischen</string>
+    <string name="target_from">Von</string>
+    <string name="target_upper">Bis</string>
+    <string name="example_target_upper">z.B. 5</string>
+    <string name="validation_upper_below_lower">Die Obergrenze darf nicht unter der Untergrenze liegen</string>
     <string name="count_days_frequency">In welchem Zeitraum</string>
     <string name="days_per_rolling_week">Tage pro rollierender Woche</string>
     <string name="days_per_calendar_week">Tage pro Kalenderwoche</string>
@@ -399,6 +437,7 @@
     <string name="pref_sharing_server_invalid">Das ist keine gültige Server-Adresse. Verwende https://, z. B. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">Der Server zum Teilen ist erreichbar (uhabits-server %1$s).</string>
     <string name="streak_unit">Streak-Einheit</string>
+    <string name="show_streak">Streak anzeigen</string>
     <string name="streak_unit_default">%s (Standard)</string>
     <string name="streak_unit_days">Tage</string>
     <string name="streak_unit_weeks">Wochen</string>
@@ -409,9 +448,13 @@
     <string name="cheat_days_strict">Streng</string>
     <string name="cheat_days_balanced">Ausgewogen</string>
     <string name="cheat_days_relaxed">Entspannt</string>
+    <string name="cheat_day_notice_title">Für diese Gewohnheiten wurde ein Cheat Day eingesetzt:</string>
     <string name="pref_cheat_days_title">Cheat Days</string>
+    <string name="pref_cheat_day_notice_title">Cheat-Day-Hinweis</string>
+    <string name="pref_cheat_day_notice_description">Zeigt beim Öffnen der App einen Dialog, wenn ein Cheat Day eingesetzt wurde, mit den betroffenen Gewohnheiten und Tagen.</string>
     <string name="pref_cheat_days_description">Ein Cheat Day wird automatisch eingesetzt, wenn du einen fälligen Tag, eine Woche oder einen Monat verpasst: Die Streak bleibt erhalten, die Zahl steigt aber nicht. Cheat Days verdienst du durch erledigte Einheiten. Streng: keine. Ausgewogen: 1 zum Start, 1 weiterer pro 14 Tage / 4 Wochen / 3 Monate, höchstens 2. Entspannt: 2 zum Start, 1 weiterer pro 7 Tage / 3 Wochen / 2 Monate, höchstens 3. Änderungen gelten erst ab heute. Deine Cheat Days siehst du oben in jeder Gewohnheit.</string>
     <string name="cheat_days_title">Cheat Days</string>
+    <string name="cheat_days_follow_global">Globaler Einstellung folgen (%1$s)</string>
     <string name="cheat_days_count">%1$d von %2$d</string>
     <string name="cheat_days_new_streak">Deine nächste Streak startet mit %1$d.</string>
     <string name="cheat_days_none_left">Keiner mehr übrig: Der nächste Aussetzer bricht deine Streak.</string>

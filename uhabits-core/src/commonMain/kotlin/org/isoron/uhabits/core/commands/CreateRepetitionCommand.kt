@@ -21,9 +21,11 @@ package org.isoron.uhabits.core.commands
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.withTotal
 
 data class CreateRepetitionCommand(
     val habitList: HabitList,
@@ -48,9 +50,36 @@ data class CreateRepetitionCommand(
             // state instead of showing a cross.
             newValue = Entry.UNKNOWN
         }
-        entries.add(Entry(date, newValue, notes, timeOfDay = resolveTimeOfDay(entries.get(date), newValue)))
+        val existing = entries.get(date)
+        var time = resolveTimeOfDay(existing, newValue)
+        var amounts = emptyList<Amount>()
+        if (habit.tracksAmounts && newValue > 0) {
+            val previousTotal = if (existing.value == Entry.SKIP) 0 else existing.value
+            var list = existing.amounts.withTotal(previousTotal, existing.timeOfDay, newValue, timeOfDayOfNewAmount())
+            // Only the time was changed: it corrects the time of the latest amount
+            if (list.size > 1 && newValue == previousTotal && timeOfDay != Entry.TIME_UNCHANGED) {
+                list = list.dropLast(1) + list.last().copy(timeOfDay = timeOfDay)
+            }
+            when {
+                // The entry carries the time of the latest amount
+                list.size > 1 -> {
+                    amounts = list
+                    time = list.last().timeOfDay
+                }
+                // Back to a single amount: its time becomes the time of the entry again
+                existing.amounts.isNotEmpty() && timeOfDay == Entry.TIME_UNCHANGED -> time = list.firstOrNull()?.timeOfDay
+            }
+        }
+        entries.add(Entry(date, newValue, notes, timeOfDay = time, amounts = amounts))
         habit.recompute()
         habitList.resort()
+    }
+
+    /** The time of an amount added now: the chosen time, else the current time for today when capturing. */
+    private fun timeOfDayOfNewAmount(): Int? = when {
+        timeOfDay != Entry.TIME_UNCHANGED -> timeOfDay
+        captureTime && date == getToday() -> getTimeOfDay()
+        else -> null
     }
 
     /**

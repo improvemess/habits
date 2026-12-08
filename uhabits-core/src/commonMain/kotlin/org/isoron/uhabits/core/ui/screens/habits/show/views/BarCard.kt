@@ -27,7 +27,9 @@ import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.countRelapses
+import org.isoron.uhabits.core.models.groupedAverageTime
 import org.isoron.uhabits.core.models.groupedSum
+import org.isoron.uhabits.core.models.timeOfDayOnClock
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.views.Theme
 import kotlin.math.max
@@ -78,6 +80,13 @@ class BarCardPresenter(
                 firstWeekday = firstWeekday,
                 isNumerical = habit.isNumerical
             )
+            if (habit.isTimeOfDay) {
+                // Times are not summed: a bar is the mean time of its period, shown as on the clock (see #174)
+                // Without any time the chart still needs one (empty) bar to draw
+                entries = days.groupedAverageTime(truncateField, firstWeekday)
+                    .map { Entry(it.date, timeOfDayOnClock(it.value / 1000) * 1000) }
+                    .ifEmpty { entries }
+            }
             var redParts = emptyList<Double>()
             var labels = emptyList<String>()
             var redLabels = emptyList<String>()
@@ -113,6 +122,17 @@ class BarCardPresenter(
 
         /** The limit that applies to one bucket (day, week, month, quarter or year) starting at [date]. */
         private fun limitFor(habit: Habit, field: TruncateField, date: LocalDate): Double {
+            if (habit.hasWeeklyPlan) {
+                // A weekly plan limits every weekday on its own: the limit of a bucket is the sum of its days
+                val length = when (field) {
+                    TruncateField.DAY -> 1
+                    TruncateField.WEEK_NUMBER -> 7
+                    TruncateField.MONTH -> date.monthLength
+                    TruncateField.QUARTER -> 91
+                    TruncateField.YEAR -> date.yearLength
+                }
+                return habit.plannedTarget(date, date.plus(length - 1))
+            }
             val denominator = habit.valuePeriodDays
             val daily = habit.targetValue / denominator
             return when {

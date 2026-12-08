@@ -1,4 +1,4 @@
-Loop Habit Tracker giúp bạn tạo và duy trì những thói quen lâu dài tích cực trong cuộc sống. Biểu đồ và số liệu thống kê chi tiết cung cấp cho bạn một cái nhìn cụ thể về cách các thói quen của bạn đã được cải thiện theo thời gian. Ứng dụng này hoàn toàn không có quảng cáo, mã nguồn mở và tôn trọng quyền riêng tư của bạn.
+Improvemess Habits giúp bạn tạo và duy trì những thói quen lâu dài tích cực trong cuộc sống. Biểu đồ và số liệu thống kê chi tiết cung cấp cho bạn một cái nhìn cụ thể về cách các thói quen của bạn đã được cải thiện theo thời gian. Ứng dụng này hoàn toàn không có quảng cáo, mã nguồn mở và tôn trọng quyền riêng tư của bạn.
 
 <b>Giao diện đẹp, đơn giản và nhẹ</b>
 Loop có giao diện thanh lịch và tối giản, rất dễ sử dụng, ngay cả đối với người dùng lần đầu. Tối ưu hóa cao về tốc độ, ứng dụng hoạt động tốt ngay cả trên điện thoại cũ.

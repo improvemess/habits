@@ -25,9 +25,13 @@ import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
+import org.isoron.uhabits.core.commands.DeleteCategoryCommand
+import org.isoron.uhabits.core.commands.MoveCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
+import org.isoron.uhabits.core.commands.ToggleCategoryCollapsedCommand
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -60,8 +64,10 @@ open class ListHabitsBehavior(
         val habit = habitList.getById(habitId) ?: return
         val entry = habit.computedEntries.get(date)
         if (habit.isNumerical) {
-            val oldValue = entry.value.toDouble() / 1000
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay) { newValue: Double, newNotes: String, newTime: Int? ->
+            // A habit that tracks its progression starts from the last value before this day (see #220)
+            val proposal = if (habit.tracksProgression && entry.value == Entry.UNKNOWN) habit.lastValueBefore(date) else null
+            val oldValue = proposal ?: (entry.value.toDouble() / 1000)
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay, entry.amounts) { newValue: Double, newNotes: String, newTime: Int? ->
                 var value = (newValue * 1000).roundToInt()
                 // Midnight would read as "no time"; store one minute past it instead
                 if (habit.isTimeOfDay && value >= 0) value = timeOfDayForStorage(value / 1000, prefs.midnightDelayHours).coerceAtLeast(1) * 1000
@@ -96,7 +102,9 @@ open class ListHabitsBehavior(
         val oldRaw = entry.value
         val oldValue = if (oldRaw < 0 || oldRaw == Entry.SKIP) 0.0 else oldRaw.toDouble() / 1000
         val step = if (habit.stepSize > 0) habit.stepSize else 1.0
-        val newValue = oldValue + step
+        // First tap on a day without value of a habit that tracks its progression: adopt the last value
+        val proposal = if (habit.tracksProgression && oldRaw == Entry.UNKNOWN) habit.lastValueBefore(date) else null
+        val newValue = proposal ?: (oldValue + step)
         commandRunner.run(
             CreateRepetitionCommand(habitList, habit, date, (newValue * 1000).roundToInt(), entry.notes, captureTime = prefs.saveTimeOfDay)
         )
@@ -141,7 +149,7 @@ open class ListHabitsBehavior(
         screen.showIntroScreen()
     }
 
-    open fun reorderHabit(habitId: Long, refId: Long?, placeBefore: Boolean, targetCategory: String) {
+    open fun reorderHabit(habitId: Long, refId: Long?, placeBefore: Boolean, targetCategory: String, sourceCategory: String = "") {
         val habit = habitList.getById(habitId) ?: return
         val ref = refId?.let { habitList.getById(it) }
         val target = if (ref != null) {
@@ -149,12 +157,36 @@ open class ListHabitsBehavior(
         } else {
             null
         }
-        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory)))
+        commandRunner.run(ReorderHabitCommand(habitList, habit, target, habitList.categories.getOrCreate(targetCategory), habitList.categories.getByName(sourceCategory)))
     }
 
     /** The "+" of a category header: starts the create flow with this category preselected (see #197). */
     open fun onCreateHabitInCategory(category: String) {
         screen.showCreateHabitInCategory(category)
+    }
+
+    /** Tap on a category header: collapses or expands it (see #198). */
+    open fun onToggleCategory(category: String) {
+        val existing = habitList.categories.getByName(category) ?: return
+        commandRunner.run(ToggleCategoryCollapsedCommand(habitList, existing))
+    }
+
+    /** Long press on a category header: offers rename, delete and move (see #198). */
+    open fun onCategoryMenu(category: String) {
+        val existing = habitList.categories.getByName(category) ?: return
+        val all = habitList.categories.getAll()
+        val index = all.indexOf(existing)
+        screen.showCategoryMenu(existing.name, canMoveUp = index > 0, canMoveDown = index in 0 until all.lastIndex) { action ->
+            when (action) {
+                CategoryAction.RENAME -> onRenameCategory(existing.name)
+                CategoryAction.DELETE -> screen.showDeleteCategoryConfirmation(existing.name) {
+                    // only the category goes, its habits stay (they just lose this category)
+                    commandRunner.run(DeleteCategoryCommand(habitList, existing))
+                }
+                CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
+                CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
+            }
+        }
     }
 
     open fun onRenameCategory(category: String) {
@@ -236,6 +268,8 @@ open class ListHabitsBehavior(
 
     interface Screen {
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        fun showCategoryMenu(name: String, canMoveUp: Boolean, canMoveDown: Boolean, onAction: (CategoryAction) -> Unit)
+        fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
         fun showDeleteAllDataFinalConfirmation(onConfirmed: () -> Unit)
@@ -250,6 +284,7 @@ open class ListHabitsBehavior(
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
             isTimeOfDay: Boolean = false,
+            amounts: List<Amount> = emptyList(),
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(
@@ -266,3 +301,6 @@ open class ListHabitsBehavior(
         fun showIncrementUndo(newValue: Double, unit: String, onUndo: () -> Unit)
     }
 }
+
+/** What the long-press menu of a category header offers (see #198). */
+enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN }

@@ -25,6 +25,7 @@ import org.isoron.uhabits.BaseViewTest
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsState
 import org.isoron.uhabits.core.ui.views.LightTheme
@@ -70,7 +71,8 @@ class HabitCardListViewTest : BaseViewTest() {
                     completed = List(checkmarkCount) { false },
                     notes = List(checkmarkCount) { "" },
                     // Two groups, so that the divider between categories is rendered.
-                    category = if (id < 6) "Health" else "Mind"
+                    category = if (id < 6) "Health" else "Mind",
+                    categoryIds = listOf(if (id < 6) 1L else 2L)
                 )
             },
             hasHabits = true,
@@ -78,7 +80,8 @@ class HabitCardListViewTest : BaseViewTest() {
             secondaryOrder = Order.BY_NAME_ASC,
             isSortable = true,
             checkmarkCount = checkmarkCount,
-            theme = LightTheme()
+            theme = LightTheme(),
+            categories = listOf(CategoryHeader(1L, "Health", false), CategoryHeader(2L, "Mind", false))
         )
     }
 

@@ -43,6 +43,8 @@ data class SharedHabitMetadata(
     val target: Double?,
     /** Target type (numerical habits only, null otherwise). */
     val targetType: HabitEvent.TargetType?,
+    /** Upper bound of a between target; [target] is the lower bound (see #224). */
+    val targetUpper: Double? = null,
     /** First day that is shared; friends show the days before it as neutral. */
     val historyStart: LocalDate,
     /** First day an avoided ("negative") habit counts as done; null for normal habits. */
@@ -70,6 +72,7 @@ data class SharedHabitMetadata(
             unit = snapshot.unit,
             target = snapshot.target,
             targetType = snapshot.targetType,
+            targetUpper = snapshot.targetUpper,
             historyStart = historyStart,
             negativeSince = snapshot.negativeSince,
             calendarPeriod = snapshot.calendarPeriod,
@@ -168,6 +171,7 @@ object SharePayloads {
             unit = metadata.unit,
             target = metadata.target,
             targetType = metadata.targetType?.name,
+            targetUpper = metadata.targetUpper,
             historyStart = metadata.historyStart.toCSVString(),
             negativeSince = metadata.negativeSince?.toCSVString(),
             calendarPeriod = if (metadata.calendarPeriod) true else null,
@@ -197,6 +201,7 @@ object SharePayloads {
             unit = m.unit,
             target = m.target,
             targetType = m.targetType?.let { HabitEvent.TargetType.valueOf(it) },
+            targetUpper = m.targetUpper,
             historyStart = parseDate(m.historyStart),
             negativeSince = m.negativeSince?.let { parseDate(it) },
             calendarPeriod = m.calendarPeriod == true,
@@ -272,6 +277,7 @@ object SharePayloads {
         val unit: String = "",
         val target: Double? = null,
         val targetType: String? = null,
+        val targetUpper: Double? = null,
         val historyStart: String,
         // Optional since the start of v1; omitted for normal habits.
         val negativeSince: String? = null,

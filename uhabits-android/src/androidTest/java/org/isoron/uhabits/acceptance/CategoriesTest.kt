@@ -18,12 +18,16 @@
  */
 package org.isoron.uhabits.acceptance
 
+import android.widget.EditText
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions
+import androidx.test.espresso.matcher.RootMatchers
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matchers
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
@@ -31,6 +35,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.LIST_HABITS
 import org.isoron.uhabits.acceptance.steps.CommonSteps.chooseYesOrNoHabitToBuild
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
+import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.chooseCategories
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
@@ -38,6 +43,7 @@ import org.isoron.uhabits.acceptance.steps.EditHabitSteps.createCategory
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
+import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.toggleCheckmarks
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -83,7 +89,12 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
 
         // The "+" at the right edge of the header opens the create flow with the category chosen
-        Espresso.onView(ViewMatchers.withContentDescription(R.string.add_habit_to_category))
+        Espresso.onView(
+            Matchers.allOf(
+                ViewMatchers.withContentDescription(R.string.add_habit_to_category),
+                ViewMatchers.isDisplayed()
+            )
+        )
             .perform(ViewActions.click())
         chooseYesOrNoHabitToBuild()
         verifyShowsScreen(EDIT_HABIT)
@@ -93,5 +104,87 @@ class CategoriesTest : BaseUserInterfaceTest() {
         clickSave()
         verifyShowsScreen(LIST_HABITS)
         verifyDisplaysText("Stretch")
+    }
+
+    private fun createHabitInCategory(name: String, vararg categories: String, create: Boolean = false) {
+        clickMenu(ADD)
+        chooseYesOrNoHabitToBuild()
+        typeName(name)
+        if (create) createCategory(categories[0]) else chooseCategories(*categories)
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+    }
+
+    /** The streak in the category row is derived from the habits and follows them; it cannot be tapped (see #199, #261). */
+    @Test
+    fun shouldShowTheDerivedStreakInTheCategoryRow() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+
+        val streak = ViewMatchers.withContentDescription(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.category_streak, 1)
+        )
+        // Nothing done yet: no streak
+        Espresso.onView(streak).check(ViewAssertions.doesNotExist())
+
+        toggleCheckmarks("Run", 1)
+
+        Espresso.onView(streak).check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+    }
+
+    /** Tap collapses the habits of a header and expands them again (see #198). */
+    @Test
+    fun shouldCollapseAndExpandACategoryByTappingItsHeader() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+        verifyDisplaysText("Run")
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.click())
+        verifyDoesNotDisplayText("Run")
+        verifyDisplaysText("Health")
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.click())
+        verifyDisplaysText("Run")
+    }
+
+    /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
+    @Test
+    fun shouldRenameAndDeleteACategoryFromTheLongPressMenu() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.rename_category)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
+            .inRoot(RootMatchers.isDialog())
+            .perform(ViewActions.replaceText("Fitness"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withText(R.string.save)).perform(ViewActions.click())
+        verifyDisplaysText("Fitness")
+        verifyDoesNotDisplayText("Health")
+
+        Espresso.onView(ViewMatchers.withText("Fitness")).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.delete)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.delete)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        verifyDoesNotDisplayText("Fitness")
+        verifyDisplaysText("Run")
+    }
+
+    /** A habit with two categories is listed under both; checking it in one place updates both copies. */
+    @Test
+    fun shouldListAHabitUnderEachOfItsCategories() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+        createHabitInCategory("Stretch", "Work", create = true)
+        clickMenu(ADD)
+        chooseYesOrNoHabitToBuild()
+        typeName("Walk")
+        chooseCategories("Health", "Work")
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.click())
+        // still shown once, under the other category
+        verifyDisplaysText("Walk")
+        verifyDoesNotDisplayText("Run")
     }
 }

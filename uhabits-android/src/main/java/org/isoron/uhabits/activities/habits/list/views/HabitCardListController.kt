@@ -47,13 +47,18 @@ class HabitCardListController(
     }
 
     override fun onItemClick(position: Int) {
-        activeMode.onItemClick(position)
+        val category = adapter.categoryAt(position)
+        if (category != null) {
+            behavior.onToggleCategory(category)
+        } else {
+            activeMode.onItemClick(position)
+        }
     }
 
     override fun onItemLongClick(position: Int) {
         val category = adapter.categoryAt(position)
         if (category != null) {
-            behavior.onRenameCategory(category)
+            behavior.onCategoryMenu(category)
         } else {
             activeMode.onItemLongClick(position)
         }
@@ -68,7 +73,7 @@ class HabitCardListController(
         val result = adapter.onDragEnd()
         if (result != null) {
             cancelSelection()
-            behavior.reorderHabit(result.habitId, result.refId, result.placeBefore, result.targetCategory)
+            behavior.reorderHabit(result.habitId, result.refId, result.placeBefore, result.targetCategory, result.sourceCategory)
         } else {
             adapter.flushPending()
         }

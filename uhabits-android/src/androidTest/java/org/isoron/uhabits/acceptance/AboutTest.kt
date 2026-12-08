@@ -37,7 +37,7 @@ class AboutTest : BaseUserInterfaceTest() {
     fun shouldDisplayAboutScreen() {
         launchApp()
         clickMenu(ABOUT)
-        verifyDisplaysText("Loop Habit Tracker")
+        verifyDisplaysText("Improvemess Habits")
         verifyDisplaysText("Rate this app on Google Play")
         verifyDisplaysText("Developers")
         verifyDisplaysText("Translators")

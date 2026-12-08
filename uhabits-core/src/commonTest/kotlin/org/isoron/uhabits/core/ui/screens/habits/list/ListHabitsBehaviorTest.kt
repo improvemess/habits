@@ -82,14 +82,14 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     fun testOnEdit() {
         val today = getToday()
         every {
-            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any())
+            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any())
         } calls { args ->
-            capturedPicker = args.arg<NumberPickerCallback>(6)
+            capturedPicker = args.arg<NumberPickerCallback>(7)
             Unit
         }
         behavior.onEdit(habit2.id!!, today, 0f, 0f)
         verify {
-            screen.showNumberPopup(0.1, "", false, null, false, false, any())
+            screen.showNumberPopup(0.1, "", false, null, false, false, emptyList(), any())
         }
         capturedPicker!!.onNumberPicked(100.0, "", Entry.TIME_UNCHANGED)
         assertEquals(100000, habit2.computedEntries.get(today).value)
@@ -126,6 +126,62 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         val before = habit1.computedEntries.get(today).value
         behavior.onIncrement(habit1.id!!, today, 0f, 0f)
         assertEquals(before, habit1.computedEntries.get(today).value)
+    }
+
+    private fun progressionHabit(): Habit {
+        val habit = fixtures.createEmptyNumericalHabit(NumericalHabitType.AT_LEAST)
+        habit.trackProgression = true
+        habit.stepSize = 0.5
+        habit.originalEntries.add(Entry(getToday().minus(10), 80_000))
+        habit.originalEntries.add(Entry(getToday().minus(3), 79_000))
+        habitList.add(habit)
+        habit.recompute()
+        return habit
+    }
+
+    @Test
+    fun testTrackProgression_firstDoubleTapAdoptsTheLastValueThenAddsSteps() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(79_000, habit.computedEntries.get(getToday()).value)
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(79_500, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testTrackProgression_pastDayAdoptsTheLastValueBeforeThatDay() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday().minus(5), 0f, 0f)
+        assertEquals(80_000, habit.computedEntries.get(getToday().minus(5)).value)
+    }
+
+    @Test
+    fun testTrackProgression_withoutEarlierValueBehavesAsBefore() {
+        val habit = progressionHabit()
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday().minus(20), 0f, 0f)
+        assertEquals(500, habit.computedEntries.get(getToday().minus(20)).value)
+    }
+
+    @Test
+    fun testTrackProgression_offByDefaultStartsFromZero() {
+        val habit = progressionHabit()
+        habit.trackProgression = false
+        every { screen.showIncrementUndo(any(), any(), any()) } returns Unit
+        behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
+        assertEquals(500, habit.computedEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun testTrackProgression_dialogProposesTheLastValueBeforeTheDay() {
+        val habit = progressionHabit()
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        behavior.onEdit(habit.id!!, getToday(), 0f, 0f)
+        verify { screen.showNumberPopup(79.0, "", false, null, false, false, emptyList(), any()) }
+        behavior.onEdit(habit.id!!, getToday().minus(5), 0f, 0f)
+        verify { screen.showNumberPopup(80.0, "", false, null, false, false, emptyList(), any()) }
     }
 
     @Test
@@ -212,6 +268,53 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         behavior.onRenameCategory("Old")
         callback!!.invoke("New")
         assertEquals("New", habit1.primaryCategoryName)
+    }
+
+    @Test
+    fun testOnToggleCategory_collapsesAndExpands() {
+        val sport = habitList.categories.getOrCreate("Sport")!!
+        behavior.onToggleCategory("Sport")
+        assertTrue(sport.collapsed)
+        behavior.onToggleCategory("Sport")
+        assertFalse(sport.collapsed)
+    }
+
+    @Test
+    fun testOnCategoryMenu_offersMovesOnlyWhereTheyApply() {
+        habitList.categories.getOrCreate("A")
+        habitList.categories.getOrCreate("B")
+        var flags: Pair<Boolean, Boolean>? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            flags = args.arg<Boolean>(1) to args.arg<Boolean>(2)
+            Unit
+        }
+        behavior.onCategoryMenu("A")
+        assertEquals(false to true, flags)
+        behavior.onCategoryMenu("B")
+        assertEquals(true to false, flags)
+    }
+
+    @Test
+    fun testOnCategoryMenu_deleteRemovesOnlyTheCategory() {
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Gone"))
+        habitList.update(listOf(habit1))
+        var action: ((CategoryAction) -> Unit)? = null
+        var confirm: (() -> Unit)? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            action = args.arg<(CategoryAction) -> Unit>(3)
+            Unit
+        }
+        every { screen.showDeleteCategoryConfirmation(any(), any()) } calls { args ->
+            confirm = args.arg<() -> Unit>(1)
+            Unit
+        }
+        behavior.onCategoryMenu("Gone")
+        action!!.invoke(CategoryAction.DELETE)
+        assertEquals(1, habitList.categories.getAll().size) // nothing happens before the user confirms
+        confirm!!.invoke()
+        assertEquals(0, habitList.categories.getAll().size)
+        assertEquals(emptyList(), habit1.categories)
+        assertTrue(habitList.getById(habit1.id!!) != null)
     }
 
     @Test
@@ -329,9 +432,9 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         val habit = timeHabit()
         habit.originalEntries.add(Entry(getToday(), 400_000))
         habit.recompute()
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
         behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
-        verify { screen.showNumberPopup(400.0, "", false, null, true, true, any()) }
+        verify { screen.showNumberPopup(400.0, "", false, null, true, true, emptyList(), any()) }
         // The entered time stays
         assertEquals(400_000, habit.computedEntries.get(getToday()).value)
     }
@@ -339,9 +442,9 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testDoubleTapOnAPastDayOpensThePicker() {
         val habit = timeHabit()
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
         behavior.onIncrement(habit.id!!, getToday().minus(1), 0f, 0f)
-        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any()) }
+        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any(), any()) }
         assertEquals(Entry.UNKNOWN, habit.computedEntries.get(getToday().minus(1)).value)
     }
 
@@ -379,8 +482,8 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         habit.targetValue = 24 * 60.0
         every { prefs.midnightDelayHours } returns 3
         every { prefs.saveTimeOfDay } returns false
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any()) } calls { args ->
-            args.arg<NumberPickerCallback>(6).onNumberPicked(30.0, "", null)
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any()) } calls { args ->
+            args.arg<NumberPickerCallback>(7).onNumberPicked(30.0, "", null)
             Unit
         }
         behavior.onEdit(habit.id!!, getToday(), 0f, 0f)

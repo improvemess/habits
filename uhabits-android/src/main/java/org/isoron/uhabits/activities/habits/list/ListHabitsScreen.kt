@@ -25,12 +25,15 @@ import android.app.backup.BackupManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateUtils
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.snackbar.Snackbar
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.gui.toInt
 import org.isoron.platform.io.JavaUserFile
+import org.isoron.platform.time.getFirstWeekday
+import org.isoron.platform.time.getToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.dialogs.CategoryDialog
@@ -49,6 +52,9 @@ import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.commands.UnarchiveHabitsCommand
+import org.isoron.uhabits.core.models.Amount
+import org.isoron.uhabits.core.models.BridgedUnit
+import org.isoron.uhabits.core.models.CheatDayNotices
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
@@ -60,6 +66,7 @@ import org.isoron.uhabits.core.ui.callbacks.CheckMarkDialogCallback
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
+import org.isoron.uhabits.core.ui.screens.habits.list.CategoryAction
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior.Message.COULD_NOT_EXPORT
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsBehavior.Message.COULD_NOT_GENERATE_BUG_REPORT
@@ -71,6 +78,7 @@ import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsSelectionMenuBehavior
 import org.isoron.uhabits.core.utils.MidnightTimer
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.homeassistant.HomeAssistantPreferences
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
@@ -124,6 +132,7 @@ class ListHabitsScreen(
     ListHabitsSelectionMenuBehavior.Screen {
 
     val activity = (context as AppCompatActivity)
+    private var cheatDayNotice: AlertDialog? = null
 
     fun onAttached() {
         commandRunner.addListener(this)
@@ -132,6 +141,9 @@ class ListHabitsScreen(
     }
 
     fun onDetached() {
+        cheatDayNotice?.setOnDismissListener(null)
+        cheatDayNotice?.dismiss()
+        cheatDayNotice = null
         commandRunner.removeListener(this)
         midnightTimer.removeListener(this)
     }
@@ -320,6 +332,33 @@ class ListHabitsScreen(
         activity.restartWithFade(ListHabitsActivity::class.java)
     }
 
+    override fun showCategoryMenu(
+        name: String,
+        canMoveUp: Boolean,
+        canMoveDown: Boolean,
+        onAction: (CategoryAction) -> Unit
+    ) {
+        val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
+        if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
+        if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
+        entries.add(R.string.delete to CategoryAction.DELETE)
+        AlertDialog.Builder(activity)
+            .setTitle(name)
+            .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
+                onAction(entries[which].second)
+            }
+            .show()
+    }
+
+    override fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.delete_category_title, name))
+            .setMessage(R.string.delete_category_message)
+            .setPositiveButton(R.string.delete) { _, _ -> onConfirmed() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
         val fm = (context as AppCompatActivity).supportFragmentManager
         val dialog = CategoryDialog()
@@ -350,6 +389,7 @@ class ListHabitsScreen(
         timeOfDay: Int?,
         isDuration: Boolean,
         isTimeOfDay: Boolean,
+        amounts: List<Amount>,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
@@ -361,6 +401,8 @@ class ListHabitsScreen(
             putInt("timeOfDay", timeOfDay ?: -1)
             putBoolean("isDuration", isDuration)
             putBoolean("isTimeOfDay", isTimeOfDay)
+            putIntArray("amountValues", amounts.map { it.value }.toIntArray())
+            putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")
@@ -432,11 +474,66 @@ class ListHabitsScreen(
         }
     }
 
+    /**
+     * Tells the user once which habits used a cheat day since the last notice (see #210). On the first
+     * start nothing is announced: everything up to yesterday counts as seen. The same holds while the
+     * notice is switched off in the settings, so that switching it on does not announce old uses.
+     */
+    fun showCheatDayNoticeIfNeeded() {
+        val yesterday = getToday().minus(1)
+        val notified = preferences.cheatDayNotifiedUntil
+        if (notified == null || !preferences.isCheatDayNoticeEnabled) {
+            preferences.cheatDayNotifiedUntil = yesterday
+            return
+        }
+        val uses = CheatDayNotices.newUses(
+            allHabits.filter { !it.isArchived },
+            preferences.cheatDayHistory,
+            getToday(),
+            getFirstWeekday(),
+            notified
+        )
+        if (uses.isEmpty()) {
+            preferences.cheatDayNotifiedUntil = yesterday
+            return
+        }
+        val text = uses.joinToString("\n") { use ->
+            "${use.habit.name} – ${use.units.joinToString(", ") { formatUnit(it) }}"
+        }
+        cheatDayNotice?.setOnDismissListener(null)
+        cheatDayNotice?.dismiss()
+        cheatDayNotice = AlertDialog.Builder(activity)
+            .setTitle(R.string.cheat_day_notice_title)
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { preferences.cheatDayNotifiedUntil = yesterday }
+            .show()
+    }
+
+    private fun formatUnit(unit: BridgedUnit): String {
+        val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_WEEKDAY
+        val start = unit.start.unixTime
+        val end = unit.end.unixTime
+        return if (start == end) {
+            DateUtils.formatDateTime(activity, start, flags or DateUtils.FORMAT_UTC)
+        } else {
+            DateUtils.formatDateRange(activity, java.util.Formatter(), start, end, flags or DateUtils.FORMAT_UTC, "UTC").toString()
+        }
+    }
+
     private fun onImportData(file: org.isoron.platform.io.UserFile, onFinished: () -> Unit) {
         taskRunner.execute(
             importTaskFactory.create(file) { result ->
                 when (result) {
                     ImportDataTask.SUCCESS -> {
+                        // Old cheat day uses are not announced after an import or restore (see #210)
+                        preferences.cheatDayNotifiedUntil = getToday().minus(1)
+                        // A restored backup can carry Health Connect links (see #237): start their sync now,
+                        // not only at the next app start. The sync never overwrites an existing entry.
+                        if (allHabits.any { it.healthConnectDataType != null }) {
+                            HealthConnectSyncWork.schedulePeriodicSync(activity)
+                            HealthConnectSyncWork.syncNow(activity)
+                        }
                         refresh()
                         activity.showMessage(activity.resources.getString(R.string.habits_imported))
                     }

@@ -24,12 +24,14 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
+import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.NumericalHabitType
@@ -39,6 +41,7 @@ import org.isoron.uhabits.core.models.Reminder
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.core.models.WeeklyPlan
 import org.isoron.uhabits.core.models.memory.MemoryHabitList
 
 /**
@@ -306,7 +309,13 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 countDays = if (habit.countDays) 1 else 0,
                 recordOnly = if (habit.recordOnly) 1 else 0,
                 freqUnit = habit.frequency.unit?.id,
-                intervalMode = habit.intervalMode.id
+                intervalMode = habit.intervalMode.id,
+                healthConnectDataType = habit.healthConnectDataType?.id,
+                trackProgression = if (habit.trackProgression) 1 else 0,
+                showStreak = if (habit.showStreak) 1 else 0,
+                weeklyPlan = habit.weeklyPlan.encode(),
+                cheatDayLevels = habit.cheatDayOverrides.encode(),
+                targetValueUpper = habit.targetValueUpper
             )
         }
 
@@ -330,8 +339,15 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.countDays = data.countDays != 0
             habit.recordOnly = data.recordOnly != 0
             habit.intervalMode = IntervalMode.fromId(data.intervalMode)
+            habit.healthConnectDataType = HealthConnectDataType.fromId(data.healthConnectDataType)
+            habit.trackProgression = data.trackProgression != 0
+            habit.showStreak = data.showStreak != 0
+            habit.targetValueUpper = data.targetValueUpper
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
+            habit.showStreak = data.showStreak != 0
             habit.dueDays = DueDays.decode(data.dueDays)
+            habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
+            habit.cheatDayOverrides = CheatDayOverrides.decode(data.cheatDayLevels)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
             if (data.reminderHour != null && data.reminderMin != null) {
                 habit.reminder = Reminder(

@@ -21,6 +21,9 @@ package org.isoron.uhabits.core.ui.screens.habits.list
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getFirstWeekday
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.models.CategoryDay
+import org.isoron.uhabits.core.models.CategoryProgress
+import org.isoron.uhabits.core.models.CategoryProgressResult
 import org.isoron.uhabits.core.models.CheatDayEvaluator
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.Entry
@@ -41,7 +44,9 @@ data class ListHabitsState(
     val isSortable: Boolean,
     val checkmarkCount: Int,
     val theme: Theme,
-    val showStreak: Boolean = false
+    val showStreak: Boolean = false,
+    /** Every category in header order, with its collapsed state (see #198). Only those with habits in [items] are shown. */
+    val categories: List<CategoryHeader> = emptyList()
 )
 
 object ListHabitsPresenter {
@@ -75,8 +80,34 @@ object ListHabitsPresenter {
             isSortable = primaryOrder == Order.BY_POSITION,
             checkmarkCount = checkmarkCount,
             theme = theme,
-            showStreak = showStreak
+            showStreak = showStreak,
+            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory)
         )
+    }
+
+    /**
+     * Every category with its derived check mark, history and streak (see #199). They always look at
+     * all habits of the category, not at the ones a filter leaves visible, so that hiding the done
+     * habits does not change the state of a category. Every habit is evaluated once, however many
+     * categories it is in.
+     */
+    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory): List<CategoryHeader> {
+        val categories = allHabits.categories.getAll().filter { it.id != null }
+        if (categories.isEmpty()) return emptyList()
+        val today = getToday()
+        val firstWeekday = getFirstWeekday()
+        val perHabit = HashMap<Long, List<CategoryDay>>()
+        val habits = allHabits.getFiltered(HabitMatcher()).toList()
+        for (habit in habits) {
+            val id = habit.id ?: continue
+            if (habit.categories.isEmpty()) continue
+            perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
+        }
+        return categories.map { category ->
+            val members = habits.filter { h -> h.categories.any { it.id == category.id } }
+                .mapNotNull { perHabit[it.id] }
+            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days))
+        }
     }
 
     /**
@@ -94,10 +125,7 @@ object ListHabitsPresenter {
         val dateFrom = today.minus(checkmarkCount - 1)
         val score = habit.scores[today].value
         val streakUnit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        val cheatDays = CheatDayEvaluator.evaluate(
-            CheatDayEvaluator.unitsOf(habit, streakUnit, today, getFirstWeekday()),
-            streakUnit
-        ) { cheatDayHistory.levelOn(it) }
+        val cheatDays = CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, getFirstWeekday())
         val streak = cheatDays.count
         // A manually skipped day keeps the streak alive, but it is not "done". During a pause
         // the flame stays colored (if there is a streak); on the first day after the pause it
@@ -116,6 +144,7 @@ object ListHabitsPresenter {
             unit = habit.unit,
             isNumerical = habit.isNumerical,
             hasTarget = habit.hasTarget,
+            hasStreak = habit.hasStreak,
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay,
             isNegative = habit.isNegative,
@@ -124,7 +153,8 @@ object ListHabitsPresenter {
             checkmarks = entries.map { it.value },
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
-            zz = zzStates(habit, dateFrom, today),
+            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(habit, dateFrom, today),
+            proposal = if (habit.tracksProgression && habit.computedEntries.get(today).value == Entry.UNKNOWN) habit.lastValueBefore(today) else null,
             // A relapse of a habit to quit stays visible in red, so only regular habits are marked
             bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
                 emptyList()
@@ -132,6 +162,7 @@ object ListHabitsPresenter {
                 entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
             },
             category = habit.primaryCategoryName,
+            categoryIds = habit.categories.mapNotNull { it.id },
             streak = streak,
             streakUnit = streakUnit,
             streakDoneToday = streakDoneToday,
@@ -153,6 +184,8 @@ data class HabitCardState(
     val isNumerical: Boolean,
     /** False for measurable habits that only record values (see #166): no score, streak or goal color. */
     val hasTarget: Boolean = true,
+    /** False when the streak is hidden for this habit (see #227): no flame, the score ring shows instead. */
+    val hasStreak: Boolean = true,
     /** Values are minutes and shown as h:mm (see #167). */
     val isDuration: Boolean = false,
     val isTimeOfDay: Boolean = false,
@@ -164,11 +197,15 @@ data class HabitCardState(
     val notes: List<String>,
     /** Per day: whether it is shown as "zz" (see [ZzState]); empty if no day is. */
     val zz: List<ZzState> = emptyList(),
+    /** Last value before today, shown in gray until a value is entered today; only for habits that track their progression (see #220). */
+    val proposal: Double? = null,
     /** Per day: a missed day (or unit) that a cheat day bridged, shown with an outlined check (see #180); empty if none is. */
     val bridged: List<Boolean> = emptyList(),
     /** Per day: lies before the creation day of the habit; empty when it has none (see #70). */
     val beforeCreation: List<Boolean> = emptyList(),
     val category: String,
+    /** Ids of all categories the habit is filed under; it is listed under each of them (see #198). */
+    val categoryIds: List<Long> = emptyList(),
     val streak: Int = 0,
     val streakUnit: StreakUnit = StreakUnit.DAYS,
     val streakDoneToday: Boolean = false,
@@ -265,3 +302,26 @@ internal fun countStreak(habit: Habit, from: LocalDate, to: LocalDate, unit: Str
         firstWeekday = getFirstWeekday()
     )
 }
+
+/**
+ * [ZzState] of the days of a habit that tracks its progression (see #220): a past day without an
+ * entry is shown as a gray "zz" instead of 0. Today stays open, since a value can still be entered.
+ * Newest day first, like [entries]; empty if no day is "zz".
+ */
+internal fun progressionZz(entries: List<Entry>, today: LocalDate): List<ZzState> {
+    val result = entries.map { if (it.value == Entry.UNKNOWN && it.date != today) ZzState.GRAY else ZzState.NONE }
+    return if (result.any { it != ZzState.NONE }) result else emptyList()
+}
+
+/**
+ * A category header of the habit list. [progress] is derived from the habits of the category (see #199):
+ * [CategoryProgressResult.today] is the check mark, [CategoryProgressResult.history] the row under the
+ * header (newest day first, one entry per day column) and [CategoryProgressResult.streak] the small
+ * streak in the header.
+ */
+data class CategoryHeader(
+    val id: Long,
+    val name: String,
+    val collapsed: Boolean,
+    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0)
+)

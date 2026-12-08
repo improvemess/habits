@@ -169,8 +169,10 @@ class FriendsService(
         habit.type = if (meta.habitType == HabitEvent.Type.NUMERICAL) HabitType.NUMERICAL else HabitType.YES_NO
         habit.unit = meta.unit
         meta.target?.let { habit.targetValue = it }
+        meta.targetUpper?.let { habit.targetValueUpper = it }
         habit.targetType = when (meta.targetType) {
             HabitEvent.TargetType.AT_MOST -> NumericalHabitType.AT_MOST
+            HabitEvent.TargetType.BETWEEN -> NumericalHabitType.BETWEEN
             else -> NumericalHabitType.AT_LEAST
         }
         habit.negativeSince = meta.negativeSince

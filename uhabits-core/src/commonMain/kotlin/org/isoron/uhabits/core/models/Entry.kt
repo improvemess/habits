@@ -26,7 +26,9 @@ data class Entry(
     val notes: String = "",
     val completed: Boolean = false,
     /** Minutes since midnight at which the habit was performed, or null if unknown. */
-    val timeOfDay: Int? = null
+    val timeOfDay: Int? = null,
+    /** The single amounts that add up to [value] for a measurable habit; empty for one total (see #161). */
+    val amounts: List<Amount> = emptyList()
 ) {
     val formattedValue: String
         get() = when (value) {

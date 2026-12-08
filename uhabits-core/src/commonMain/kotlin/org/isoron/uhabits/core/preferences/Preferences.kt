@@ -202,6 +202,7 @@ open class Preferences(private val storage: Storage) {
     companion object {
         const val MIDNIGHT_DELAY_HOURS = 3
         const val SHARING_SERVER_KEY = "pref_sharing_server"
+        private const val NOT_SET = Int.MIN_VALUE
     }
 
     open fun updateLastHint(number: Int, date: LocalDate) {
@@ -249,6 +250,23 @@ open class Preferences(private val storage: Storage) {
         get() = cheatDayHistory.current
         set(level) {
             cheatDayHistory = cheatDayHistory.changedFrom(getToday(), level)
+        }
+
+    /**
+     * The last day up to which the user was told which cheat days were used (see #210); null until
+     * the first start. UI state: deliberately not part of backups.
+     */
+    open var cheatDayNotifiedUntil: LocalDate?
+        get() = storage.getInt("pref_cheat_days_notified_until", NOT_SET).takeIf { it != NOT_SET }?.let { LocalDate(it) }
+        set(date) {
+            storage.putInt("pref_cheat_days_notified_until", date?.daysSince2000 ?: NOT_SET)
+        }
+
+    /** Whether a dialog tells which habits used a cheat day (see #210). On by default. */
+    open var isCheatDayNoticeEnabled: Boolean
+        get() = storage.getBoolean("pref_cheat_day_notice", true)
+        set(enabled) {
+            storage.putBoolean("pref_cheat_day_notice", enabled)
         }
 
     /**

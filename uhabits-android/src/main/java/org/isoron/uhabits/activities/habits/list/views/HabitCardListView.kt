@@ -208,17 +208,34 @@ class HabitCardListView(
         return cardView
     }
 
-    fun bindCategoryView(holder: CategoryViewHolder) {
-        val categoryView = holder.itemView as CategoryView
-        categoryView.onAddClick = {
+    /**
+     * The row of a category (see #261): the days are derived and read-only. A tap collapses or
+     * expands it, a long press opens its menu; it cannot be dragged.
+     */
+    fun bindCategoryView(holder: HabitCardViewHolder, state: HabitCardViewState) {
+        val cardView = holder.itemView as HabitCardView
+        cardView.setState(state.copy(buttonCount = checkmarkCount))
+        cardView.onAddClick = {
             val position = holder.adapterPosition
             if (position != RecyclerView.NO_POSITION) controller.value.onCategoryAdd(position)
         }
-        categoryView.setOnLongClickListener {
-            val position = holder.adapterPosition
-            if (position != RecyclerView.NO_POSITION) {
-                controller.value.onItemLongClick(position)
+        val detector = GestureDetector(
+            context,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onLongPress(e: MotionEvent) {
+                    val position = holder.adapterPosition
+                    if (position != RecyclerView.NO_POSITION) controller.value.onItemLongClick(position)
+                }
+
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    val position = holder.adapterPosition
+                    if (position != RecyclerView.NO_POSITION) controller.value.onItemClick(position)
+                    return true
+                }
             }
+        )
+        cardView.setOnTouchListener { _, ev ->
+            detector.onTouchEvent(ev)
             true
         }
     }
@@ -287,6 +304,8 @@ class HabitCardListView(
         ): Int {
             if (!adapter.isSortable) return 0
             if (viewHolder !is HabitCardViewHolder) return 0
+            // Not by position: it is unset (NO_POSITION) right after the selection rebuilt the list, which would make the drag fail to start
+            if (viewHolder.itemViewType != HabitCardListAdapter.VIEW_TYPE_HABIT) return 0
             return makeMovementFlags(UP or DOWN, 0)
         }
 
