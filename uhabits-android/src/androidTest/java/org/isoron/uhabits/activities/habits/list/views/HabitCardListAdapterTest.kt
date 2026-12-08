@@ -83,6 +83,20 @@ class HabitCardListAdapterTest : BaseAndroidTest() {
         assertThat(adapter.habitAt(5)?.id, equalTo(4L))
     }
 
+    /** A category is one card: header on top, habits below; a collapsed header and habits without a category stand alone (see #280). */
+    @Test
+    fun testShapeAt_groupsCategoryRowsIntoOneCard() {
+        val adapter = HabitCardListAdapter(habitList, prefs)
+        adapter.setState(state(listOf(card(1L, 1L), card(2L), card(3L, 1L), card(4L, 1L), card(5L, 2L)), listOf(health, work.copy(collapsed = true))))
+
+        assertThat(adapter.shapeAt(0), equalTo(RowShape.SINGLE)) // habit without category
+        assertThat(adapter.shapeAt(1), equalTo(RowShape.TOP)) // Health header
+        assertThat(adapter.shapeAt(2), equalTo(RowShape.MIDDLE))
+        assertThat(adapter.shapeAt(3), equalTo(RowShape.MIDDLE))
+        assertThat(adapter.shapeAt(4), equalTo(RowShape.BOTTOM))
+        assertThat(adapter.shapeAt(5), equalTo(RowShape.SINGLE)) // collapsed Work header
+    }
+
     @Test
     fun testSetState_collapsedCategoryHidesItsHabits() {
         val adapter = HabitCardListAdapter(habitList, prefs)
