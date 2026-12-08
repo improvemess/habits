@@ -34,6 +34,7 @@ import org.isoron.uhabits.core.models.Entry.Companion.SKIP
 import org.isoron.uhabits.core.models.Entry.Companion.UNKNOWN
 import org.isoron.uhabits.core.models.Entry.Companion.YES_AUTO
 import org.isoron.uhabits.core.models.Entry.Companion.YES_MANUAL
+import org.isoron.uhabits.core.models.timeOfDayOnClock
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.inject.HabitsApplicationComponent
@@ -55,6 +56,7 @@ class CheckmarkWidgetView : HabitWidgetView {
     var entryState = 0
     var isNumerical = false
     var isDuration = false
+    var isTimeOfDay = false
     var zz = ZzState.NONE
 
     private val isZz: Boolean
@@ -123,7 +125,7 @@ class CheckmarkWidgetView : HabitWidgetView {
         get() = if (isZz) {
             "zz"
         } else if (isNumerical) {
-            (max(0, entryValue) / 1000.0).let { if (isDuration) DurationFormat.format(it) else it.toShortString() }
+            (max(0, entryValue) / 1000.0).let { if (isTimeOfDay) DurationFormat.format(timeOfDayOnClock(it.toInt()).toDouble()) else if (isDuration) DurationFormat.format(it) else it.toShortString() }
         } else {
             when (entryState) {
                 YES_MANUAL, YES_AUTO -> resources.getString(R.string.fa_check)

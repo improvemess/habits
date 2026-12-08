@@ -114,7 +114,7 @@ open class NotificationTray(
         private val reminderTime: Long = data.reminderTime
 
         override suspend fun doInBackground() {
-            isCompleted = habit.isCompletedToday()
+            isCompleted = habit.isDoneForReminder()
         }
 
         override fun onPostExecute() {

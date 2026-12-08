@@ -60,6 +60,7 @@ open class CheckmarkWidget(
             if (habit.isNumerical) {
                 isNumerical = true
                 isDuration = habit.isDuration
+                isTimeOfDay = habit.isTimeOfDay
                 entryState = getNumericalEntryState()
             } else {
                 entryState = habit.computedEntries.get(today).value

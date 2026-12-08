@@ -25,6 +25,7 @@ import org.isoron.uhabits.core.events.HabitEvent.EntryState
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.NumericalHabitType
+import org.isoron.uhabits.core.models.timeOfDayOnClock
 
 /**
  * Builds [HabitEvent]s from the current (already recomputed) state of a habit.
@@ -43,7 +44,7 @@ object HabitEventFactory {
             value = valueOf(habit, raw),
             habitType = if (habit.isNumerical) HabitEvent.Type.NUMERICAL else HabitEvent.Type.YES_NO,
             unit = habit.plainUnit,
-            target = if (habit.isNumerical) habit.targetValue else null,
+            target = targetOf(habit),
             targetType = if (habit.isNumerical) targetTypeOf(habit.targetType) else null,
             targetUpper = if (habit.isNumerical && habit.targetType == NumericalHabitType.BETWEEN) habit.targetValueUpper else null,
             completed = habit.isCompletedOn(date),
@@ -65,7 +66,7 @@ object HabitEventFactory {
         intervalMode = habit.intervalMode.id,
         habitType = if (habit.isNumerical) HabitEvent.Type.NUMERICAL else HabitEvent.Type.YES_NO,
         unit = habit.plainUnit,
-        target = if (habit.isNumerical) habit.targetValue else null,
+        target = targetOf(habit),
         targetType = if (habit.isNumerical) targetTypeOf(habit.targetType) else null,
         targetUpper = if (habit.isNumerical && habit.targetType == NumericalHabitType.BETWEEN) habit.targetValueUpper else null,
         negativeSince = habit.negativeSince,
@@ -86,9 +87,17 @@ object HabitEventFactory {
 
     private fun valueOf(habit: Habit, raw: Int): Double? = when {
         raw == Entry.UNKNOWN || raw == Entry.SKIP -> null
+        // A time of day goes out as minutes on the clock, not shifted past midnight (see #174)
+        habit.isTimeOfDay -> timeOfDayOnClock(raw / 1000).toDouble()
         habit.isNumerical -> raw / 1000.0
         raw == Entry.YES_MANUAL -> 1.0
         else -> 0.0
+    }
+
+    private fun targetOf(habit: Habit): Double? = when {
+        habit.isTimeOfDay -> timeOfDayOnClock(habit.targetValue.toInt()).toDouble()
+        habit.isNumerical -> habit.targetValue
+        else -> null
     }
 
     private fun targetTypeOf(type: NumericalHabitType) = when (type) {

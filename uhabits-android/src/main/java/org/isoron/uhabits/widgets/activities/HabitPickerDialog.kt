@@ -31,8 +31,14 @@ import android.widget.TextView
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.preferences.WidgetPreferences
 import org.isoron.uhabits.widgets.WidgetUpdater
+
+/** Score widget: a habit that only records values has no score (see #174). */
+class ScoreHabitPickerDialog : HabitPickerDialog() {
+    override fun isOffered(habit: Habit) = habit.hasTarget
+}
 
 class BooleanHabitPickerDialog : HabitPickerDialog() {
     override fun shouldHideNumerical() = true
@@ -41,6 +47,9 @@ class BooleanHabitPickerDialog : HabitPickerDialog() {
 
 class NumericalHabitPickerDialog : HabitPickerDialog() {
     override fun shouldHideBoolean() = true
+
+    /** The target widget compares sums with a target: a time is never summed and a record-only habit has no target (see #174). */
+    override fun isOffered(habit: Habit) = habit.hasTarget && !habit.isTimeOfDay
     override fun getEmptyMessage() = R.string.no_numerical_habits
 }
 
@@ -52,6 +61,7 @@ open class HabitPickerDialog : Activity() {
 
     protected open fun shouldHideNumerical() = false
     protected open fun shouldHideBoolean() = false
+    protected open fun isOffered(habit: Habit) = true
     protected open fun getEmptyMessage() = R.string.no_habits
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +76,7 @@ open class HabitPickerDialog : Activity() {
         val habitIds = ArrayList<Long>()
         val habitNames = ArrayList<String>()
         for (h in habitList) {
-            if (h.isArchived) continue
+            if (h.isArchived || !isOffered(h)) continue
             if (h.isNumerical and shouldHideNumerical()) continue
             if (!h.isNumerical and shouldHideBoolean()) continue
             habitIds.add(h.id!!)
