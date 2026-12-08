@@ -44,6 +44,15 @@
         android:textSize="@dimen/smallTextSize" />
 
     <TextView
+        android:id="@+id/amountsText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:padding="8dp"
+        android:textSize="@dimen/smallTextSize"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/timeBtn"
         android:layout_width="match_parent"
         android:layout_height="36dp"

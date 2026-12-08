@@ -150,6 +150,10 @@ data class Habit(
     val isTimeOfDay: Boolean
         get() = type == HabitType.TIME_OF_DAY
 
+    /** Whether a day can hold several timed amounts: a plain measurable habit, not a duration or a time (see #161). */
+    val tracksAmounts: Boolean
+        get() = type == HabitType.NUMERICAL && !isDuration
+
     val uriString: String
         get() = "content://org.isoron.uhabits/habit/$id"
 

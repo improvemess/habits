@@ -116,6 +116,8 @@
     <string name="time_at_latest">Spätestens</string>
     <string name="time_at_earliest">Frühestens</string>
     <string name="time_of_day_pick">Uhrzeit wählen</string>
+    <string name="amounts_logged">Erfasste Mengen</string>
+    <string name="amount_without_time">ohne Uhrzeit</string>
     <string name="time_of_day_midnight_hint">Zeiten nach Mitternacht zählen für den neuen Tag. Damit sie noch für den Vortag zählen, schalte in den Einstellungen &quot;Verlängere den Tag um ein paar Stunden nach Mitternacht&quot; ein (hier tippen).</string>
     <string name="create_time_of_day_body">Die Uhrzeit, zu der etwas passiert</string>
     <string name="create_time_of_day_example">z. B. bis 6:45 aufstehen, letzte Mahlzeit vor 20:00</string>

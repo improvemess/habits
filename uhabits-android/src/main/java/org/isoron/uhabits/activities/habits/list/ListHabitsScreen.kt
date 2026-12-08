@@ -52,6 +52,7 @@ import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.commands.UnarchiveHabitsCommand
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.BridgedUnit
 import org.isoron.uhabits.core.models.CheatDayNotices
 import org.isoron.uhabits.core.models.Habit
@@ -387,6 +388,7 @@ class ListHabitsScreen(
         timeOfDay: Int?,
         isDuration: Boolean,
         isTimeOfDay: Boolean,
+        amounts: List<Amount>,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
@@ -398,6 +400,8 @@ class ListHabitsScreen(
             putInt("timeOfDay", timeOfDay ?: -1)
             putBoolean("isDuration", isDuration)
             putBoolean("isTimeOfDay", isTimeOfDay)
+            putIntArray("amountValues", amounts.map { it.value }.toIntArray())
+            putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")

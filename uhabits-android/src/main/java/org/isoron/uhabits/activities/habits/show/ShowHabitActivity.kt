@@ -50,6 +50,7 @@ import org.isoron.uhabits.activities.common.dialogs.HistoryEditorDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
 import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
@@ -239,6 +240,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             timeOfDay: Int?,
             isDuration: Boolean,
             isTimeOfDay: Boolean,
+            amounts: List<Amount>,
             callback: NumberPickerCallback
         ) {
             val dialog = NumberDialog()
@@ -249,6 +251,8 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putInt("timeOfDay", timeOfDay ?: -1)
                 putBoolean("isDuration", isDuration)
                 putBoolean("isTimeOfDay", isTimeOfDay)
+                putIntArray("amountValues", amounts.map { it.value }.toIntArray())
+                putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
             }
             dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "numberDialog")

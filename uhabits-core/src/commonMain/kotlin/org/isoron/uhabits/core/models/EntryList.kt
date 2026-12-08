@@ -353,7 +353,7 @@ open class EntryList {
                 } else {
                     YES_AUTO
                 }
-                result[offset] = Entry(entry.date, value, entry.notes, timeOfDay = entry.timeOfDay)
+                result[offset] = Entry(entry.date, value, entry.notes, timeOfDay = entry.timeOfDay, amounts = entry.amounts)
             }
 
             return result

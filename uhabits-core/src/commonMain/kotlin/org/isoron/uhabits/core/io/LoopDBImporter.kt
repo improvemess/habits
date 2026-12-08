@@ -34,6 +34,7 @@ import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.database.HabitData
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -108,6 +109,7 @@ class LoopDBImporter(
             habit = habitList.getByUUID(habitData.uuid)!!
             val entries = habit.originalEntries
 
+            val amountsByDay = loadAmounts(db, habitData.id)
             db.query(
                 "SELECT timestamp, value, notes, time_of_day FROM Repetitions WHERE habit = ? ORDER BY timestamp DESC",
                 habitData.id.toString()
@@ -118,8 +120,9 @@ class LoopDBImporter(
                 val timeOfDay = stmt.getIntOrNull(3)
                 val date = LocalDate.fromUnixTime(timestamp)
                 val existing = entries.get(date)
-                if (existing.value != value || existing.notes != notes || existing.timeOfDay != timeOfDay) {
-                    entries.add(Entry(date, value, notes, timeOfDay = timeOfDay))
+                val amounts = amountsByDay[timestamp] ?: emptyList()
+                if (existing.value != value || existing.notes != notes || existing.timeOfDay != timeOfDay || existing.amounts != amounts) {
+                    entries.add(Entry(date, value, notes, timeOfDay = timeOfDay, amounts = amounts))
                 }
             }
             importPauses(db, habitData.id, habit)
@@ -129,6 +132,20 @@ class LoopDBImporter(
         habitList.resort()
         if (importOwnerIdentity(db)) importShares(db)
         db.close()
+    }
+
+    /** The single amounts of a habit by day; backups from before amounts have none (see #161). */
+    private fun loadAmounts(db: Database, backupHabitId: Long?): Map<Long, List<Amount>> {
+        val result = mutableMapOf<Long, MutableList<Amount>>()
+        db.query(
+            "SELECT timestamp, value, time_of_day FROM EntryAmounts WHERE habit = ? ORDER BY timestamp, id",
+            backupHabitId.toString()
+        ) { stmt ->
+            val timestamp = stmt.getLongOrNull(0) ?: return@query
+            val value = stmt.getIntOrNull(1) ?: return@query
+            result.getOrPut(timestamp) { mutableListOf() }.add(Amount(value, stmt.getIntOrNull(2)))
+        }
+        return result
     }
 
     /**
