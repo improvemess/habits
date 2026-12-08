@@ -34,6 +34,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
@@ -599,6 +600,7 @@ class EditHabitActivity : AppCompatActivity() {
 
     private fun updateRecordOnlyVisibility() {
         populateFrequency()
+        updateRequiredMarks()
         if (habitType != HabitType.NUMERICAL) return
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
@@ -618,24 +620,42 @@ class EditHabitActivity : AppCompatActivity() {
         binding.frequencyOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
+    /** The rules of [validate], shared with the asterisks of the editor so the two cannot drift apart (see #270). */
+    private fun isTargetRequired() = habitType != HabitType.YES_NO && !recordOnly
+
+    private fun isTargetUpperRequired() = habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly
+
+    /** Marks the required fields with an asterisk; for a screen reader the label says "required" instead. */
+    private fun updateRequiredMarks() {
+        markRequired(binding.nameLabel, true)
+        markRequired(binding.targetLabel, isTargetRequired())
+        markRequired(binding.targetUpperLabel, isTargetUpperRequired())
+    }
+
+    private fun markRequired(label: TextView, required: Boolean) {
+        val base = label.text.toString().removeSuffix(REQUIRED_MARK)
+        label.text = if (required) base + REQUIRED_MARK else base
+        label.contentDescription = if (required) getString(R.string.required_field, base) else null
+    }
+
     private fun validate(): Boolean {
         var isValid = true
         if (binding.nameInput.text.isEmpty()) {
             binding.nameInput.error = getFormattedValidationError(R.string.validation_cannot_be_blank)
             isValid = false
         }
-        if (habitType != HabitType.YES_NO) {
+        if (isTargetRequired()) {
             val targetMissing = if (unitKind == UnitKind.DURATION) {
                 binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()
             } else {
                 binding.targetInput.text.isEmpty()
             }
-            if (!recordOnly && targetMissing) {
+            if (targetMissing) {
                 (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
-        if (habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly) {
+        if (isTargetUpperRequired()) {
             val lower = binding.targetInput.text.toString().toDoubleOrNull()
             val upper = binding.targetUpperInput.text.toString().toDoubleOrNull()
             if (upper == null) {
@@ -1022,6 +1042,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun updateTargetUpperVisibility() {
         val visible = targetType == NumericalHabitType.BETWEEN && habitType == HabitType.NUMERICAL && !recordOnly
         binding.targetUpperOuterBox.visibility = if (visible) View.VISIBLE else View.GONE
+        updateRequiredMarks()
     }
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
@@ -1107,6 +1128,7 @@ class EditHabitActivity : AppCompatActivity() {
     }
 }
 
+private const val REQUIRED_MARK = " *"
 private const val LF = '\n'
 private const val CR = '\r'
 private val LINE_BREAKS = Regex("[\r\n]+")
