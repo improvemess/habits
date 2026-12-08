@@ -130,18 +130,6 @@
             <LinearLayout style="@style/EditorCard">
 
                 <LinearLayout
-                    android:id="@+id/frequencyOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/frequency" />
-                    <TextView
-                        android:id="@+id/boolean_frequency_picker"
-                        style="@style/EditorValue"
-                        android:text="@string/every_day" />
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/unitKindOuterBox"
                     style="@style/EditorRow">
                     <TextView
@@ -234,20 +222,6 @@
                                 android:maxLines="1" />
                         </LinearLayout>
                     </LinearLayout>
-
-                    <LinearLayout
-                        style="@style/EditorRow"
-                        android:layout_width="0dp"
-                        android:layout_weight="1">
-                        <TextView
-                            android:id="@+id/numericalFrequencyLabel"
-                            style="@style/EditorLabel"
-                            android:text="@string/frequency" />
-                        <TextView
-                            android:id="@+id/numericalFrequencyPicker"
-                            style="@style/EditorValue"
-                            android:text="@string/every_week" />
-                    </LinearLayout>
                 </LinearLayout>
 
                 <LinearLayout
@@ -275,16 +249,18 @@
                         android:id="@+id/targetTypePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
+                <!-- One row for the whole schedule; it opens the frequency sheet (see #171) -->
                 <LinearLayout
-                    android:id="@+id/weeklyPlanOuterBox"
+                    android:id="@+id/frequencyOuterBox"
                     style="@style/EditorRow">
                     <TextView
+                        android:id="@+id/frequencyLabel"
                         style="@style/EditorLabel"
-                        android:text="@string/weekly_plan" />
+                        android:text="@string/frequency" />
                     <TextView
-                        android:id="@+id/weeklyPlanPicker"
+                        android:id="@+id/frequencyPicker"
                         style="@style/EditorValue"
-                        android:text="@string/weekly_plan_off" />
+                        android:text="@string/every_day" />
                 </LinearLayout>
                 <TextView
                     android:id="@+id/timeOfDayHint"

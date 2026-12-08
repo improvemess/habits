@@ -28,19 +28,23 @@ enum class ScheduleOption {
 object ScheduleOptions {
     /**
      * The options for a habit of [type] that is built, or quit if [quit]:
-     * - yes/no: every day, days per period, every n units (build only), weekdays;
-     * - measurable: sum per period, target days per period, every n units (build only), weekdays, just record (build only);
+     * - yes/no: every day, days per period, every n units and weekdays (build only; a habit to quit is always daily);
+     * - measurable: sum per period, target days per period, weekdays (for a habit to quit only as a weekly plan), every n units and just record (build only);
      * - time of day (build only): every day, days per period, weekdays.
      *
      * A habit to quit has no interval, because "no entry" means "done" for it, and no record-only mode.
      * A time of day has no sum and no interval, because a time is judged per day and never summed.
      */
     fun allowed(type: HabitType, quit: Boolean): List<ScheduleOption> = when (type) {
-        HabitType.YES_NO -> buildList {
-            add(ScheduleOption.DAILY)
-            add(ScheduleOption.DAYS_PER_PERIOD)
-            if (!quit) add(ScheduleOption.EVERY_INTERVAL)
-            add(ScheduleOption.WEEKDAYS)
+        HabitType.YES_NO -> if (quit) {
+            listOf(ScheduleOption.DAILY)
+        } else {
+            listOf(
+                ScheduleOption.DAILY,
+                ScheduleOption.DAYS_PER_PERIOD,
+                ScheduleOption.EVERY_INTERVAL,
+                ScheduleOption.WEEKDAYS
+            )
         }
         HabitType.NUMERICAL -> buildList {
             add(ScheduleOption.SUM_PER_PERIOD)
@@ -57,6 +61,9 @@ object ScheduleOptions {
         ScheduleOption.SUM_PER_PERIOD -> ScheduleChoice(ScheduleOption.SUM_PER_PERIOD)
         else -> ScheduleChoice(ScheduleOption.DAILY)
     }
+
+    /** Whether the weekdays can be selected; a habit to quit has no fixed weekdays, only a weekly plan. */
+    fun supportsWeekdaySelection(quit: Boolean): Boolean = !quit
 
     /** Whether the weekdays of a habit of [type] may have a different target each (a weekly plan, see #157). */
     fun supportsWeeklyPlan(type: HabitType): Boolean = type != HabitType.YES_NO
@@ -92,7 +99,9 @@ data class ScheduleChoice(
     /** Interval option: count from the last completion instead of in a fixed rhythm. */
     val fromLast: Boolean = false,
     /** Weekdays option: bit mask of the weekdays, see [DueDays]. */
-    val weekdays: Int = 0
+    val weekdays: Int = 0,
+    /** For [ScheduleOption.WEEKDAYS]: the weekdays carry a weekly plan, not fixed weekdays. */
+    val plan: Boolean = false
 ) {
     private val periods: Int get() = periodCount.coerceAtLeast(1)
 
@@ -119,7 +128,7 @@ data class ScheduleChoice(
         return when (option) {
             ScheduleOption.DAILY -> daily
             ScheduleOption.RECORD_ONLY -> daily.copy(recordOnly = true)
-            ScheduleOption.WEEKDAYS -> if (weekdays == 0) daily else daily.copy(fixedWeekdays = weekdays)
+            ScheduleOption.WEEKDAYS -> if (weekdays == 0 || plan) daily else daily.copy(fixedWeekdays = weekdays)
             ScheduleOption.EVERY_INTERVAL ->
                 if (!hasPeriod) {
                     daily
@@ -149,7 +158,13 @@ data class ScheduleChoice(
 
     companion object {
         /** The choice that [habit] stands for. */
-        fun of(habit: Habit): ScheduleChoice = of(ScheduleDescription.of(habit), habit.dueDays.current ?: 0)
+        fun of(habit: Habit): ScheduleChoice {
+            // A weekly plan is the weekdays option, without fixed weekdays
+            if (habit.weeklyPlan.current != null && habit.dueDays.current == null && !habit.isRecordOnly) {
+                return ScheduleChoice(ScheduleOption.WEEKDAYS, plan = true)
+            }
+            return of(ScheduleDescription.of(habit), habit.dueDays.current ?: 0)
+        }
 
         /** The choice that [description] stands for; [weekdays] is the weekday mask, needed for fixed weekdays. */
         fun of(description: ScheduleDescription, weekdays: Int = 0): ScheduleChoice = when (description.kind) {

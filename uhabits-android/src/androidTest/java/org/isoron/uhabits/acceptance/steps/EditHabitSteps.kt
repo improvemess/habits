@@ -33,28 +33,37 @@ object EditHabitSteps {
         Espresso.onView(ViewMatchers.withId(R.id.buttonSave)).perform(ViewActions.click())
     }
 
-    fun pickFrequency() {
-        Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
+    /** Opens the frequency sheet (see #171). */
+    fun openFrequencySheet() {
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
-        Espresso.onView(ViewMatchers.withText("SAVE")).perform(ViewActions.click())
+    }
+
+    fun applyFrequency() {
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleApply)).perform(ViewActions.click())
+    }
+
+    fun pickFrequency() {
+        openFrequencySheet()
+        applyFrequency()
     }
 
     fun pickMonthFrequency() {
-        Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
-            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
-        Espresso.onView(ViewMatchers.withId(R.id.xTimesPerMonthRadioButton))
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionDays)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleCount))
+            .perform(ViewActions.replaceText("1"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleUnit)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.schedule_unit_months))
+            .inRoot(RootMatchers.isPlatformPopup())
             .perform(ViewActions.click())
-        Espresso.onView(ViewMatchers.withId(R.id.xTimesPerMonthTextView))
-            .perform(ViewActions.replaceText("1"))
-        Espresso.onView(ViewMatchers.withText("SAVE")).perform(ViewActions.click())
+        applyFrequency()
     }
 
     fun pickDailyFrequency() {
-        Espresso.onView(ViewMatchers.withId(R.id.boolean_frequency_picker))
-            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
-        Espresso.onView(ViewMatchers.withId(R.id.everyDayRadioButton))
-            .perform(ViewActions.click())
-        Espresso.onView(ViewMatchers.withText("SAVE")).perform(ViewActions.click())
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionDaily)).perform(ViewActions.click())
+        applyFrequency()
     }
 
     fun pickColor(color: Int) {

@@ -1,5 +1,6 @@
 package org.isoron.uhabits.core.models
 
+import org.isoron.platform.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,9 +29,11 @@ class ScheduleChoiceTest {
             ScheduleOptions.allowed(HabitType.YES_NO, quit = false)
         )
         assertEquals(
-            listOf(ScheduleOption.DAILY, ScheduleOption.DAYS_PER_PERIOD, ScheduleOption.WEEKDAYS),
+            listOf(ScheduleOption.DAILY),
             ScheduleOptions.allowed(HabitType.YES_NO, quit = true)
         )
+        assertFalse(ScheduleOptions.supportsWeekdaySelection(quit = true))
+        assertTrue(ScheduleOptions.supportsWeekdaySelection(quit = false))
         assertEquals(
             listOf(
                 ScheduleOption.SUM_PER_PERIOD,
@@ -204,5 +207,22 @@ class ScheduleChoiceTest {
             ScheduleChoice(ScheduleOption.EVERY_INTERVAL, periodCount = 2, unit = PeriodUnit.WEEK, fromLast = true),
             ScheduleChoice.of(habit)
         )
+    }
+
+    @Test
+    fun testAWeeklyPlanIsTheWeekdaysOptionWithoutFixedWeekdays() {
+        val plan = ScheduleChoice(ScheduleOption.WEEKDAYS, weekdays = 0b0000110, plan = true)
+        // The plan carries the weekdays, so the stored form has no fixed weekdays
+        assertEquals(0, plan.toFields().fixedWeekdays)
+        assertEquals(0b0000110, ScheduleChoice(ScheduleOption.WEEKDAYS, weekdays = 0b0000110).toFields().fixedWeekdays)
+
+        val habit = Habit(
+            weeklyPlan = WeeklyPlan().changedFrom(LocalDate(0), listOf(null, 5.0, 5.0, null, null, null, null)),
+            computedEntries = EntryList(),
+            originalEntries = EntryList(),
+            scores = ScoreList(),
+            streaks = StreakList()
+        )
+        assertEquals(ScheduleChoice(ScheduleOption.WEEKDAYS, plan = true), ScheduleChoice.of(habit))
     }
 }
