@@ -146,6 +146,8 @@
     <string name="pref_view_source_code">Zeige den Quellcode auf GitHub</string>
     <string name="links">Links</string>
     <string name="name">Name</string>
+    <string name="required_note">* Pflichtfeld</string>
+    <string name="required_field">%1$s, Pflichtfeld</string>
     <string name="settings">Einstellungen</string>
     <string name="select_snooze_delay">Schlummer-Intervall auswählen</string>
     <string name="hint_title">Wusstest du?</string>
@@ -278,7 +280,7 @@
     <string name="duration_minutes_hint">Minuten</string>
     <string name="step_size">Schrittweite</string>
     <string name="track_progression">Verlauf verfolgen</string>
-    <string name="track_progression_hint">Für Werte wie das Körpergewicht: schlägt den letzten Wert vor, und Tage ohne Eintrag zeigen zz statt 0</string>
+    <string name="track_progression_hint">Für Werte wie das Körpergewicht: schlägt den letzten Wert vor</string>
     <string name="step_size_example">z.B. 200</string>
     <string name="counter_now_at">Jetzt: %1$s</string>
     <string name="undo">Rückgängig</string>
