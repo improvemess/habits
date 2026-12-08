@@ -1,6 +1,7 @@
 package org.isoron.uhabits.acceptance
 
 import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions
 import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +15,8 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.chooseYesOrNoHabitToBuild
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.applyFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openFrequencySheet
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.junit.Test
@@ -43,10 +46,17 @@ class RequiredFieldMarksTest : BaseUserInterfaceTest() {
     fun shouldDropTheTargetMarkForARecordOnlyHabit() {
         launchApp()
         clickMenu(ADD)
-        clickText(R.string.create_goal_record_title)
+        clickText(R.string.editor_direction_build)
+        device.waitForIdle()
+        clickText(R.string.measurable)
         device.waitForIdle()
         verifyShowsScreen(EDIT_HABIT)
         labelEndsWithMark(R.id.nameLabel, true)
+        labelEndsWithMark(R.id.targetLabel, true)
+
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.click())
+        applyFrequency()
         labelEndsWithMark(R.id.targetLabel, false)
     }
 }

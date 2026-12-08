@@ -879,7 +879,23 @@ class EditHabitActivity : AppCompatActivity() {
     private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
         // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
         if (target != null) binding.targetInput.setText(target)
-        applyChoice(choice, plan)
+        val targetEntered = if (unitKind == UnitKind.DURATION) {
+            !binding.targetHours.text.isNullOrBlank() || !binding.targetMinutes.text.isNullOrBlank()
+        } else {
+            !binding.targetInput.text.isNullOrBlank()
+        }
+        // Without a target there is no streak either: ask before the entered target is left unused
+        if (choice.option == ScheduleOption.RECORD_ONLY && !recordOnly && targetEntered) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.schedule_record_only_confirm_title)
+                .setMessage(R.string.schedule_record_only_confirm_body)
+                .setPositiveButton(android.R.string.ok) { _, _ -> applyChoice(choice, plan) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+                .dismissCurrentAndShow()
+        } else {
+            applyChoice(choice, plan)
+        }
     }
 
     private fun applyChoice(choice: ScheduleChoice, plan: List<Double?>?) {

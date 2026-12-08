@@ -40,14 +40,6 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
     }
 
-    private fun startRecordOnly() {
-        launchApp()
-        clickMenu(ADD)
-        clickText(R.string.create_goal_record_title)
-        device.waitForIdle()
-        verifyShowsScreen(EDIT_HABIT)
-    }
-
     private fun startMeasurable() {
         launchApp()
         clickMenu(ADD)
@@ -78,7 +70,7 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         exists(R.id.scheduleOptionTargetDays)
         exists(R.id.scheduleOptionInterval)
         exists(R.id.scheduleOptionWeekdays)
-        missing(R.id.scheduleOptionRecordOnly)
+        exists(R.id.scheduleOptionRecordOnly)
         missing(R.id.scheduleOptionDaily)
     }
 
@@ -129,9 +121,9 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
 
     @Test
     fun shouldNotOfferTheTargetWithoutOne() {
-        startRecordOnly()
+        startMeasurable()
         openFrequencySheet()
-        exists(R.id.scheduleOptionRecordOnly)
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.click())
         missing(R.id.scheduleTarget)
         Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionWeekdays)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withId(R.id.schedulePlanWeekly)).perform(ViewActions.click())

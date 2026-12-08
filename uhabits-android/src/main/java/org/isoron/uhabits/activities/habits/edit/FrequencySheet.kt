@@ -75,9 +75,6 @@ class FrequencySheet(
     private val weekdayNames = DateFormatSymbols.getInstance().shortWeekdays
 
     private var option = initial.option
-
-    /** "Record only" has its own step in the create flow; the sheet only shows it for a habit that already is one (see #263). */
-    private val isRecordOnly = initial.option == ScheduleOption.RECORD_ONLY
     private var count = initial.count
     private var periodCount = initial.periodCount
     private var unit = initial.unit
@@ -144,10 +141,7 @@ class FrequencySheet(
 
     private fun render() {
         content.removeAllViews()
-        for (candidate in ScheduleOptions.allowed(type, quit)) {
-            if (candidate == ScheduleOption.RECORD_ONLY && !isRecordOnly) continue
-            content.addView(card(candidate))
-        }
+        for (candidate in ScheduleOptions.allowed(type, quit)) content.addView(card(candidate))
     }
 
     private fun card(candidate: ScheduleOption): View {
