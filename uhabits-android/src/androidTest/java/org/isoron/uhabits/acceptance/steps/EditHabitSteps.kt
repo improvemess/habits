@@ -124,6 +124,12 @@ object EditHabitSteps {
             .perform(ViewActions.scrollTo(), ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
     }
 
+    /** Chooses "Own unit" in the unit type picker: a new measurable habit has no unit type preselected (see #266). */
+    fun pickOwnUnit() {
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker)).perform(ViewActions.scrollTo(), ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.unit_kind_own)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+    }
+
     /** Opens the "Source" picker (see #236) and chooses one of its options by their visible text. */
     fun pickHealthConnectSource(@StringRes label: Int) {
         Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker)).perform(ViewActions.click())

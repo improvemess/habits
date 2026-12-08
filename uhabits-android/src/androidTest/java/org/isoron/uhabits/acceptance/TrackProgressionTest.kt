@@ -43,6 +43,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
@@ -103,6 +104,7 @@ class TrackProgressionTest : BaseUserInterfaceTest() {
         clickText("Measurable")
         verifyShowsScreen(EDIT_HABIT)
         typeName("Resting heart rate")
+        pickOwnUnit()
         // Off by default
         Espresso.onView(ViewMatchers.withId(R.id.progressionSwitch))
             .perform(ViewActions.scrollTo())

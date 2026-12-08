@@ -46,9 +46,11 @@ import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ARCHIVE
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.DELETE
@@ -204,7 +206,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Measurable")
         verifyShowsScreen(EDIT_HABIT)
         typeName("Reading")
-        clickText("Own unit")
+        clickText("Choose unit type")
         clickText("Duration (h:mm)")
         Espresso.onView(ViewMatchers.withId(R.id.targetHours))
             .perform(ViewActions.replaceText("1"))
@@ -217,6 +219,30 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Reading")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplaysText("1:30")
+    }
+
+    /** A new measurable habit has no unit type preselected; saving waits for the choice (#266). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldRequireAUnitTypeForMeasurableHabits() {
+        launchApp()
+        clickMenu(ADD)
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Pages")
+        typeTarget("20")
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker))
+            .perform(ViewActions.scrollTo())
+            .check(ViewAssertions.matches(ViewMatchers.withText(R.string.unit_kind_choose)))
+        clickSave()
+        // Still in the editor, with the error on the picker
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker))
+            .check { view, _ -> org.junit.Assert.assertEquals("Cannot be blank", (view as android.widget.TextView).error?.toString()) }
+        pickOwnUnit()
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
     }
 
     /** Third kind next to yes/no and measurable, for habits to build only (#165). */
