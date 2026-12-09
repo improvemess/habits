@@ -108,6 +108,25 @@ hide_keyboard() {
     fi
 }
 
+# Scrolls the editor until the view with the given id is on screen. Slow drags do not fling;
+# scroll back up if it was passed.
+scroll_to() {
+    local id=$1 size w h i
+    size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
+    w=${size%x*}
+    h=${size#*x}
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        visible "$PACKAGE:id/$id" && return 0
+        $ADB shell input swipe $((w / 2)) $((h * 60 / 100)) $((w / 2)) $((h * 40 / 100)) 800
+        sleep 1
+    done
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        visible "$PACKAGE:id/$id" && return 0
+        $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 60 / 100)) 800
+        sleep 1
+    done
+}
+
 # Legt eine Gewohnheit über den Editor an. Mit drittem Argument wird es als Ziel
 # eingetragen (Pflichtfeld bei messbaren Gewohnheiten).
 create_habit() {
@@ -118,17 +137,16 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
-        # The target field is below the fold (unit type, unit and step size come first) and the
-        # keyboard covers the lower part: scroll the fields until the target is on screen.
-        local size w h i
-        size=$($ADB shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
-        w=${size%x*}
-        h=${size#*x}
-        for i in 1 2 3 4 5; do
-            visible "$PACKAGE:id/targetInput" && break
-            $ADB shell input swipe $((w / 2)) $((h * 40 / 100)) $((w / 2)) $((h * 12 / 100)) 300
-            sleep 1
-        done
+        # The target field is below the fold (unit type, source, unit and step size come first).
+        # Close the keyboard first: with it open, only a thin strip of the fields is left (less
+        # still when the save button does not give way in time), and a swipe can land on the save
+        # button or fling past the field. Slow drags do not fling; scroll back up if it was passed.
+        hide_keyboard
+        # A measurable habit has no unit type preselected: choose one (see #266)
+        scroll_to unitKindPicker
+        step "Einheitentyp" "$PACKAGE:id/unitKindPicker" &&
+            step "Eigene Einheit" "Own unit" || return 1
+        scroll_to targetInput
         step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
     fi
     # The save button gives way to the fields while the keyboard is open

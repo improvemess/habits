@@ -29,6 +29,8 @@
     <!-- Health Connect: read steps and sleep data to fill in habits automatically (optional, off by default). -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <!-- Lets the periodic sync read while the app is closed (Android 15+ or a recent Health Connect app). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <!-- Lets us detect whether the Health Connect app is installed. -->
     <queries>
@@ -52,6 +54,30 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="org.isoron.uhabits.activities.habits.list.ListHabitsActivity" />
         </activity>
+
+        <!--
+          Health Connect's permission screen refuses to open at all unless the requesting app
+          declares a handler for its privacy-policy link, on every Android version (see
+          HealthConnectRationaleActivity for what happens without this).
+        -->
+        <activity
+            android:name=".healthconnect.HealthConnectRationaleActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name=".healthconnect.HealthConnectViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".healthconnect.HealthConnectRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <meta-data
             android:name="com.google.android.backup.api_key"

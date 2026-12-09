@@ -26,9 +26,12 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.NumericalHabitType
+import org.isoron.uhabits.core.models.UnitKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.LocalDate as JavaLocalDate
 
 /** A fake [HealthConnectValueReader] with per-day values set by the test. */
 private class FakeHealthConnectValueReader : HealthConnectValueReader {
@@ -55,33 +58,39 @@ class HealthConnectSyncTest : BaseAndroidJVMTest() {
         reader.grantedPermissions.add(HealthConnectDataType.STEPS)
     }
 
+    /** Device-local time of the sync run: today at [hour]:00 unless a test says otherwise. */
+    private var hour = 20
+
+    private fun at(date: LocalDate, hour: Int): LocalDateTime =
+        JavaLocalDate.of(date.year, date.month, date.day).atTime(hour, 0)
+
     private fun sync(backfillDays: Int = 7) =
-        HealthConnectSync(habitList, commandRunner, reader, backfillDays)
+        HealthConnectSync(habitList, commandRunner, reader, backfillDays) { at(getToday(), hour) }
 
     private fun Habit.valueOn(date: LocalDate) = originalEntries.get(date).value
 
     @Test
     fun fillsInBlankDaysWithinTheBackfillWindow() = runTest {
         val today = getToday()
-        reader.values[HealthConnectDataType.STEPS to today] = 8000.0
+        reader.values[HealthConnectDataType.STEPS to today.minus(1)] = 8000.0
         reader.values[HealthConnectDataType.STEPS to today.minus(2)] = 5000.0
 
         sync().sync()
 
-        assertEquals(8_000_000, habit.valueOn(today))
+        assertEquals(8_000_000, habit.valueOn(today.minus(1)))
         assertEquals(5_000_000, habit.valueOn(today.minus(2)))
     }
 
     @Test
     fun neverOverwritesADayThatAlreadyHasAnEntry() = runTest {
-        val today = getToday()
-        habit.originalEntries.add(Entry(today, 1_000_000, "manual steps"))
-        reader.values[HealthConnectDataType.STEPS to today] = 9000.0
+        val yesterday = getToday().minus(1)
+        habit.originalEntries.add(Entry(yesterday, 1_000_000, "manual steps"))
+        reader.values[HealthConnectDataType.STEPS to yesterday] = 9000.0
 
         sync().sync()
 
-        assertEquals(1_000_000, habit.valueOn(today))
-        assertEquals("manual steps", habit.originalEntries.get(today).notes)
+        assertEquals(1_000_000, habit.valueOn(yesterday))
+        assertEquals("manual steps", habit.originalEntries.get(yesterday).notes)
     }
 
     @Test
@@ -98,51 +107,52 @@ class HealthConnectSyncTest : BaseAndroidJVMTest() {
     @Test
     fun isIdempotentOnceADayHasBeenSynced() = runTest {
         val today = getToday()
-        reader.values[HealthConnectDataType.STEPS to today] = 8000.0
+        val yesterday = today.minus(1)
+        reader.values[HealthConnectDataType.STEPS to yesterday] = 8000.0
 
         sync().sync()
-        reader.values[HealthConnectDataType.STEPS to today] = 9000.0
+        reader.values[HealthConnectDataType.STEPS to yesterday] = 9000.0
         sync().sync()
 
-        assertEquals(8_000_000, habit.valueOn(today))
+        assertEquals(8_000_000, habit.valueOn(yesterday))
     }
 
     @Test
     fun leavesTheDayBlankWhenHealthConnectHasNoData() = runTest {
         sync().sync()
 
-        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday()))
+        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday().minus(1)))
     }
 
     @Test
     fun skipsHabitsWithoutAHealthConnectLink() = runTest {
         habit.healthConnectDataType = null
-        reader.values[HealthConnectDataType.STEPS to getToday()] = 8000.0
+        reader.values[HealthConnectDataType.STEPS to getToday().minus(1)] = 8000.0
 
         sync().sync()
 
-        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday()))
+        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday().minus(1)))
     }
 
     @Test
     fun skipsWhenThePermissionIsNotGranted() = runTest {
         reader.grantedPermissions.clear()
-        reader.values[HealthConnectDataType.STEPS to getToday()] = 8000.0
+        reader.values[HealthConnectDataType.STEPS to getToday().minus(1)] = 8000.0
 
         sync().sync()
 
-        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday()))
+        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday().minus(1)))
     }
 
     @Test
     fun skipsEverythingWhenHealthConnectIsUnavailable() = runTest {
         reader.available = false
-        reader.values[HealthConnectDataType.STEPS to getToday()] = 8000.0
+        reader.values[HealthConnectDataType.STEPS to getToday().minus(1)] = 8000.0
 
         sync().sync()
 
         assertFalse(reader.grantedPermissions.isEmpty())
-        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday()))
+        assertEquals(Entry.UNKNOWN, habit.valueOn(getToday().minus(1)))
     }
 
     @Test
@@ -154,5 +164,55 @@ class HealthConnectSyncTest : BaseAndroidJVMTest() {
         sync().sync()
 
         assertEquals(445_000, habit.valueOn(getToday()))
+    }
+
+    @Test
+    fun switchesSleepDurationHabitsToTheDurationUnit() = runTest {
+        habit.healthConnectDataType = HealthConnectDataType.SLEEP_DURATION
+        habit.unit = "min"
+        reader.grantedPermissions.add(HealthConnectDataType.SLEEP_DURATION)
+
+        sync().sync()
+
+        assertEquals(UnitKind.DURATION, habit.unitKind)
+        assertEquals("", habit.unit)
+    }
+
+    @Test
+    fun leavesStepsHabitsOnTheirOwnUnit() = runTest {
+        sync().sync()
+
+        assertEquals(UnitKind.OWN, habit.unitKind)
+    }
+
+    @Test
+    fun waitsWithTodaysStepsUntilTheDayIsOver() = runTest {
+        val today = getToday()
+        reader.values[HealthConnectDataType.STEPS to today] = 500.0
+
+        hour = 23
+        sync().sync()
+        assertEquals(Entry.UNKNOWN, habit.valueOn(today))
+
+        // The next day, the full count is written, not the 500 steps from the morning.
+        reader.values[HealthConnectDataType.STEPS to today] = 12000.0
+        HealthConnectSync(habitList, commandRunner, reader) { at(today.plus(1), 0) }.sync()
+        assertEquals(12_000_000, habit.valueOn(today))
+    }
+
+    @Test
+    fun writesLastNightsSleepOnceTheSleepDayIsOver() = runTest {
+        val today = getToday()
+        habit.healthConnectDataType = HealthConnectDataType.SLEEP_DURATION
+        reader.grantedPermissions.add(HealthConnectDataType.SLEEP_DURATION)
+        reader.values[HealthConnectDataType.SLEEP_DURATION to today] = 445.0
+
+        hour = SLEEP_DAY_START_HOUR - 1
+        sync().sync()
+        assertEquals(Entry.UNKNOWN, habit.valueOn(today))
+
+        hour = SLEEP_DAY_START_HOUR
+        sync().sync()
+        assertEquals(445_000, habit.valueOn(today))
     }
 }

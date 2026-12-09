@@ -42,6 +42,7 @@ import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.drawNotesIndicator
+import org.isoron.uhabits.utils.drawZz
 import org.isoron.uhabits.utils.getFontAwesome
 import org.isoron.uhabits.utils.sp
 import org.isoron.uhabits.utils.sres
@@ -201,15 +202,7 @@ class CheckmarkButtonView(
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             rect.offset(0f, 0.4f * em)
             if (isZz) {
-                // Comic style: a normal "z" with a smaller, raised "z" to its upper right
-                val big = paint.textSize
-                val gap = 0.35f * em
-                val smallSize = 0.7f * big
-                paint.textAlign = Paint.Align.CENTER
-                canvas.drawText("z", rect.centerX() - gap, rect.centerY() + 0.1f * em, paint)
-                paint.textSize = smallSize
-                canvas.drawText("z", rect.centerX() + gap, rect.centerY() - 0.5f * em, paint)
-                paint.textSize = big
+                drawZz(canvas, paint, rect.centerX(), rect.centerY())
             } else {
                 canvas.drawText(label, rect.centerX(), rect.centerY(), paint)
             }

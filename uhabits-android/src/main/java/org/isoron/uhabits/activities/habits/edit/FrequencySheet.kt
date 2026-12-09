@@ -66,12 +66,18 @@ class FrequencySheet(
     private val isTimeOfDay: Boolean,
     private val midnightDelayHours: Int,
     private val accent: Int,
-    private val onResult: (ScheduleChoice, List<Double?>?) -> Unit
+    /** Target of a plain measurable habit as typed in the editor, or null where the sheet does not offer it (see #262). */
+    target: String?,
+    private val targetUnit: String,
+    private val onResult: (ScheduleChoice, List<Double?>?, String?) -> Unit
 ) {
     private val dp = activity.resources.displayMetrics.density
     private val weekdayNames = DateFormatSymbols.getInstance().shortWeekdays
 
     private var option = initial.option
+
+    /** "Record only" has its own step in the create flow; the sheet only shows it for a habit that already is one (see #263). */
+    private val isRecordOnly = initial.option == ScheduleOption.RECORD_ONLY
     private var count = initial.count
     private var periodCount = initial.periodCount
     private var unit = initial.unit
@@ -82,6 +88,9 @@ class FrequencySheet(
     /** The weekdays carry a weekly plan; a habit to quit has nothing else. */
     private var planOn = initial.plan || (quit && type != HabitType.YES_NO)
     private var planValues: List<Double?> = plan ?: List(7) { planFallback }
+    private val offersTarget = target != null
+    private var targetText = target.orEmpty()
+    private var targetField: EditText? = null
 
     private var countField: EditText? = null
     private var periodField: EditText? = null
@@ -135,7 +144,10 @@ class FrequencySheet(
 
     private fun render() {
         content.removeAllViews()
-        for (candidate in ScheduleOptions.allowed(type, quit)) content.addView(card(candidate))
+        for (candidate in ScheduleOptions.allowed(type, quit)) {
+            if (candidate == ScheduleOption.RECORD_ONLY && !isRecordOnly) continue
+            content.addView(card(candidate))
+        }
     }
 
     private fun card(candidate: ScheduleOption): View {
@@ -182,8 +194,10 @@ class FrequencySheet(
         countField = null
         periodField = null
         planFields = emptyList()
+        targetField = null
+        if (hasTarget(candidate)) box.addView(targetRow())
         when (candidate) {
-            ScheduleOption.DAILY, ScheduleOption.RECORD_ONLY -> return null
+            ScheduleOption.DAILY, ScheduleOption.RECORD_ONLY -> return box.takeIf { it.childCount > 0 }
             ScheduleOption.DAYS_PER_PERIOD, ScheduleOption.TARGET_DAYS_PER_PERIOD -> {
                 box.addView(
                     row(
@@ -227,6 +241,26 @@ class FrequencySheet(
         }
         return box
     }
+
+    /** The target is part of every option that rates the habit, except a weekly plan, which has one target per day. */
+    private fun hasTarget(candidate: ScheduleOption): Boolean {
+        if (!offersTarget || candidate == ScheduleOption.RECORD_ONLY) return false
+        return !(candidate == ScheduleOption.WEEKDAYS && planOn && ScheduleOptions.supportsWeeklyPlan(type))
+    }
+
+    private fun targetRow() = row(
+        label(R.string.target),
+        EditText(activity).apply {
+            id = R.id.scheduleTarget
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(targetText)
+            gravity = Gravity.CENTER
+            minEms = 4
+            setSelectAllOnFocus(true)
+            targetField = this
+        },
+        label(targetUnit)
+    )
 
     /** Rolling (the last n days) or calendar periods; days have no calendar mode. */
     private fun periodChoice(box: LinearLayout) {
@@ -319,6 +353,7 @@ class FrequencySheet(
     private fun capture() {
         countField?.text?.toString()?.toIntOrNull()?.let { count = it }
         periodField?.text?.toString()?.toIntOrNull()?.let { periodCount = it }
+        targetField?.let { targetText = it.text.toString().trim() }
         if (planFields.isNotEmpty()) {
             planValues = MutableList<Double?>(7) { null }.also { values ->
                 ORDER.forEachIndexed { row, index ->
@@ -344,7 +379,7 @@ class FrequencySheet(
             plan = values != null
         )
         dialog.dismiss()
-        onResult(choice, values)
+        onResult(choice, values, targetText.takeIf { offersTarget && it.isNotEmpty() })
     }
 
     private fun optionLabel(candidate: ScheduleOption): Int = when (candidate) {

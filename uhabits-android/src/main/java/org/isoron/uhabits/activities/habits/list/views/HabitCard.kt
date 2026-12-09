@@ -20,7 +20,11 @@
 package org.isoron.uhabits.activities.habits.list.views
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.PointF
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
@@ -32,6 +36,8 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -48,8 +54,15 @@ import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.currentTheme
+import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.dp
 import org.isoron.uhabits.utils.sres
+
+/**
+ * A category is one rounded card: its header on top, the habits below, separated by thin lines (see #280).
+ * [SINGLE] is a card of its own: a habit without category, or a collapsed header.
+ */
+enum class RowShape { SINGLE, TOP, MIDDLE, BOTTOM }
 
 data class HabitCardViewState(
     val record: HabitCardState,
@@ -57,7 +70,21 @@ data class HabitCardViewState(
     val buttonCount: Int,
     val showStreak: Boolean = false,
     /** The row only shows derived days (the history row of a category, see #199): nothing can be toggled. */
-    val readOnly: Boolean = false
+    val readOnly: Boolean = false,
+    /** Set for the row of a category (see #261): arrow, streak, name and "+" are shown; the days are the derived history. */
+    val category: CategoryRowState? = null,
+    /** Where the row sits in its category card (see #280). */
+    val shape: RowShape = RowShape.SINGLE
+)
+
+/**
+ * [collapsed]: the habits of the category are hidden; the arrow in front of the name points right (see #198).
+ * [streak]: the category streak in days, shown like the streak of a habit; [streakDone]: today is done.
+ */
+data class CategoryRowState(
+    val collapsed: Boolean,
+    val streak: Int,
+    val streakDone: Boolean
 )
 
 class HabitCardView(
@@ -74,7 +101,13 @@ class HabitCardView(
     private var sharedIcon: TextView
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
+    private var nameColumn: LinearLayout
     private var columnsDivider: View
+    private lateinit var arrow: ImageView
+    private lateinit var addButton: ImageButton
+
+    /** Called when the "+" of a category row is tapped. It is a separate tap target, so it never reaches the row itself. */
+    var onAddClick: () -> Unit = {}
 
     private var dataOffset = 0
     private var state: HabitCardViewState? = null
@@ -88,6 +121,7 @@ class HabitCardView(
         label.apply {
             text = r.name
             setTextColor(c)
+            typeface = Typeface.DEFAULT
         }
         sharedIcon.apply {
             setTextColor(c)
@@ -142,7 +176,64 @@ class HabitCardView(
                 r.proposal
             )
         )
+        applyCategory(newState.category, r)
+        applyNameColumn(newState.category != null)
+        applyShape(newState.shape)
         setSelected(newState.selected)
+    }
+
+    /**
+     * The name on top, the streak as a second line below it (see #280). The slot of the streak stays
+     * reserved while there is none, so the name never moves; without a streak display (the score ring
+     * is shown instead) the name may use two lines.
+     */
+    private fun applyNameColumn(isCategory: Boolean) {
+        label.maxLines = if (streakFlame.visibility == View.GONE) 2 else 1
+        // The ring and the arrow bring their own space; without them the name needs some of its own
+        val start = when {
+            isCategory -> dp(4f)
+            scoreRing.visibility == View.GONE -> dp(14f)
+            else -> 0f
+        }
+        (nameColumn.layoutParams as LinearLayout.LayoutParams).marginStart = start.toInt()
+        nameColumn.requestLayout()
+    }
+
+    /** Spacing and indentation of the row within its category card (see #280). */
+    private fun applyShape(shape: RowShape) {
+        val side = dim(R.dimen.listSideMargin).toInt()
+        val gap = dp(3f).toInt()
+        // Rows of one category are separated by a thin line (the page shows through), cards by a gap
+        val bottom = if (shape == RowShape.TOP || shape == RowShape.MIDDLE) dp(1f).toInt() else gap
+        setPadding(side, 0, side, bottom)
+        val indent = if (shape == RowShape.MIDDLE || shape == RowShape.BOTTOM) dp(4f).toInt() else 0
+        innerFrame.setPaddingRelative(indent, 0, 0, 0)
+        innerFrame.elevation = if (shape == RowShape.SINGLE) dp(1f) else 0f
+    }
+
+    /** The row of a category (see #261): same line as a habit, with the arrow in front and the "+" behind the name. */
+    private fun applyCategory(category: CategoryRowState?, r: HabitCardState) {
+        arrow.visibility = if (category != null) View.VISIBLE else View.GONE
+        addButton.visibility = if (category != null) View.VISIBLE else View.GONE
+        if (category == null) return
+        arrow.rotation = if (category.collapsed) -90f else 0f
+        // The header reads as a title of the card, not as one more habit (see #280)
+        label.setTextColor(sres.getColor(R.attr.contrast100))
+        label.typeface = Typeface.DEFAULT_BOLD
+        scoreRing.visibility = View.GONE
+        streakFlame.apply {
+            color = sres.getColor(R.attr.contrast60)
+            isArchived = false
+            streak = category.streak
+            unitLabel = context.getString(R.string.streak_unit_days_short)
+            isActive = category.streakDone
+            contentDescription = context.getString(R.string.category_streak, category.streak)
+            // The slot stays reserved, so the name does not move when the streak is 0 (see #280)
+            visibility = if (category.streak > 0) View.VISIBLE else View.INVISIBLE
+        }
+        // The days of a category are derived, so there is never an amount to enter
+        checkmarkPanel.visibility = View.VISIBLE
+        numberPanel.visibility = View.GONE
     }
 
     fun setDataOffset(offset: Int) {
@@ -175,22 +266,50 @@ class HabitCardView(
             setThickness(thickness)
         }
 
+        // Second line under the name, for habits and categories (see #280)
         streakFlame = StreakFlameView(context).apply {
-            val margin = dp(4f).toInt()
-            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                setMargins(margin, 0, margin, 0)
-                gravity = Gravity.CENTER
-            }
+            compact = true
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
             visibility = GONE
         }
 
         label = TextView(context).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             if (SDK_INT >= Build.VERSION_CODES.Q) {
                 breakStrategy = BREAK_STRATEGY_BALANCED
             }
+        }
+
+        nameColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            addView(label)
+            addView(streakFlame)
+        }
+
+        arrow = ImageView(context).apply {
+            setImageResource(R.drawable.ic_category_expanded)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(24f).toInt(), dp(24f).toInt()).apply {
+                leftMargin = dp(4f).toInt()
+                gravity = Gravity.CENTER
+            }
+        }
+
+        addButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_category_add)
+            setBackgroundResource(R.drawable.category_add_bg)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = context.getString(R.string.add_habit_to_category)
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(40f).toInt(), dp(44f).toInt()).apply {
+                gravity = Gravity.CENTER
+            }
+            setOnClickListener { onAddClick() }
         }
 
         sharedIcon = TextView(context).apply {
@@ -260,9 +379,10 @@ class HabitCardView(
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             elevation = dp(1f)
 
+            addView(arrow)
             addView(scoreRing)
-            addView(streakFlame)
-            addView(label)
+            addView(nameColumn)
+            addView(addButton)
             addView(sharedIcon)
             addView(columnsDivider)
             addView(checkmarkPanel)
@@ -276,8 +396,8 @@ class HabitCardView(
 
         clipToPadding = false
         layoutParams = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-        val margin = dp(3f).toInt()
-        setPadding(margin, 0, margin, margin)
+        val margin = dim(R.dimen.listSideMargin).toInt()
+        setPadding(margin, 0, margin, dp(3f).toInt())
         addView(innerFrame)
     }
 
@@ -334,12 +454,31 @@ class HabitCardView(
         Handler().postDelayed({ background.state = intArrayOf() }, 25)
     }
 
+    /**
+     * Rounded card in the colors of the habit editor (see #280): the corners follow the [RowShape],
+     * the header of a category is tinted like the dividers of the editor.
+     */
     private fun updateBackground(isSelected: Boolean) {
-        val background = when (isSelected) {
-            true -> R.drawable.selected_box
-            false -> R.drawable.ripple
+        val shape = state?.shape ?: RowShape.SINGLE
+        val radius = dim(R.dimen.listRowRadius)
+        val top = if (shape == RowShape.SINGLE || shape == RowShape.TOP) radius else 0f
+        val bottom = if (shape == RowShape.SINGLE || shape == RowShape.BOTTOM) radius else 0f
+        val corners = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+        val fillColor = when {
+            isSelected -> sres.getColor(R.attr.highlightedBackgroundColor)
+            state?.category != null -> sres.getColor(R.attr.editorLine)
+            else -> sres.getColor(R.attr.editorCard)
         }
-        innerFrame.setBackgroundResource(background)
+        val fill = GradientDrawable().apply {
+            cornerRadii = corners
+            setColor(fillColor)
+            if (isSelected) setStroke(dp(2f).toInt(), sres.getColor(R.attr.contrast60))
+        }
+        val mask = GradientDrawable().apply {
+            cornerRadii = corners
+            setColor(0xFFFFFFFF.toInt())
+        }
+        innerFrame.background = RippleDrawable(ColorStateList.valueOf(sres.getColor(R.attr.contrast20)), fill, mask)
     }
 
     companion object {

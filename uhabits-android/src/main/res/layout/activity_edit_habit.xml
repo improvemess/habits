@@ -83,6 +83,15 @@
                     android:textSize="13sp"
                     android:textStyle="bold"
                     tools:text="Build · Measurable" />
+
+                <TextView
+                    android:id="@+id/requiredNote"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/required_note"
+                    android:textColor="?attr/editorMuted"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- Name and color -->
@@ -96,6 +105,7 @@
                     android:layout_width="0dp"
                     android:layout_weight="1">
                     <TextView
+                        android:id="@+id/nameLabel"
                         style="@style/EditorLabel"
                         android:text="@string/name" />
                     <EditText
@@ -137,6 +147,17 @@
                         android:text="@string/unit_kind" />
                     <TextView
                         android:id="@+id/unitKindPicker"
+                        style="@style/EditorValue" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/healthConnectOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/source" />
+                    <TextView
+                        android:id="@+id/healthConnectSourcePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
 
@@ -229,6 +250,7 @@
                     style="@style/EditorRow"
                     android:visibility="gone">
                     <TextView
+                        android:id="@+id/targetUpperLabel"
                         style="@style/EditorLabel"
                         android:text="@string/target_upper" />
                     <EditText

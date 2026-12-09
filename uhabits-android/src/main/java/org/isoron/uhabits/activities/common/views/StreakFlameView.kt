@@ -72,6 +72,17 @@ class StreakFlameView : View {
             }
         }
 
+    /** Small and left-aligned, as the second line under a name (see #280); the default is centered in a column of its own. */
+    var compact: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                applySizes()
+                requestLayout()
+                invalidate()
+            }
+        }
+
     var isArchived: Boolean = false
         set(value) {
             if (field != value) {
@@ -101,6 +112,11 @@ class StreakFlameView : View {
 
     private fun streakText() = if (unitLabel.isEmpty()) streak.toString() else "$streak $unitLabel"
 
+    private fun applySizes() {
+        pFlame.textSize = sp(if (compact) 11f else 13f)
+        pText.textSize = sp(if (compact) 11f else 12f)
+    }
+
     private fun init() {
         pFlame = TextPaint().apply {
             isAntiAlias = true
@@ -120,9 +136,9 @@ class StreakFlameView : View {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val streakStr = streakText()
         val flameWidth = pFlame.measureText(FontAwesome.FIRE)
-        val textWidth = max(pText.measureText(streakStr), pText.measureText("99 mo"))
+        val textWidth = if (compact) pText.measureText(streakStr) else max(pText.measureText(streakStr), pText.measureText("99 mo"))
         val spacing = dp(3f)
-        val horizontalPadding = dp(4f)
+        val horizontalPadding = if (compact) 0f else dp(4f)
 
         val desiredWidth = (flameWidth + spacing + textWidth + horizontalPadding * 2).toInt()
 
@@ -155,7 +171,11 @@ class StreakFlameView : View {
         val spacing = dp(3f)
         val totalContentWidth = flameWidth + spacing + textWidth
 
-        val startX = (width - totalContentWidth) / 2f
+        val startX = when {
+            !compact -> (width - totalContentWidth) / 2f
+            layoutDirection == LAYOUT_DIRECTION_RTL -> width - totalContentWidth
+            else -> 0f
+        }
 
         val centerY = height / 2f
         val flameMetrics = pFlame.fontMetrics

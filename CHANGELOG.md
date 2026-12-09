@@ -1,5 +1,82 @@
 # Changelog
 
+## [3.4.0](https://github.com/improvemess/habits/compare/v3.3.1...v3.4.0) (2026-12-08)
+
+* **release:** dev → main ([#287](https://github.com/improvemess/habits/issues/287)) ([ed7ef35](https://github.com/improvemess/habits/commit/ed7ef3512b8abd881f6c31a8d1de3d17d2ecc9ad))
+* **release:** merge main into dev ([c0cad19](https://github.com/improvemess/habits/commit/c0cad197eae87e678295d69c2c2fe5a2607a4c01))
+
+### Features
+
+* require an explicit unit type for new measurable habits ([#266](https://github.com/improvemess/habits/issues/266)) ([#281](https://github.com/improvemess/habits/issues/281)) ([0f5e025](https://github.com/improvemess/habits/commit/0f5e025efdca3785a094b9afad9172d4cfa4b067))
+
+## [3.3.1](https://github.com/improvemess/habits/compare/v3.3.0...v3.3.1) (2026-12-08)
+
+* **release:** dev → main ([#283](https://github.com/improvemess/habits/issues/283)) ([c3867f6](https://github.com/improvemess/habits/commit/c3867f62b77c8cb934dff912aa8457ab23ed793a))
+* **release:** merge main into dev ([acb941a](https://github.com/improvemess/habits/commit/acb941a32aec9f0297a10264a7f8ddc49bd6984b))
+
+### Bug Fixes
+
+* show Health Connect sleep duration as h:mm instead of raw minutes ([#286](https://github.com/improvemess/habits/issues/286)) ([24f8dc3](https://github.com/improvemess/habits/commit/24f8dc3185cb46d31b9de70a402bde076c28ff2b)), closes [#285](https://github.com/improvemess/habits/issues/285), references [#167](https://github.com/improvemess/habits/issues/167)
+
+## [3.3.0](https://github.com/improvemess/habits/compare/v3.2.0...v3.3.0) (2026-12-08)
+
+* **release:** dev → main ([#277](https://github.com/improvemess/habits/issues/277)) ([7b66bbc](https://github.com/improvemess/habits/commit/7b66bbcf1633ab9889aa38c986829c502dfb4823))
+* **release:** merge main into dev ([613b961](https://github.com/improvemess/habits/commit/613b961dfe8a9a3c126f14ffc049cbae95a6c64d))
+
+### Features
+
+* mark required fields in the habit editor with an asterisk ([#270](https://github.com/improvemess/habits/issues/270)) ([#276](https://github.com/improvemess/habits/issues/276)) ([80747f1](https://github.com/improvemess/habits/commit/80747f192618ab0379866485609dbeeea454d1bb))
+* render the second z of "zz" raised and fix the Track progression hint ([#265](https://github.com/improvemess/habits/issues/265), [#267](https://github.com/improvemess/habits/issues/267)) ([#278](https://github.com/improvemess/habits/issues/278)) ([62b0c10](https://github.com/improvemess/habits/commit/62b0c1043a68f35323381d75f07c0de16237d306))
+
+### Bug Fixes
+
+* declare Health Connect's privacy-policy rationale activity so the permission prompt appears ([#282](https://github.com/improvemess/habits/issues/282)) ([f370a2b](https://github.com/improvemess/habits/commit/f370a2b84bae48c95ebac1114d37ffb8cdba6a77)), references [#236](https://github.com/improvemess/habits/issues/236)
+
+## [3.2.0](https://github.com/improvemess/habits/compare/v3.1.0...v3.2.0) (2026-12-08)
+
+* clean up Gradle repositories for F-Droid ([#109](https://github.com/improvemess/habits/issues/109)) ([#129](https://github.com/improvemess/habits/issues/129)) ([828aeb7](https://github.com/improvemess/habits/commit/828aeb7c7f65691f02fd849107d81b62ced1ee65))
+* close the keyboard before the smoke test scrolls to the target field ([#264](https://github.com/improvemess/habits/issues/264)) ([ee445dd](https://github.com/improvemess/habits/commit/ee445ddd4d9f3016e4b66c930f23a21c577dabe8)), references [#247](https://github.com/improvemess/habits/issues/247) [#260](https://github.com/improvemess/habits/issues/260)
+* document what CSV export and sharing carry for the newer habit settings ([#175](https://github.com/improvemess/habits/issues/175)) ([#251](https://github.com/improvemess/habits/issues/251)) ([cd03475](https://github.com/improvemess/habits/commit/cd03475f81d6f12e089270096b3ad415f5b8e5c7))
+* Health Connect guide for Garmin and other apps ([#269](https://github.com/improvemess/habits/issues/269)) ([c18f064](https://github.com/improvemess/habits/commit/c18f0644b4ce8bd3191bda7f697ea145977771ce)), references [#239](https://github.com/improvemess/habits/issues/239) [#238](https://github.com/improvemess/habits/issues/238) [#236](https://github.com/improvemess/habits/issues/236) [#268](https://github.com/improvemess/habits/issues/268)
+* **release:** dev → main ([#213](https://github.com/improvemess/habits/issues/213)) ([01b7257](https://github.com/improvemess/habits/commit/01b7257154b0816bf08a286aac838b39c55a467b))
+* **release:** merge main into dev ([8eebb06](https://github.com/improvemess/habits/commit/8eebb06b45948173f96ec837c20867de16824da6))
+* Screenshot-diff report + review gate for view-rendering tests ([#214](https://github.com/improvemess/habits/issues/214)) ([23a850b](https://github.com/improvemess/habits/commit/23a850b37b270eeb61124ebc41b3122db369a410))
+* step-by-step instructions for migrating from org.isoron.uhabits ([#218](https://github.com/improvemess/habits/issues/218)) ([32eda1f](https://github.com/improvemess/habits/commit/32eda1f4b3e30dfeed2b1df17fd76a2de8a87bcd)), references [#107](https://github.com/improvemess/habits/issues/107) [#229](https://github.com/improvemess/habits/issues/229) [#229](https://github.com/improvemess/habits/issues/229) [#107](https://github.com/improvemess/habits/issues/107) [#229](https://github.com/improvemess/habits/issues/229) [#229](https://github.com/improvemess/habits/issues/229)
+
+### Features
+
+* "Connect Health Connect" setup workflow and settings ([#247](https://github.com/improvemess/habits/issues/247)) ([ed4ce8e](https://github.com/improvemess/habits/commit/ed4ce8ee5bbd64f4aa3ff1b1415e3e665948e1fd)), references [#239](https://github.com/improvemess/habits/issues/239) [#236](https://github.com/improvemess/habits/issues/236) [233/#240](https://github.com/improvemess/habits/issues/240) [234/#242](https://github.com/improvemess/habits/issues/242) [235/#245](https://github.com/improvemess/habits/issues/245) [#233](https://github.com/improvemess/habits/issues/233)
+* announce used cheat days once in a dialog on app start ([#223](https://github.com/improvemess/habits/issues/223)) ([82138f1](https://github.com/improvemess/habits/commit/82138f136f0582a336f370e7f0383833a41c5fa6)), closes [#210](https://github.com/improvemess/habits/issues/210)
+* choose the cheat day level per habit ([#228](https://github.com/improvemess/habits/issues/228)) ([#252](https://github.com/improvemess/habits/issues/252)) ([c218e3c](https://github.com/improvemess/habits/commit/c218e3cce3f1116ebc0c32df2017e62f0f4a6e88))
+* collapsed "More" group in the habit editor ([#172](https://github.com/improvemess/habits/issues/172)) ([#255](https://github.com/improvemess/habits/issues/255)) ([b11c47b](https://github.com/improvemess/habits/commit/b11c47b8a0aaa9cc6cdee3eb663d5e052a417f3e)), closes [#162](https://github.com/improvemess/habits/issues/162)
+* collapsible category headers, habits under several categories, long-press menu ([#198](https://github.com/improvemess/habits/issues/198)) ([#253](https://github.com/improvemess/habits/issues/253)) ([fab48c1](https://github.com/improvemess/habits/commit/fab48c1b8d47414422cfb1a2824ffc973530e955)), closes [#195](https://github.com/improvemess/habits/issues/195), references [#196](https://github.com/improvemess/habits/issues/196)
+* derived check mark, streak and history row for categories ([#199](https://github.com/improvemess/habits/issues/199)) ([#254](https://github.com/improvemess/habits/issues/254)) ([ac79be2](https://github.com/improvemess/habits/commit/ac79be2631f0c6a26d86d785f04eabd7f53722e6)), closes [#195](https://github.com/improvemess/habits/issues/195)
+* detect whether Health Connect is available ([#240](https://github.com/improvemess/habits/issues/240)) ([861ce06](https://github.com/improvemess/habits/commit/861ce06e50ff819108c306e11ebc4dd70cf5c693)), closes [#233](https://github.com/improvemess/habits/issues/233), references [#233](https://github.com/improvemess/habits/issues/233) [#239](https://github.com/improvemess/habits/issues/239) [#234](https://github.com/improvemess/habits/issues/234) [#236](https://github.com/improvemess/habits/issues/236) [#236](https://github.com/improvemess/habits/issues/236) [234/#236](https://github.com/improvemess/habits/issues/236)
+* enter the target value in the frequency sheet ([#262](https://github.com/improvemess/habits/issues/262)) ([#275](https://github.com/improvemess/habits/issues/275)) ([f1f7e36](https://github.com/improvemess/habits/commit/f1f7e360f9500e3e5002a2e6dbb0afe5e8a38686))
+* frequency sheet per habit kind, weekly plan in the weekdays step ([#171](https://github.com/improvemess/habits/issues/171)) ([#257](https://github.com/improvemess/habits/issues/257)) ([09ac1d0](https://github.com/improvemess/habits/commit/09ac1d0b5933b5e40498f5eda21bd55f3d68edcc)), references [#43](https://github.com/improvemess/habits/issues/43)
+* give the fork its own app name ([#215](https://github.com/improvemess/habits/issues/215)) ([d3d19c0](https://github.com/improvemess/habits/commit/d3d19c08a9e5fe47fb138ea7c137346339431e02)), closes [#105](https://github.com/improvemess/habits/issues/105), references [104/#126](https://github.com/improvemess/habits/issues/126) [#105](https://github.com/improvemess/habits/issues/105)
+* hide the streak per habit ([#227](https://github.com/improvemess/habits/issues/227)) ([#248](https://github.com/improvemess/habits/issues/248)) ([f4c32b3](https://github.com/improvemess/habits/commit/f4c32b3afb5cf534840f7cbd922b53be8d63001b)), references [#226](https://github.com/improvemess/habits/issues/226)
+* link a measurable habit to a Health Connect record type ([#242](https://github.com/improvemess/habits/issues/242)) ([9028d63](https://github.com/improvemess/habits/commit/9028d633370fe403887ecdbea62cc77698fe68b8)), references [#234](https://github.com/improvemess/habits/issues/234) [#239](https://github.com/improvemess/habits/issues/239) [#236](https://github.com/improvemess/habits/issues/236) [#235](https://github.com/improvemess/habits/issues/235) [#175](https://github.com/improvemess/habits/issues/175) [#175](https://github.com/improvemess/habits/issues/175) [#233](https://github.com/improvemess/habits/issues/233)
+* record the time of each amount of a measurable habit ([#161](https://github.com/improvemess/habits/issues/161)) ([#259](https://github.com/improvemess/habits/issues/259)) ([87f1595](https://github.com/improvemess/habits/commit/87f15956061b4c3f4fde187b07755ea51a8b1262))
+* schedule options per habit kind, keep the interval mode when editing ([#171](https://github.com/improvemess/habits/issues/171)) ([#256](https://github.com/improvemess/habits/issues/256)) ([f978afa](https://github.com/improvemess/habits/commit/f978afab5cd1061e1a5c247883551ca91f17d317)), references [#164](https://github.com/improvemess/habits/issues/164)
+* show the days of a category inline in its row ([#261](https://github.com/improvemess/habits/issues/261)) ([#274](https://github.com/improvemess/habits/issues/274)) ([32a871a](https://github.com/improvemess/habits/commit/32a871a0cf2ab3569a6fb9c5047afa0663233e42))
+* statistics, widgets and reminders for time-of-day and record-only habits ([#174](https://github.com/improvemess/habits/issues/174)) ([#258](https://github.com/improvemess/habits/issues/258)) ([5c5b7d9](https://github.com/improvemess/habits/commit/5c5b7d9aa3414f0a3a24a90425400a522ee71211)), references [#162](https://github.com/improvemess/habits/issues/162)
+* target range for measurable habits ([#224](https://github.com/improvemess/habits/issues/224)) ([#250](https://github.com/improvemess/habits/issues/250)) ([d04ffbe](https://github.com/improvemess/habits/commit/d04ffbe0956879f98d718cb0ba708062aa0b9a5c))
+* track progression for measurable habits ([#243](https://github.com/improvemess/habits/issues/243)) ([8b7b170](https://github.com/improvemess/habits/commit/8b7b170a6f96fa1b487030272b28c6e19c400622)), closes [#220](https://github.com/improvemess/habits/issues/220)
+* weekly plan with a different target per weekday ([#249](https://github.com/improvemess/habits/issues/249)) ([709c0b9](https://github.com/improvemess/habits/commit/709c0b94933182edf8b4535d3b394a756112ef1f)), closes [#157](https://github.com/improvemess/habits/issues/157), references [#157](https://github.com/improvemess/habits/issues/157) [#227](https://github.com/improvemess/habits/issues/227)
+* write Health Connect values into linked habit entries ([#245](https://github.com/improvemess/habits/issues/245)) ([86c82e9](https://github.com/improvemess/habits/commit/86c82e95cd947b2d8349d2a87b233ba0a5973b98)), references [#239](https://github.com/improvemess/habits/issues/239) [#235](https://github.com/improvemess/habits/issues/235) [#234](https://github.com/improvemess/habits/issues/234) [#242](https://github.com/improvemess/habits/issues/242) [#234](https://github.com/improvemess/habits/issues/234)
+
+### Bug Fixes
+
+* a cheat day replaces one missed repetition, not a whole unit ([#244](https://github.com/improvemess/habits/issues/244)) ([0cdc1cd](https://github.com/improvemess/habits/commit/0cdc1cd412c91d7d09b8e575480f15601da284fe)), closes [#222](https://github.com/improvemess/habits/issues/222), references [#243](https://github.com/improvemess/habits/issues/243) [#220](https://github.com/improvemess/habits/issues/220)
+* align habit names in the list for habits without a streak ([#232](https://github.com/improvemess/habits/issues/232)) ([930b3e0](https://github.com/improvemess/habits/commit/930b3e03f9311e624d51c1b17fee9752ddc7702c)), closes [#225](https://github.com/improvemess/habits/issues/225)
+* carry Health Connect links through backup restore ([#260](https://github.com/improvemess/habits/issues/260)) ([63d9678](https://github.com/improvemess/habits/commit/63d96781ded971eb908ef1db8c048f0e03cf0777)), references [#239](https://github.com/improvemess/habits/issues/239) [#234](https://github.com/improvemess/habits/issues/234) [#242](https://github.com/improvemess/habits/issues/242) [#237](https://github.com/improvemess/habits/issues/237) [#242](https://github.com/improvemess/habits/issues/242) [#242](https://github.com/improvemess/habits/issues/242) [#242](https://github.com/improvemess/habits/issues/242)
+* grant the start cheat day at creation and drop markers of broken streaks ([#219](https://github.com/improvemess/habits/issues/219)) ([cccd3eb](https://github.com/improvemess/habits/commit/cccd3eb33cf614e5953edcf960135b53b461a49a))
+* Health Connect sync writes complete days only, reads in background ([#268](https://github.com/improvemess/habits/issues/268)) ([c649ebe](https://github.com/improvemess/habits/commit/c649ebea96795d4044f4625f17c2f7b5195b5259)), closes [#264](https://github.com/improvemess/habits/issues/264), references [#239](https://github.com/improvemess/habits/issues/239) [#235](https://github.com/improvemess/habits/issues/235) [#245](https://github.com/improvemess/habits/issues/245) [#238](https://github.com/improvemess/habits/issues/238) [#245](https://github.com/improvemess/habits/issues/245)
+* hide cheat days for habits without a streak and in strict mode ([#246](https://github.com/improvemess/habits/issues/246)) ([9adfa9f](https://github.com/improvemess/habits/commit/9adfa9fff665a1c3312935277502e62572bee889)), closes [#226](https://github.com/improvemess/habits/issues/226)
+* make the name, notes and unit fields of the habit editor single-line ([#221](https://github.com/improvemess/habits/issues/221)) ([7c8fb30](https://github.com/improvemess/habits/commit/7c8fb30d1caceb87bafd1f871b38183cb2454c38)), closes [#217](https://github.com/improvemess/habits/issues/217)
+* restore active shares when importing a database backup ([#231](https://github.com/improvemess/habits/issues/231)) ([b9fa19a](https://github.com/improvemess/habits/commit/b9fa19ad3b03c0736e12c8c8342130144ff54fcc)), closes [#229](https://github.com/improvemess/habits/issues/229), references [#218](https://github.com/improvemess/habits/issues/218) [#218](https://github.com/improvemess/habits/issues/218) [#218](https://github.com/improvemess/habits/issues/218)
+
 ## [3.1.0](https://github.com/improvemess/habits/compare/v3.0.0...v3.1.0) (2026-12-02)
 
 * open release PR dev → main automatically ([#211](https://github.com/improvemess/habits/issues/211)) ([3a0cf52](https://github.com/improvemess/habits/commit/3a0cf520758c00fb4eb48867772fe4961cb132a2))

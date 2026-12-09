@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "+" of a category header: a round action on the tinted header (#280). The inset keeps the touch target larger than the circle. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="5dp"
+    android:insetTop="7dp"
+    android:insetRight="5dp"
+    android:insetBottom="7dp">
+    <ripple android:color="?attr/contrast20">
+        <item>
+            <shape android:shape="oval">
+                <solid android:color="?attr/editorCard" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

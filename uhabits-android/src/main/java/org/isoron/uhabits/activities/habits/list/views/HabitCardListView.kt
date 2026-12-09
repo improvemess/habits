@@ -208,32 +208,34 @@ class HabitCardListView(
         return cardView
     }
 
-    /** The read-only history row of a category (see #199): it shows the days, nothing can be tapped or dragged. */
-    fun bindHistoryView(holder: HabitCardViewHolder, state: HabitCardViewState) {
+    /**
+     * The row of a category (see #261): the days are derived and read-only. A tap collapses or
+     * expands it, a long press opens its menu; it cannot be dragged.
+     */
+    fun bindCategoryView(holder: HabitCardViewHolder, state: HabitCardViewState) {
         val cardView = holder.itemView as HabitCardView
         cardView.setState(state.copy(buttonCount = checkmarkCount))
-        cardView.setOnTouchListener(null)
-        cardView.setOnClickListener(null)
-        cardView.setOnLongClickListener(null)
-        cardView.isClickable = false
-        cardView.isLongClickable = false
-    }
-
-    fun bindCategoryView(holder: CategoryViewHolder) {
-        val categoryView = holder.itemView as CategoryView
-        categoryView.onAddClick = {
+        cardView.onAddClick = {
             val position = holder.adapterPosition
             if (position != RecyclerView.NO_POSITION) controller.value.onCategoryAdd(position)
         }
-        categoryView.setOnClickListener {
-            val position = holder.adapterPosition
-            if (position != RecyclerView.NO_POSITION) controller.value.onItemClick(position)
-        }
-        categoryView.setOnLongClickListener {
-            val position = holder.adapterPosition
-            if (position != RecyclerView.NO_POSITION) {
-                controller.value.onItemLongClick(position)
+        val detector = GestureDetector(
+            context,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onLongPress(e: MotionEvent) {
+                    val position = holder.adapterPosition
+                    if (position != RecyclerView.NO_POSITION) controller.value.onItemLongClick(position)
+                }
+
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    val position = holder.adapterPosition
+                    if (position != RecyclerView.NO_POSITION) controller.value.onItemClick(position)
+                    return true
+                }
             }
+        )
+        cardView.setOnTouchListener { _, ev ->
+            detector.onTouchEvent(ev)
             true
         }
     }

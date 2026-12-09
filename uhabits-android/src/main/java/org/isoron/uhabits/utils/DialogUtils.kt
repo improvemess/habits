@@ -9,7 +9,12 @@ var currentDialog: WeakReference<Dialog> = WeakReference(null)
 var currentDialogFragment: WeakReference<DialogFragment> = WeakReference(null)
 
 fun dismissCurrentDialog() {
-    currentDialog.get()?.dismiss()
+    // The dialog may belong to an activity that is already gone: its window is detached and dismiss() throws
+    try {
+        currentDialog.get()?.dismiss()
+    } catch (e: IllegalArgumentException) {
+        // Nothing left to dismiss
+    }
     currentDialog = WeakReference(null)
     currentDialogFragment.get()?.dismiss()
     currentDialogFragment = WeakReference(null)

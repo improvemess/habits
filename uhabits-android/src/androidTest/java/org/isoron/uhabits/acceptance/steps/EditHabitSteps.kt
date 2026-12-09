@@ -19,6 +19,7 @@
 package org.isoron.uhabits.acceptance.steps
 
 import android.widget.EditText
+import androidx.annotation.StringRes
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.assertion.ViewAssertions
@@ -110,6 +111,29 @@ object EditHabitSteps {
     fun typeDescription(description: String) {
         openMore()
         typeTextWithId(R.id.notesInput, description)
+    }
+
+    /**
+     * Sets the numerical target directly instead of simulating keystrokes, the same way
+     * TrackProgressionTest and HabitsTest.shouldCreateDurationHabit fill other numeric fields:
+     * typing right after the name field needs the keyboard to switch from text to numeric, and
+     * simulated keys can land on the still-focused name field while that switch is in progress.
+     */
+    fun typeTarget(target: String) {
+        Espresso.onView(ViewMatchers.withId(R.id.targetInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
+    }
+
+    /** Chooses "Own unit" in the unit type picker: a new measurable habit has no unit type preselected (see #266). */
+    fun pickOwnUnit() {
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker)).perform(ViewActions.scrollTo(), ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.unit_kind_own)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+    }
+
+    /** Opens the "Source" picker (see #236) and chooses one of its options by their visible text. */
+    fun pickHealthConnectSource(@StringRes label: Int) {
+        Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(label)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
     }
 
     fun setReminder() {

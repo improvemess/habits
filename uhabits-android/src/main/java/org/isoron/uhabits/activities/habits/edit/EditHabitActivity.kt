@@ -34,12 +34,16 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
 import org.isoron.platform.gui.toInt
@@ -61,6 +65,7 @@ import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
@@ -76,6 +81,11 @@ import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
+import org.isoron.uhabits.healthconnect.HealthConnectAvailability
+import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
+import org.isoron.uhabits.healthconnect.backgroundReadPermissions
+import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.readPermission
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -110,7 +120,9 @@ class EditHabitActivity : AppCompatActivity() {
     var intervalMode = IntervalMode.NONE
     var countDays = false
     var recordOnly = false
-    var unitKind = UnitKind.OWN
+
+    /** `null` = not chosen yet: a new measurable habit has to pick a unit kind explicitly (see #266). Editor only, never stored. */
+    var unitKind: UnitKind? = null
     var streakUnit: StreakUnit? = null
     var showStreak = true
 
@@ -133,6 +145,30 @@ class EditHabitActivity : AppCompatActivity() {
     var targetType = NumericalHabitType.AT_LEAST
     var isNegative = false
     var negativeSince: LocalDate? = null
+    var healthConnectDataType: HealthConnectDataType? = null
+
+    private val requestHealthConnectPermission =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+            val requested = pendingHealthConnectRequest ?: return@registerForActivityResult
+            pendingHealthConnectRequest = null
+            if (requested.readPermission() in granted) {
+                healthConnectDataType = requested
+                // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
+                if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
+                    unitKind = UnitKind.DURATION
+                    if (targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
+                    populateTargetType()
+                    updateUnitKind()
+                    populateFrequency()
+                }
+            } else {
+                Toast.makeText(this, R.string.health_connect_permission_denied, Toast.LENGTH_LONG).show()
+            }
+            updateHealthConnectSource()
+        }
+
+    /** The data type a permission request was just made for, until the result comes back. */
+    private var pendingHealthConnectRequest: HealthConnectDataType? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -179,6 +215,7 @@ class EditHabitActivity : AppCompatActivity() {
             targetType = habit.targetType
             negativeSince = habit.negativeSince
             isNegative = habit.isNegative
+            healthConnectDataType = habit.healthConnectDataType
             habit.reminder?.let {
                 reminderHour = it.hour
                 reminderMin = it.minute
@@ -219,7 +256,7 @@ class EditHabitActivity : AppCompatActivity() {
             intervalMode = IntervalMode.fromId(state.getInt("intervalMode"))
             countDays = state.getBoolean("countDays")
             recordOnly = state.getBoolean("recordOnly")
-            unitKind = UnitKind.fromId(state.getInt("unitKind"))
+            unitKind = UnitKind.values().firstOrNull { it.id == state.getInt("unitKind", -1) }
             streakUnit = StreakUnit.fromId(state.getInt("streakUnit", StreakUnit.AUTO_ID))
             showStreak = state.getBoolean("showStreak", true)
             cheatDayLevel = CheatDayLevel.fromId(state.getInt("cheatDayLevel", CheatDayOverrides.FOLLOW_GLOBAL_ID))
@@ -229,6 +266,7 @@ class EditHabitActivity : AppCompatActivity() {
             reminderMin = state.getInt("reminderMin")
             reminderDays = WeekdayList(state.getInt("reminderDays"))
             isNegative = state.getBoolean("isNegative")
+            healthConnectDataType = HealthConnectDataType.fromId(state.getString("healthConnectDataType"))
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
         }
         populateCategories()
@@ -327,6 +365,8 @@ class EditHabitActivity : AppCompatActivity() {
             }
             builder.create().dismissCurrentAndShow()
         }
+        updateHealthConnectSource()
+        binding.healthConnectSourcePicker.setOnClickListener { showHealthConnectSourcePicker() }
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -502,13 +542,17 @@ class EditHabitActivity : AppCompatActivity() {
             habit.targetValue = timeOfDayForStorage(durationTarget().toInt(), component.preferences.midnightDelayHours).toDouble()
             habit.targetType = targetType
             habit.recordOnly = false
+            habit.healthConnectDataType = null
         } else if (habitType == HabitType.NUMERICAL) {
-            habit.unitKind = unitKind
+            habit.unitKind = unitKind ?: UnitKind.OWN
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
             if (!habit.recordOnly) habit.targetType = targetType
             habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
             habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
+            habit.healthConnectDataType = healthConnectDataType
+        } else {
+            habit.healthConnectDataType = null
         }
         habit.type = habitType
         habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
@@ -529,6 +573,11 @@ class EditHabitActivity : AppCompatActivity() {
             )
         }
         component.commandRunner.run(command)
+        // Backfills right away instead of waiting for the next periodic run (see #235).
+        if (habit.healthConnectDataType != null && habit.healthConnectDataType != original?.healthConnectDataType) {
+            HealthConnectSyncWork.schedulePeriodicSync(this)
+            HealthConnectSyncWork.syncNow(this)
+        }
         setResult(RESULT_OK)
         finish()
     }
@@ -562,6 +611,7 @@ class EditHabitActivity : AppCompatActivity() {
 
     private fun updateRecordOnlyVisibility() {
         populateFrequency()
+        updateRequiredMarks()
         if (habitType != HabitType.NUMERICAL) return
         val hidden = recordOnly
         val visibility = if (hidden) View.GONE else View.VISIBLE
@@ -581,24 +631,46 @@ class EditHabitActivity : AppCompatActivity() {
         binding.frequencyOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
+    /** The rules of [validate], shared with the asterisks of the editor so the two cannot drift apart (see #270). */
+    private fun isTargetRequired() = habitType != HabitType.YES_NO && !recordOnly
+
+    private fun isTargetUpperRequired() = habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly
+
+    /** Marks the required fields with an asterisk; for a screen reader the label says "required" instead. */
+    private fun updateRequiredMarks() {
+        markRequired(binding.nameLabel, true)
+        markRequired(binding.targetLabel, isTargetRequired())
+        markRequired(binding.targetUpperLabel, isTargetUpperRequired())
+    }
+
+    private fun markRequired(label: TextView, required: Boolean) {
+        val base = label.text.toString().removeSuffix(REQUIRED_MARK)
+        label.text = if (required) base + REQUIRED_MARK else base
+        label.contentDescription = if (required) getString(R.string.required_field, base) else null
+    }
+
     private fun validate(): Boolean {
         var isValid = true
         if (binding.nameInput.text.isEmpty()) {
             binding.nameInput.error = getFormattedValidationError(R.string.validation_cannot_be_blank)
             isValid = false
         }
-        if (habitType != HabitType.YES_NO) {
+        if (habitType == HabitType.NUMERICAL && unitKind == null) {
+            binding.unitKindPicker.error = getString(R.string.validation_cannot_be_blank)
+            isValid = false
+        }
+        if (isTargetRequired()) {
             val targetMissing = if (unitKind == UnitKind.DURATION) {
                 binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()
             } else {
                 binding.targetInput.text.isEmpty()
             }
-            if (!recordOnly && targetMissing) {
+            if (targetMissing) {
                 (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
-        if (habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly) {
+        if (isTargetUpperRequired()) {
             val lower = binding.targetInput.text.toString().toDoubleOrNull()
             val upper = binding.targetUpperInput.text.toString().toDoubleOrNull()
             if (upper == null) {
@@ -806,28 +878,17 @@ class EditHabitActivity : AppCompatActivity() {
             isTimeOfDay = isTime,
             midnightDelayHours = delay,
             accent = androidColor,
+            // Duration and time-of-day targets keep their own fields in the editor
+            target = binding.targetInput.text.toString().takeIf { habitType == HabitType.NUMERICAL && !isDurationHabit() },
+            targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
     }
 
-    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?) {
-        val targetEntered = if (unitKind == UnitKind.DURATION) {
-            !binding.targetHours.text.isNullOrBlank() || !binding.targetMinutes.text.isNullOrBlank()
-        } else {
-            !binding.targetInput.text.isNullOrBlank()
-        }
-        // Without a target there is no streak either: ask before the entered target is left unused
-        if (choice.option == ScheduleOption.RECORD_ONLY && !recordOnly && targetEntered) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.schedule_record_only_confirm_title)
-                .setMessage(R.string.schedule_record_only_confirm_body)
-                .setPositiveButton(android.R.string.ok) { _, _ -> applyChoice(choice, plan) }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create()
-                .dismissCurrentAndShow()
-        } else {
-            applyChoice(choice, plan)
-        }
+    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
+        // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
+        if (target != null) binding.targetInput.setText(target)
+        applyChoice(choice, plan)
     }
 
     private fun applyChoice(choice: ScheduleChoice, plan: List<Double?>?) {
@@ -882,11 +943,89 @@ class EditHabitActivity : AppCompatActivity() {
             return
         }
         val duration = unitKind == UnitKind.DURATION
-        binding.unitKindPicker.text = getString(if (duration) R.string.unit_kind_duration else R.string.unit_kind_own)
-        binding.unitOuterBox.visibility = if (duration) View.GONE else View.VISIBLE
+        binding.unitKindPicker.text = getString(when (unitKind) { UnitKind.DURATION -> R.string.unit_kind_duration; UnitKind.OWN -> R.string.unit_kind_own; null -> R.string.unit_kind_choose })
+        if (unitKind != null) binding.unitKindPicker.error = null
+        binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         binding.targetInput.visibility = if (duration) View.GONE else View.VISIBLE
         binding.targetDurationBox.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
+    }
+
+    /** The "Source" row (see #236): only for measurable habits, like the unit and target above it. */
+    private fun updateHealthConnectSource() {
+        binding.healthConnectOuterBox.visibility = if (habitType == HabitType.NUMERICAL) View.VISIBLE else View.GONE
+        binding.healthConnectSourcePicker.text = when (healthConnectDataType) {
+            null -> getString(R.string.source_manual)
+            HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
+            HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
+        }
+    }
+
+    /**
+     * "Manual" plus one entry per [HealthConnectDataType]. "Manual" (unlinking) always works, even
+     * if Health Connect itself is not available right now: a habit linked earlier must stay
+     * switchable back without that being blocked by Health Connect's current state.
+     */
+    private fun showHealthConnectSourcePicker() {
+        val options = listOf(null, HealthConnectDataType.STEPS, HealthConnectDataType.SLEEP_DURATION)
+        val labels = arrayOf(
+            getString(R.string.source_manual),
+            getString(R.string.source_health_connect_steps),
+            getString(R.string.source_health_connect_sleep_duration)
+        )
+        AlertDialog.Builder(this)
+            .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
+                selectHealthConnectSource(options[which])
+                dialog.dismiss()
+            }
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /**
+     * Unlinking (null) needs no permission and no availability check. Linking checks that Health
+     * Connect itself is usable first; if it is, a short rationale is shown before the permission
+     * is requested.
+     */
+    private fun selectHealthConnectSource(type: HealthConnectDataType?) {
+        if (type == null) {
+            healthConnectDataType = null
+            updateHealthConnectSource()
+            return
+        }
+        val availability = healthConnectAvailability(this)
+        if (availability != HealthConnectAvailability.AVAILABLE) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.health_connect_unavailable_title)
+                .setMessage(
+                    if (availability == HealthConnectAvailability.NEEDS_UPDATE) {
+                        R.string.health_connect_needs_update_message
+                    } else {
+                        R.string.health_connect_unavailable_message
+                    }
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        val explanation = getString(
+            if (type == HealthConnectDataType.STEPS) {
+                R.string.health_connect_permission_rationale_steps
+            } else {
+                R.string.health_connect_permission_rationale_sleep_duration
+            }
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.health_connect_permission_rationale_title)
+            .setMessage(getString(R.string.health_connect_permission_rationale_message, explanation))
+            .setPositiveButton(R.string.health_connect_permission_continue) { _, _ ->
+                pendingHealthConnectRequest = type
+                requestHealthConnectPermission.launch(
+                    setOf(type.readPermission()) + backgroundReadPermissions(HealthConnectClient.getOrCreate(this))
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun populateTargetType() {
@@ -905,6 +1044,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun updateTargetUpperVisibility() {
         val visible = targetType == NumericalHabitType.BETWEEN && habitType == HabitType.NUMERICAL && !recordOnly
         binding.targetUpperOuterBox.visibility = if (visible) View.VISIBLE else View.GONE
+        updateRequiredMarks()
     }
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
@@ -973,7 +1113,7 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("intervalMode", intervalMode.id)
             putBoolean("countDays", countDays)
             putBoolean("recordOnly", recordOnly)
-            putInt("unitKind", unitKind.id)
+            putInt("unitKind", unitKind?.id ?: -1)
             putInt("streakUnit", streakUnit?.id ?: StreakUnit.AUTO_ID)
             putBoolean("showStreak", showStreak)
             putInt("cheatDayLevel", cheatDayLevel?.id ?: CheatDayOverrides.FOLLOW_GLOBAL_ID)
@@ -983,12 +1123,14 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("reminderMin", reminderMin)
             putInt("reminderDays", reminderDays.toInteger())
             putBoolean("isNegative", isNegative)
+            putString("healthConnectDataType", healthConnectDataType?.id)
             putStringArray("categoryNames", categoryNames.toTypedArray())
             putBoolean("moreExpanded", moreExpanded)
         }
     }
 }
 
+private const val REQUIRED_MARK = " *"
 private const val LF = '\n'
 private const val CR = '\r'
 private val LINE_BREAKS = Regex("[\r\n]+")

@@ -20,6 +20,7 @@ package org.isoron.uhabits.healthconnect
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -27,13 +28,27 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.models.HealthConnectDataType
-import java.time.LocalDate as JavaLocalDate
 
 /** The Health Connect permission needed to read [this] data type. */
 fun HealthConnectDataType.readPermission(): String = when (this) {
     HealthConnectDataType.STEPS -> HealthPermission.getReadPermission(StepsRecord::class)
     HealthConnectDataType.SLEEP_DURATION -> HealthPermission.getReadPermission(SleepSessionRecord::class)
 }
+
+/**
+ * The permission to read while the app is in the background, if this device's Health Connect
+ * supports it (built into Android 15+, or a recent Health Connect app); empty otherwise. Without
+ * it, Health Connect only answers while the app is in the foreground, so the periodic sync falls
+ * back to running when the habit list is opened.
+ */
+fun backgroundReadPermissions(client: HealthConnectClient): Set<String> =
+    if (client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+        HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    ) {
+        setOf(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+    } else {
+        emptySet()
+    }
 
 /** Reads Health Connect data through the real provider on the device. */
 class AndroidHealthConnectReader(private val context: Context) : HealthConnectValueReader {
@@ -48,8 +63,8 @@ class AndroidHealthConnectReader(private val context: Context) : HealthConnectVa
 
     override suspend fun read(type: HealthConnectDataType, date: LocalDate): Double? {
         val client = clientOrNull() ?: return null
-        val start = JavaLocalDate.of(date.year, date.month, date.day).atStartOfDay()
-        val range = TimeRangeFilter.between(start, start.plusDays(1))
+        val window = type.window(date)
+        val range = TimeRangeFilter.between(window.start, window.end)
         return when (type) {
             HealthConnectDataType.STEPS -> {
                 val result = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))
