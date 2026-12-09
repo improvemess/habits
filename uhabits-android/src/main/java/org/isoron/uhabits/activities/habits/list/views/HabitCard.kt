@@ -185,16 +185,12 @@ class HabitCardView(
     /**
      * The name on top, the streak as a second line below it (see #280). The slot of the streak stays
      * reserved while there is none, so the name never moves; without a streak display (the score ring
-     * is shown instead) the name may use two lines.
+     * or score ring) the name may use two lines. The score ring takes the place of the streak.
      */
     private fun applyNameColumn(isCategory: Boolean) {
-        label.maxLines = if (streakFlame.visibility == View.GONE) 2 else 1
-        // The ring and the arrow bring their own space; without them the name needs some of its own
-        val start = when {
-            isCategory -> dp(4f)
-            scoreRing.visibility == View.GONE -> dp(14f)
-            else -> 0f
-        }
+        label.maxLines = if (streakFlame.visibility == View.GONE && scoreRing.visibility == View.GONE) 2 else 1
+        // The arrow of a category brings its own space; otherwise the name needs some of its own
+        val start = if (isCategory) dp(4f) else dp(14f)
         (nameColumn.layoutParams as LinearLayout.LayoutParams).marginStart = start.toInt()
         nameColumn.requestLayout()
     }
@@ -257,11 +253,10 @@ class HabitCardView(
     init {
         scoreRing = RingView(context).apply {
             val thickness = dp(3f)
-            val margin = dp(8f).toInt()
-            val ringSize = dp(15f).toInt()
+            val ringSize = dp(13f).toInt()
             layoutParams = LinearLayout.LayoutParams(ringSize, ringSize).apply {
-                setMargins(margin, 0, margin, 0)
-                gravity = Gravity.CENTER
+                setMargins(0, dp(1f).toInt(), 0, dp(1f).toInt())
+                gravity = Gravity.START
             }
             setThickness(thickness)
         }
@@ -287,6 +282,7 @@ class HabitCardView(
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             addView(label)
+            addView(scoreRing)
             addView(streakFlame)
         }
 
@@ -319,7 +315,7 @@ class HabitCardView(
             contentDescription = resources.getString(R.string.shared_with_friends)
             val margin = dp(4f).toInt()
             layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                setMargins(margin, 0, margin, 0)
+                setMargins(0, dp(1f).toInt(), 0, dp(1f).toInt())
                 gravity = Gravity.CENTER
             }
             visibility = GONE
@@ -380,7 +376,6 @@ class HabitCardView(
             elevation = dp(1f)
 
             addView(arrow)
-            addView(scoreRing)
             addView(nameColumn)
             addView(addButton)
             addView(sharedIcon)
