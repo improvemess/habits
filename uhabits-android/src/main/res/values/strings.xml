@@ -329,8 +329,6 @@
     <string name="schedule_rolling">Rolling</string>
     <string name="schedule_plan_same">Same every day</string>
     <string name="schedule_from_last_switch">Count from the last completion</string>
-    <string name="schedule_record_only_confirm_title">Just record?</string>
-    <string name="schedule_record_only_confirm_body">A habit that only records values has no target and no streak. The target you entered is not used.</string>
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
     <string name="target_type_between">Between</string>
