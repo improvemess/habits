@@ -39,6 +39,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import androidx.health.connect.client.HealthConnectClient
@@ -710,14 +711,16 @@ class EditHabitActivity : AppCompatActivity() {
     private fun setMoreExpanded(expanded: Boolean) {
         moreExpanded = expanded
         binding.moreContent.visibility = if (expanded) View.VISIBLE else View.GONE
-        binding.moreToggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+        binding.moreHeader.setCompoundDrawablesRelativeWithIntrinsicBounds(
             0,
             0,
-            if (expanded) R.drawable.ic_editor_chevron_down else R.drawable.ic_editor_chevron,
+            if (expanded) R.drawable.ic_editor_chevron_up else R.drawable.ic_editor_chevron_down,
             0
         )
-        binding.moreToggle.contentDescription = getString(R.string.more)
-        binding.moreToggle.isSelected = expanded
+        ViewCompat.setStateDescription(
+            binding.moreHeader,
+            getString(if (expanded) R.string.more_expanded else R.string.more_collapsed)
+        )
     }
 
     private fun populateCategories() {

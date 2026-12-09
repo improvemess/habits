@@ -365,7 +365,8 @@
     <string name="first_day_of_the_week">First day of the week</string>
     <string name="notes">Notes</string>
     <string name="more">More</string>
-    <string name="more_summary">Notes, category, streak, cheat days</string>
+    <string name="more_expanded">Expanded</string>
+    <string name="more_collapsed">Collapsed</string>
     <string name="time_of_day_add">Add time</string>
     <string name="time_of_day_clear">Clear time</string>
     <string name="time_of_day_format">%s</string>
