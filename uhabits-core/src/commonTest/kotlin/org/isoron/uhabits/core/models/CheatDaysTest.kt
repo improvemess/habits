@@ -464,7 +464,7 @@ class CheatDaysTest : BaseUnitTest() {
     fun testHabitWithStreakHiddenHasNoStreakAndNoCheatDays() {
         val habit = fixtures.createEmptyHabit()
         assertTrue(habit.hasStreak)
-        habit.showStreak = false
+        habit.streakDisplay = StreakDisplay.NONE
         assertFalse(habit.hasStreak)
         assertTrue(habit.hasTarget)
         assertFalse(ListHabitsPresenter.cardState(habit, 1, 6).hasStreak)

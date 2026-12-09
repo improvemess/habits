@@ -44,10 +44,10 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openShowStreakPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
-import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
@@ -302,9 +302,29 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
-        toggleShowStreak()
+        // Dismissing the dialog changes nothing (see #272)
+        openShowStreakPicker()
+        verifyDisplaysText("Streak")
+        verifyDisplaysText("Score")
+        verifyDisplaysText("Neither")
+        Espresso.pressBack()
+        Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+        // The score replaces the streak
+        openShowStreakPicker()
+        clickText("Score")
         clickSave()
         Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+        Espresso.onView(ViewMatchers.withId(R.id.scoreCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
+        // Neither hides the score as well
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        openShowStreakPicker()
+        clickText("Neither")
+        clickSave()
+        Espresso.onView(ViewMatchers.withId(R.id.scoreCard))
             .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
     }
 

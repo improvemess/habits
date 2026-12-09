@@ -42,6 +42,7 @@ import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.PeriodUnit
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeeklyPlan
@@ -118,9 +119,12 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         val weekdays = habitList.getByUUID("uuid-weekdays")!!
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
-        assertFalse(weekdays.showStreak)
+        assertEquals(StreakDisplay.NONE, weekdays.streakDisplay)
         assertFalse(weekdays.hasStreak)
-        assertTrue(duration.showStreak)
+        assertEquals(StreakDisplay.DEFAULT, duration.streakDisplay)
+        assertEquals(StreakDisplay.SCORE, interval.streakDisplay)
+        assertFalse(interval.hasStreak)
+        assertEquals(StreakDisplay.STREAK, timeOfDay.streakDisplay)
 
         // The cheat day level of a habit comes back with its history, all other habits follow the global level (see #228)
         assertEquals(cheatDayOverrides, duration.cheatDayOverrides)
@@ -252,6 +256,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             HabitData(
                 name = "Get up",
                 uuid = "uuid-time",
+                showStreak = StreakDisplay.STREAK.id,
                 type = HabitType.TIME_OF_DAY.value,
                 targetType = NumericalHabitType.AT_MOST.value,
                 targetValue = 420.0,
@@ -282,6 +287,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             HabitData(
                 name = "Water plants",
                 uuid = "uuid-interval",
+                showStreak = StreakDisplay.SCORE.id,
                 freqNum = 1,
                 freqDen = 3,
                 freqUnit = PeriodUnit.DAY.id,
@@ -294,7 +300,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 name = "Gym",
                 uuid = "uuid-weekdays",
                 dueDays = DueDays(listOf(DueDaysChange(created, 42))).encode(),
-                showStreak = 0,
+                showStreak = StreakDisplay.NONE.id,
                 streakUnit = StreakUnit.DAYS.id,
                 position = 4
             )

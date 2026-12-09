@@ -439,6 +439,10 @@
     <string name="pref_sharing_server_ok">Der Server zum Teilen ist erreichbar (uhabits-server %1$s).</string>
     <string name="streak_unit">Streak-Einheit</string>
     <string name="show_streak">Streak anzeigen</string>
+    <string name="show_streak_default">Listeneinstellung folgen (%1$s)</string>
+    <string name="show_streak_streak">Streak</string>
+    <string name="show_streak_score">Score</string>
+    <string name="show_streak_none">Keins von beiden</string>
     <string name="streak_unit_default">%s (Standard)</string>
     <string name="streak_unit_days">Tage</string>
     <string name="streak_unit_weeks">Wochen</string>

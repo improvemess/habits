@@ -38,6 +38,7 @@ import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
@@ -312,7 +313,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 intervalMode = habit.intervalMode.id,
                 healthConnectDataType = habit.healthConnectDataType?.id,
                 trackProgression = if (habit.trackProgression) 1 else 0,
-                showStreak = if (habit.showStreak) 1 else 0,
+                showStreak = habit.streakDisplay.id,
                 weeklyPlan = habit.weeklyPlan.encode(),
                 cheatDayLevels = habit.cheatDayOverrides.encode(),
                 targetValueUpper = habit.targetValueUpper
@@ -341,10 +342,10 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.intervalMode = IntervalMode.fromId(data.intervalMode)
             habit.healthConnectDataType = HealthConnectDataType.fromId(data.healthConnectDataType)
             habit.trackProgression = data.trackProgression != 0
-            habit.showStreak = data.showStreak != 0
+            habit.streakDisplay = StreakDisplay.fromId(data.showStreak)
             habit.targetValueUpper = data.targetValueUpper
             habit.streakUnit = StreakUnit.fromId(data.streakUnit)
-            habit.showStreak = data.showStreak != 0
+            habit.streakDisplay = StreakDisplay.fromId(data.showStreak)
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
             habit.cheatDayOverrides = CheatDayOverrides.decode(data.cheatDayLevels)
