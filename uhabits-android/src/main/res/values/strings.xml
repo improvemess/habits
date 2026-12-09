@@ -400,6 +400,10 @@
     <string name="category_streak">Category streak: %1$d days</string>
     <string name="streak_unit">Streak unit</string>
     <string name="show_streak">Show streak</string>
+    <string name="show_streak_default">Follow list setting (%1$s)</string>
+    <string name="show_streak_streak">Streak</string>
+    <string name="show_streak_score">Score</string>
+    <string name="show_streak_none">Neither</string>
     <string name="streak_unit_default">%s (Default)</string>
     <string name="streak_unit_days">Days</string>
     <string name="streak_unit_weeks">Weeks</string>
