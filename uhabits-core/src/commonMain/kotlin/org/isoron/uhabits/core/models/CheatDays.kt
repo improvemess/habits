@@ -22,6 +22,80 @@ import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.LocalDate
 
 /**
+ * A rule for cheat days: how many a new streak starts with, how many can be held and how fast they are
+ * earned. [CheatDayLevel] are the global presets, [CustomCheatDays] is the "x per period" of a habit (see #273).
+ *
+ * Done units earn points: [earnedPerDoneUnit] points each, and [pointsPerCheatDay] points make one cheat day
+ * (0: none can be earned). For the presets a done unit is one point; a custom rule works in days.
+ */
+interface CheatDayRule {
+    val startCheatDays: Int
+    val cap: Int
+
+    /** The most cheat days that can be held in [unit]. */
+    fun capFor(unit: StreakUnit): Int = cap
+
+    fun earnedPerDoneUnit(unit: StreakUnit): Int
+
+    fun pointsPerCheatDay(unit: StreakUnit): Int
+}
+
+/** The period of [CustomCheatDays]. [id] is part of the stored value. */
+enum class CheatDayPeriod(val id: Int, val days: Int, val maxCount: Int) {
+    DAY(1, 1, 1),
+    WEEK(2, 7, 7),
+    MONTH(3, 30, 31);
+
+    companion object {
+        fun fromId(id: Int): CheatDayPeriod? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * "[count] cheat days per [period]" for a single habit (see #273). A new streak starts with [count]; at most
+ * [count] can be held (more if the streak unit is longer than the period), so unused cheat days carry
+ * over up to that maximum. Every done unit earns its share of the rate: with 2 per month and a daily
+ * streak, one cheat day every 15 done days.
+ */
+data class CustomCheatDays(val count: Int, val period: CheatDayPeriod) : CheatDayRule {
+    override val startCheatDays: Int get() = count
+    override val cap: Int get() = count
+
+    override fun capFor(unit: StreakUnit): Int = count * maxOf(1, unit.days / period.days)
+
+    override fun earnedPerDoneUnit(unit: StreakUnit): Int = count * unit.days
+
+    override fun pointsPerCheatDay(unit: StreakUnit): Int = if (count > 0) period.days else 0
+
+    /** The value stored in the history of a habit (see [CheatDayOverrides]). */
+    val id: Int get() = ID_BASE + count * 10 + period.id
+
+    /** Whether [count] is within the bound of the period. */
+    val isValid: Boolean get() = count in 0..period.maxCount
+
+    companion object {
+        const val ID_BASE = 1000
+
+        fun fromId(id: Int): CustomCheatDays? {
+            if (id < ID_BASE) return null
+            val rest = id - ID_BASE
+            val period = CheatDayPeriod.fromId(rest % 10) ?: return null
+            return CustomCheatDays(rest / 10, period).takeIf { it.isValid }
+        }
+    }
+}
+
+/** Stored value -> rule: a preset (older data), a custom rule, or null for "follow the global level". */
+fun cheatDayRuleFromId(id: Int): CheatDayRule? = CustomCheatDays.fromId(id) ?: CheatDayLevel.fromId(id)
+
+/** [CustomCheatDays] that come closest to the preset [level], which is no longer offered per habit (see #273). */
+fun CheatDayLevel.asCustom(): CustomCheatDays = when (this) {
+    CheatDayLevel.STRICT -> CustomCheatDays(0, CheatDayPeriod.WEEK)
+    CheatDayLevel.BALANCED -> CustomCheatDays(2, CheatDayPeriod.MONTH)
+    CheatDayLevel.RELAXED -> CustomCheatDays(4, CheatDayPeriod.MONTH)
+}
+
+/**
  * How generous the cheat days are (see #20). A cheat day is used automatically when a due unit
  * (day, week or month) is missed: the streak survives, but the number does not grow. Cheat days are
  * earned by done units, up to [cap]; a new streak starts with [startCheatDays].
@@ -30,10 +104,10 @@ import org.isoron.platform.time.LocalDate
  */
 enum class CheatDayLevel(
     val id: Int,
-    val startCheatDays: Int,
-    val cap: Int,
+    override val startCheatDays: Int,
+    override val cap: Int,
     private val earnEvery: List<Int>
-) {
+) : CheatDayRule {
     /** No cheat days: a miss breaks the streak. */
     STRICT(0, 0, 0, listOf(0, 0, 0, 0)),
 
@@ -43,6 +117,10 @@ enum class CheatDayLevel(
 
     /** Done units that earn one cheat day in [unit]; 0 if the level has no cheat days. */
     fun earnEvery(unit: StreakUnit): Int = earnEvery[unit.id]
+
+    override fun earnedPerDoneUnit(unit: StreakUnit): Int = 1
+
+    override fun pointsPerCheatDay(unit: StreakUnit): Int = earnEvery(unit)
 
     companion object {
         /** Level used when nothing was chosen. */
@@ -101,8 +179,8 @@ data class CheatDayHistory(val changes: List<CheatDayChange> = emptyList()) {
 }
 
 /**
- * The cheat day level of a single habit as a history (see #228). Each change says from which day on the
- * habit uses a level of its own, or follows the global level again ([FOLLOW_GLOBAL_ID]). Like the global
+ * The cheat day rule of a single habit as a history (see #228, #273). Each change says from which day on the
+ * habit uses a rule of its own ([CustomCheatDays]), or follows the global level again ([FOLLOW_GLOBAL_ID]). Like the global
  * history it never applies to the past. Before the first change the habit follows the global level.
  */
 data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
@@ -110,23 +188,23 @@ data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
         changes.sortedBy { it.since.daysSince2000 }.associateBy { it.since }.values.toList()
 
     /** The level of the habit on [date], or null if it follows the global level. */
-    fun overrideOn(date: LocalDate): CheatDayLevel? {
+    fun overrideOn(date: LocalDate): CheatDayRule? {
         val change = sorted.lastOrNull { !it.since.isNewerThan(date) } ?: return null
-        return CheatDayLevel.fromId(change.levelId)
+        return cheatDayRuleFromId(change.levelId)
     }
 
     /** The latest override, null if the habit follows the global level. */
-    val current: CheatDayLevel?
-        get() = sorted.lastOrNull()?.let { CheatDayLevel.fromId(it.levelId) }
+    val current: CheatDayRule?
+        get() = sorted.lastOrNull()?.let { cheatDayRuleFromId(it.levelId) }
 
     /** The level that applies to the habit on [date]: its own, otherwise the one of [global]. */
-    fun levelOn(date: LocalDate, global: CheatDayHistory): CheatDayLevel = overrideOn(date) ?: global.levelOn(date)
+    fun levelOn(date: LocalDate, global: CheatDayHistory): CheatDayRule = overrideOn(date) ?: global.levelOn(date)
 
     /** Returns the overrides with [level] (null: follow the global level) valid from [since] on; later planned changes are replaced. */
-    fun changedFrom(since: LocalDate, level: CheatDayLevel?): CheatDayOverrides {
+    fun changedFrom(since: LocalDate, level: CheatDayRule?): CheatDayOverrides {
         val kept = sorted.filter { it.since.isOlderThan(since) }
         val before = kept.lastOrNull()?.levelId ?: FOLLOW_GLOBAL_ID
-        val id = level?.id ?: FOLLOW_GLOBAL_ID
+        val id = level?.let { idOf(it) } ?: FOLLOW_GLOBAL_ID
         if (before == id) return CheatDayOverrides(kept)
         return CheatDayOverrides(kept + CheatDayChange(since, id))
     }
@@ -138,6 +216,16 @@ data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
         /** Level id of a change that makes the habit follow the global level again. */
         const val FOLLOW_GLOBAL_ID = -1
 
+        /** Stored value of [rule]. */
+        fun idOf(rule: CheatDayRule): Int = when (rule) {
+            is CheatDayLevel -> rule.id
+            is CustomCheatDays -> rule.id
+            else -> FOLLOW_GLOBAL_ID
+        }
+
+        /** Presets are no longer offered per habit: an older preset becomes its closest custom rule (see #273). */
+        private fun migrated(id: Int): Int = CheatDayLevel.fromId(id)?.asCustom()?.id ?: id
+
         fun decode(text: String?): CheatDayOverrides {
             if (text.isNullOrBlank()) return CheatDayOverrides()
             val result = mutableListOf<CheatDayChange>()
@@ -145,7 +233,7 @@ data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
                 val pair = part.split(":")
                 val days = pair.getOrNull(0)?.trim()?.toIntOrNull() ?: continue
                 val id = pair.getOrNull(1)?.trim()?.toIntOrNull() ?: continue
-                result.add(CheatDayChange(LocalDate(days), id))
+                result.add(CheatDayChange(LocalDate(days), migrated(id)))
             }
             return CheatDayOverrides(result)
         }
@@ -208,7 +296,7 @@ object CheatDayEvaluator {
         units: List<UnitOutcome>,
         unit: StreakUnit,
         streakStart: LocalDate? = null,
-        levelOn: (LocalDate) -> CheatDayLevel
+        levelOn: (LocalDate) -> CheatDayRule
     ): CheatDayResult {
         var count = 0
         var alive = false
@@ -217,7 +305,7 @@ object CheatDayEvaluator {
         var tail = 0
         var cheatDays = 0
         var progress = 0
-        var level: CheatDayLevel? = null
+        var level: CheatDayRule? = null
         if (streakStart != null) {
             level = levelOn(streakStart)
             alive = true
@@ -239,13 +327,15 @@ object CheatDayEvaluator {
                 used = false
                 tail = 0
                 if (outcome.counts) count++
-                val every = unitLevel.earnEvery(unit)
-                if (every > 0 && cheatDays < unitLevel.cap) {
-                    progress++
-                    if (progress >= every) {
+                val per = unitLevel.pointsPerCheatDay(unit)
+                val cap = unitLevel.capFor(unit)
+                if (per > 0 && cheatDays < cap) {
+                    progress += unitLevel.earnedPerDoneUnit(unit)
+                    while (progress >= per && cheatDays < cap) {
                         cheatDays++
-                        progress = 0
+                        progress -= per
                     }
+                    if (cheatDays >= cap) progress = 0
                 }
             } else if (alive) {
                 // One cheat day per missing repetition; if they do not suffice, none is used (see #222)
@@ -266,14 +356,15 @@ object CheatDayEvaluator {
             }
         }
         val current = level ?: return CheatDayResult(0, false, false, 0, false, bridged = bridged)
-        val every = current.earnEvery(unit)
-        val untilNext = if (alive && every > 0 && cheatDays < current.cap) every - progress else null
+        val per = current.pointsPerCheatDay(unit)
+        val gain = current.earnedPerDoneUnit(unit)
+        val untilNext = if (alive && per > 0 && cheatDays < current.capFor(unit)) (per - progress + gain - 1) / gain else null
         return CheatDayResult(
             count = count,
             alive = alive,
             used = used && alive,
             cheatDays = if (alive) cheatDays else 0,
-            atRisk = alive && cheatDays == 0 && current.cap > 0,
+            atRisk = alive && cheatDays == 0 && current.capFor(unit) > 0,
             untilNext = untilNext,
             bridged = bridged
         )
@@ -290,7 +381,7 @@ object CheatDayEvaluator {
         val start = streakStartOf(habit, today)
         if (!habit.hasStreak) return evaluate(units, unit, start) { CheatDayLevel.STRICT }
         val result = evaluate(units, unit, start) { habit.cheatDayOverrides.levelOn(it, history) }
-        return if (habit.cheatDayOverrides.levelOn(today, history).cap == 0) result.copy(used = false, bridged = emptyList()) else result
+        return if (habit.cheatDayOverrides.levelOn(today, history).capFor(unit) == 0) result.copy(used = false, bridged = emptyList()) else result
     }
 
     /**

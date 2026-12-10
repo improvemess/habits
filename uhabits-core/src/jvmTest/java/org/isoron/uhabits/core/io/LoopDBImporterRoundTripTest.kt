@@ -31,8 +31,9 @@ import org.isoron.uhabits.core.database.EntryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.CheatDayChange
-import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.CheatDayOverrides
+import org.isoron.uhabits.core.models.CheatDayPeriod
+import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
@@ -69,9 +70,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
     private val pauseEnd = LocalDate(9004)
     private val cheatDayOverrides = CheatDayOverrides(
         listOf(
-            CheatDayChange(LocalDate(9100), CheatDayLevel.STRICT.id),
+            CheatDayChange(LocalDate(9100), CustomCheatDays(0, CheatDayPeriod.WEEK).id),
             CheatDayChange(LocalDate(9200), CheatDayOverrides.FOLLOW_GLOBAL_ID),
-            CheatDayChange(LocalDate(9300), CheatDayLevel.RELAXED.id)
+            CheatDayChange(LocalDate(9300), CustomCheatDays(3, CheatDayPeriod.MONTH).id)
         )
     )
 
@@ -128,9 +129,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
 
         // The cheat day level of a habit comes back with its history, all other habits follow the global level (see #228)
         assertEquals(cheatDayOverrides, duration.cheatDayOverrides)
-        assertEquals(CheatDayLevel.STRICT, duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
+        assertEquals(CustomCheatDays(0, CheatDayPeriod.WEEK), duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
         assertNull(duration.cheatDayOverrides.overrideOn(LocalDate(9250)))
-        assertEquals(CheatDayLevel.RELAXED, duration.cheatDayOverrides.current)
+        assertEquals(CustomCheatDays(3, CheatDayPeriod.MONTH), duration.cheatDayOverrides.current)
         assertEquals(CheatDayOverrides(), weekdays.cheatDayOverrides)
         assertEquals(CheatDayOverrides(), habitList.getByUUID("uuid-plain")!!.cheatDayOverrides)
 
