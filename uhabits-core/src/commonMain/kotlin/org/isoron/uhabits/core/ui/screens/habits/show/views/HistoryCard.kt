@@ -154,6 +154,7 @@ class HistoryCardPresenter(
             timeOfDay = entry.timeOfDay,
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay,
+            unit = habit.unit,
             amounts = entry.amounts
         ) { newValue: Double, newNotes: String, newTime: Int? ->
             var thousands = (newValue * 1000).roundToInt()
@@ -253,6 +254,7 @@ class HistoryCardPresenter(
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
             isTimeOfDay: Boolean = false,
+            unit: String = "",
             amounts: List<Amount> = emptyList(),
             callback: NumberPickerCallback
         )

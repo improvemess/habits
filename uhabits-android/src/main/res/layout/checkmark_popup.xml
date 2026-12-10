@@ -43,13 +43,11 @@
         android:text=""
         android:textSize="@dimen/smallTextSize" />
 
-    <TextView
-        android:id="@+id/amountsText"
+    <org.isoron.uhabits.activities.common.views.AmountListView
+        android:id="@+id/amountsList"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
         android:padding="8dp"
-        android:textSize="@dimen/smallTextSize"
         android:visibility="gone" />
 
     <TextView

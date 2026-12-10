@@ -16,6 +16,7 @@ import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AppCompatDialogFragment
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.databinding.CheckmarkPopupBinding
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -146,21 +147,14 @@ class NumberDialog : AppCompatDialogFragment() {
     }
 
     /**
-     * Lists the single amounts of the day with their times (see #161). The value field stays the day
+     * Lists the single amounts of the day with their times (see #161, #279). The value field stays the day
      * total: raising it adds an amount at the chosen time, lowering it takes off the latest amounts.
      */
     private fun showAmounts() {
         val values = requireArguments().getIntArray("amountValues") ?: return
         val times = requireArguments().getIntArray("amountTimes") ?: return
-        if (values.size < 2) return
-        val format = DecimalFormat("#.##")
-        val lines = values.indices.map { i ->
-            val time = times[i].takeIf { it >= 0 }?.let { formatTime(requireContext(), it / 60, it % 60) }
-                ?: getString(R.string.amount_without_time)
-            "$time   +${format.format(values[i] / 1000.0)}"
-        }
-        view.amountsText.text = getString(R.string.amounts_logged) + "\n" + lines.joinToString("\n")
-        view.amountsText.visibility = View.VISIBLE
+        val amounts = values.indices.map { Amount(values[it], times[it].takeIf { t -> t >= 0 }) }
+        view.amountsList.setAmounts(amounts, requireArguments().getString("unit").orEmpty())
     }
 
     /** Shows the chosen time on the time button, or asks for it while there is none. */

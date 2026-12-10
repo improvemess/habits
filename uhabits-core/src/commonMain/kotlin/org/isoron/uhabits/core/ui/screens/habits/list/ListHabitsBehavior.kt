@@ -67,7 +67,7 @@ open class ListHabitsBehavior(
             // A habit that tracks its progression starts from the last value before this day (see #220)
             val proposal = if (habit.tracksProgression && entry.value == Entry.UNKNOWN) habit.lastValueBefore(date) else null
             val oldValue = proposal ?: (entry.value.toDouble() / 1000)
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay, entry.amounts) { newValue: Double, newNotes: String, newTime: Int? ->
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay, habit.unit, entry.amounts) { newValue: Double, newNotes: String, newTime: Int? ->
                 var value = (newValue * 1000).roundToInt()
                 // Midnight would read as "no time"; store one minute past it instead
                 if (habit.isTimeOfDay && value >= 0) value = timeOfDayForStorage(value / 1000, prefs.midnightDelayHours).coerceAtLeast(1) * 1000
@@ -284,6 +284,7 @@ open class ListHabitsBehavior(
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
             isTimeOfDay: Boolean = false,
+            unit: String = "",
             amounts: List<Amount> = emptyList(),
             callback: NumberPickerCallback
         )
