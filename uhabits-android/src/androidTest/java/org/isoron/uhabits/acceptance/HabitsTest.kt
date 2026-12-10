@@ -330,7 +330,7 @@ class HabitsTest : BaseUserInterfaceTest() {
 
     @Test
     @Throws(Exception::class)
-    fun shouldHideCheatDaysCardWhenHabitIsStrict() {
+    fun shouldHideCheatDaysCardWhenHabitHasNoCheatDays() {
         launchApp()
         verifyShowsScreen(LIST_HABITS)
         clickText("Track time")
@@ -339,7 +339,13 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
         openCheatDaysPicker()
-        clickText("Strict")
+        // Dismissing the dialog changes nothing, and there is no reset while the default applies (see #273)
+        Espresso.onView(ViewMatchers.withText("Reset to default")).check(ViewAssertions.doesNotExist())
+        Espresso.pressBack()
+        openCheatDaysPicker()
+        Espresso.onView(ViewMatchers.withClassName(CoreMatchers.endsWith("EditText"))).perform(ViewActions.replaceText("0"))
+        clickText("Cheat days per week")
+        clickText("OK")
         clickSave()
         // The card sits below the fold, so check its visibility state, not what is on screen
         Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
@@ -347,7 +353,10 @@ class HabitsTest : BaseUserInterfaceTest() {
         // The choice is kept when the editor is opened again
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        verifyDisplaysText("Strict")
+        verifyDisplaysText("0 per week")
+        openCheatDaysPicker()
+        clickText("Reset to default")
+        verifyDisplaysText("Follow global setting (Balanced)")
     }
 
     @Test
