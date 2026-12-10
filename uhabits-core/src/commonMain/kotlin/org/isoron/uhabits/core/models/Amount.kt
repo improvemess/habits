@@ -67,3 +67,19 @@ fun List<Amount>.withTotal(
         else -> base
     }
 }
+
+/**
+ * The amounts of a day as a short list (see #279): newest first, so the latest one is always in
+ * view; only [visible] rows are shown by default and the [hidden] ones unfold on demand.
+ */
+data class AmountRows(val visible: List<Amount>, val hidden: List<Amount>) {
+    companion object {
+        /** Rows shown before the rest is folded away. */
+        const val MAX_VISIBLE = 3
+
+        fun of(amounts: List<Amount>, maxVisible: Int = MAX_VISIBLE): AmountRows {
+            val newestFirst = amounts.asReversed()
+            return AmountRows(newestFirst.take(maxVisible), newestFirst.drop(maxVisible))
+        }
+    }
+}

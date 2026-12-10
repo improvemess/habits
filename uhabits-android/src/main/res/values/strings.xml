@@ -124,6 +124,12 @@
     <string name="time_of_day_pick">Set time</string>
     <string name="amounts_logged">Logged amounts</string>
     <string name="amount_without_time">no time</string>
+    <string name="amount_row">%1$s · %2$s</string>
+    <string name="amounts_show_fewer">Show fewer</string>
+    <plurals name="amounts_show_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
     <string name="time_of_day_midnight_hint">Times after midnight count for the new day. To count them for the previous day, turn on &quot;Extend day a few hours past midnight&quot; in the settings (tap here).</string>
     <string name="create_time_of_day_body">The time something happens</string>
     <string name="create_time_of_day_example">e.g. get up by 6:45, last meal before 20:00</string>

@@ -389,6 +389,7 @@ class ListHabitsScreen(
         timeOfDay: Int?,
         isDuration: Boolean,
         isTimeOfDay: Boolean,
+        unit: String,
         amounts: List<Amount>,
         callback: NumberPickerCallback
     ) {
@@ -401,6 +402,7 @@ class ListHabitsScreen(
             putInt("timeOfDay", timeOfDay ?: -1)
             putBoolean("isDuration", isDuration)
             putBoolean("isTimeOfDay", isTimeOfDay)
+            putString("unit", unit)
             putIntArray("amountValues", amounts.map { it.value }.toIntArray())
             putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
         }
