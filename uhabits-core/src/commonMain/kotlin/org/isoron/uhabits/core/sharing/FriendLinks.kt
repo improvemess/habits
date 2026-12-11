@@ -28,8 +28,12 @@ package org.isoron.uhabits.core.sharing
  * - Form C, custom scheme: `improvemess-habits://friend?s=<server>&c=<code>&fp=<fp>&v=1`
  */
 object FriendLinks {
-    /** What a friends link says; [fingerprint] is null if the link has none (the user compares by hand). */
-    data class Parsed(val serverUrl: String, val code: String, val fingerprint: String?)
+    /**
+     * What a friends link says; [fingerprint] is null if the link has none (the
+     * user compares by hand). [hostedBy] is the origin of the page that hosts
+     * the link when it is not habits-server itself (form B), e.g. an MCP server.
+     */
+    data class Parsed(val serverUrl: String, val code: String, val fingerprint: String?, val hostedBy: String? = null)
 
     const val VERSION = 1
     const val SCHEME = "improvemess-habits"
@@ -63,7 +67,11 @@ object FriendLinks {
             val server = match.groupValues[1].lowercase() + "://" + match.groupValues[2] + hosted.groupValues[1]
             return fromParameters(params, server to hosted.groupValues[2], allowInsecure)
         }
-        if (THIRD_PARTY_PATH.matches(path)) return fromParameters(params, null, allowInsecure)
+        if (THIRD_PARTY_PATH.matches(path)) {
+            val parsed = fromParameters(params, null, allowInsecure)
+            val page = match.groupValues[1].lowercase() + "://" + match.groupValues[2].lowercase()
+            return parsed.copy(hostedBy = page)
+        }
         invalid()
     }
 

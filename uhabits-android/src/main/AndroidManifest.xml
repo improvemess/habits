@@ -169,7 +169,23 @@
         <!-- Friends for link-less sharing: friend codes, requests, fingerprints (#325). -->
         <activity
             android:name=".sharing.FriendConnectionsActivity"
-            android:label="@string/friend_connections">
+            android:exported="true"
+            android:label="@string/friend_connections"
+            android:launchMode="singleTop">
+            <!-- Friends links (form C of the spec): QR codes and the landing page of any sharing server (#329). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="improvemess-habits" android:host="friend" />
+            </intent-filter>
+            <!-- Friends links of the default server (form A); verified once the host serves assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="habits.improvemess.com" android:pathPrefix="/friend/" />
+            </intent-filter>
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="org.isoron.uhabits.sharing.FriendsActivity" />

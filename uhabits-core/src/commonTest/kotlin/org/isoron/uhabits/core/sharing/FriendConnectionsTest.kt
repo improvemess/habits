@@ -408,4 +408,46 @@ class FriendConnectionsTest {
         assertEquals(1, overview.friends.size)
         assertEquals(1, pins.all().size)
     }
+
+    @Test
+    fun testPinDecision() {
+        val pin = FriendPin(server, "p", "x", "e", "111", null, 0, FriendPin.State.PINNED, null, false)
+        assertEquals(PinDecision.NEW, PinDecision.of(null, "111"))
+        assertEquals(PinDecision.SAME, PinDecision.of(pin, "111"))
+        assertEquals(PinDecision.CHANGED, PinDecision.of(pin, "222"))
+        // A provisional pin is a pin too: the keys of a request cannot change either.
+        assertEquals(PinDecision.CHANGED, PinDecision.of(pin.copy(state = FriendPin.State.PROVISIONAL), "222"))
+    }
+
+    @Test
+    fun testLinkHostedElsewhereSuggestsAnMcpFriend() = runTest {
+        api.issuer = alice.peer()
+        val candidate = friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint, "https://mcp.example.org")
+        assertTrue(candidate.mcpSuggested)
+        assertFalse(friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint).mcpSuggested)
+        val pin = friends.sendRequest(candidate, null, verified = false, mcp = true)
+        assertTrue(pin.mcp)
+    }
+
+    @Test
+    fun testMcpFlagSurvivesSyncAndRepin() = runTest {
+        api.issuer = alice.peer()
+        val candidate = friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint)
+        friends.sendRequest(candidate, null, verified = false, mcp = true)
+        api.friendships.add(summary(alice))
+        assertTrue(friends.refresh().friends.single().pin.mcp)
+        val pin = pins.find(server, "alice-id")!!
+        friends.setMcp(pin, false)
+        assertFalse(pins.find(server, "alice-id")!!.mcp)
+        friends.setMcp(pin, true)
+        val keys = alice.keys
+        api.details["fs-1"] = FriendshipDetail(
+            "fs-1",
+            true,
+            "alice-id",
+            "Alice",
+            listOf(FriendDevice("alice-id", keys.x25519PublicKeyEncoded, keys.ed25519PublicKeyEncoded, "", null, true))
+        )
+        assertTrue(friends.repin(pin, alice.fingerprint).mcp)
+    }
 }

@@ -79,7 +79,7 @@ class FriendLinksTest {
     @Test
     fun testParsesEveryFormOfTheVectors() {
         assertEquals(parsed(), FriendLinks.parse(vector("habitsServerHosted")))
-        assertEquals(parsed(), FriendLinks.parse(vector("thirdPartyHosted")))
+        assertEquals(parsed().copy(hostedBy = "https://mcp.example.org"), FriendLinks.parse(vector("thirdPartyHosted")))
         assertEquals(parsed(), FriendLinks.parse(vector("customScheme")))
     }
 
@@ -160,5 +160,19 @@ class FriendLinksTest {
         assertNull(FriendLinks.formDecode("%C3"))
         assertNull(FriendLinks.formDecode("%+f"))
         assertNull(FriendLinks.formDecode("ä"))
+    }
+
+    @Test
+    fun testOnlyThirdPartyLinksSayWhoHostsThem() {
+        assertNull(FriendLinks.parse(vector("habitsServerHosted")).hostedBy)
+        assertNull(FriendLinks.parse(vector("customScheme")).hostedBy)
+        val third = vector("thirdPartyHosted").replace("https://mcp.example.org", "https://MCP.Example.org:8443/app")
+        assertEquals("https://mcp.example.org:8443", FriendLinks.parse(third).hostedBy)
+    }
+
+    @Test
+    fun testThirdPartyPageOnABasePathIsAccepted() {
+        val third = vector("thirdPartyHosted").replace("mcp.example.org/friend", "mcp.example.org/app/friend/")
+        assertEquals(parsed().serverUrl, FriendLinks.parse(third).serverUrl)
     }
 }

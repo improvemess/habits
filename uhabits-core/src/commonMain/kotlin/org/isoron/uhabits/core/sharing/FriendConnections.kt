@@ -39,8 +39,13 @@ data class FriendCandidate(
     /** The link carried a fingerprint and it matches. False for a code typed by hand. */
     val matchesLink: Boolean,
     /** A pin for the same person with other keys: the key changed. */
-    val changedFrom: FriendPin?
-)
+    val changedFrom: FriendPin?,
+    /** The origin of the page that hosted the link, if it was not habits-server: this may be an MCP server. */
+    val hostedBy: String? = null
+) {
+    /** The friend is probably an MCP server, because its link is hosted elsewhere. The user decides. */
+    val mcpSuggested: Boolean get() = hostedBy != null
+}
 
 data class IncomingRequest(
     val serverUrl: String,
@@ -134,7 +139,12 @@ class FriendConnections(
      *   keys do not match the link, or the server's own fingerprint differs
      *   from the one computed from its keys.
      */
-    suspend fun resolve(serverUrl: String, code: String, expectedFingerprint: String?): FriendCandidate {
+    suspend fun resolve(
+        serverUrl: String,
+        code: String,
+        expectedFingerprint: String?,
+        hostedBy: String? = null
+    ): FriendCandidate {
         val server = canonical(serverUrl)
         if (!FriendLinks.CODE.matches(code)) throw FriendsException(FriendsError.FRIEND_LINK_INVALID)
         val resolved = api.resolveFriendCode(server, code)
@@ -152,21 +162,28 @@ class FriendConnections(
             issuer.copy(fingerprint = fingerprint),
             fingerprint,
             matchesLink = expectedFingerprint != null,
-            changedFrom = existing?.takeIf { it.fingerprint != fingerprint }
+            changedFrom = existing?.takeIf { PinDecision.of(it, fingerprint) == PinDecision.CHANGED },
+            hostedBy = hostedBy
         )
     }
 
     /**
      * Sends the request for [candidate], after the user confirmed its
      * fingerprint, and pins the issuer's keys provisionally. [verified] says
-     * the user compared the fingerprint with the friend.
+     * the user compared the fingerprint with the friend, [mcp] that the user
+     * says the friend is an MCP server.
      *
      * @throws FriendsException with [FriendsError.PEER_KEY_CHANGED] if the
      *   issuer is a friend already with other keys.
      * @throws FriendsException with [FriendsError.FINGERPRINT_MISMATCH] if the
      *   server returns other keys than it showed before; the request is withdrawn.
      */
-    suspend fun sendRequest(candidate: FriendCandidate, displayName: String?, verified: Boolean): FriendPin {
+    suspend fun sendRequest(
+        candidate: FriendCandidate,
+        displayName: String?,
+        verified: Boolean,
+        mcp: Boolean = false
+    ): FriendPin {
         if (candidate.changedFrom != null) throw FriendsException(FriendsError.PEER_KEY_CHANGED)
         ownDisplayName = displayName
         val server = candidate.serverUrl
@@ -193,7 +210,8 @@ class FriendConnections(
             pinnedAt = now(),
             state = FriendPin.State.PROVISIONAL,
             friendshipId = null,
-            verified = verified
+            verified = verified,
+            mcp = mcp
         )
         pins.put(pin)
         return pin
@@ -284,7 +302,7 @@ class FriendConnections(
                 }
                 continue
             }
-            if (friendship.peer.fingerprint != pin.fingerprint) {
+            if (PinDecision.of(pin, friendship.peer.fingerprint) == PinDecision.CHANGED) {
                 friends.add(FriendEntry(pin, FriendEntry.Status.KEY_CHANGED, friendship.peer.fingerprint))
                 continue
             }
@@ -313,7 +331,7 @@ class FriendConnections(
         val peer = incoming.request.peer
         if (incoming.fingerprint != peer.fingerprint) throw FriendsException(FriendsError.FINGERPRINT_MISMATCH)
         val existing = pins.find(incoming.serverUrl, peer.identityId)
-        if (existing != null && existing.fingerprint != incoming.fingerprint) {
+        if (PinDecision.of(existing, incoming.fingerprint) == PinDecision.CHANGED) {
             throw FriendsException(FriendsError.PEER_KEY_CHANGED)
         }
         val accepted = identity.withSession(incoming.serverUrl) {
@@ -370,7 +388,7 @@ class FriendConnections(
     suspend fun repin(pin: FriendPin, newFingerprint: String): FriendPin {
         val friendshipId = pin.friendshipId ?: throw FriendsException(FriendsError.FRIENDSHIP_NOT_FOUND)
         val detail = identity.withSession(pin.serverUrl) { api.getFriendship(pin.serverUrl, it, friendshipId) }
-        val repinned = pinRoot(pin.serverUrl, detail, verified = true, expectedFingerprint = newFingerprint)
+        val repinned = pinRoot(pin.serverUrl, detail, verified = true, expectedFingerprint = newFingerprint, mcp = pin.mcp)
         if (repinned.personId != pin.personId) pins.remove(pin.serverUrl, pin.personId)
         return repinned
     }
@@ -380,7 +398,8 @@ class FriendConnections(
         server: String,
         detail: FriendshipDetail,
         verified: Boolean,
-        expectedFingerprint: String? = null
+        expectedFingerprint: String? = null,
+        mcp: Boolean = false
     ): FriendPin {
         val root = detail.root ?: throw FriendsException(FriendsError.IDENTITY_NOT_FOUND)
         val fingerprint = FriendCrypto.fingerprintOfEncoded(root.x25519PublicKey, root.ed25519PublicKey)
@@ -398,10 +417,16 @@ class FriendConnections(
             pinnedAt = now(),
             state = FriendPin.State.PINNED,
             friendshipId = detail.friendshipId,
-            verified = verified
+            verified = verified,
+            mcp = mcp
         )
         pins.put(pin)
         return pin
+    }
+
+    /** Records whether the user says [pin] is an MCP server. */
+    fun setMcp(pin: FriendPin, mcp: Boolean) {
+        pins.put(pin.copy(mcp = mcp))
     }
 
     /** Records that the user compared (or no longer vouches for) the fingerprint of [pin]. */
