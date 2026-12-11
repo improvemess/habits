@@ -1,0 +1,111 @@
+1796988872.977550 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest
+1796988872.977609 INSTRUMENTATION_STATUS: current=1
+1796988872.977614 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988872.977617 INSTRUMENTATION_STATUS: numtests=3
+1796988872.977809 INSTRUMENTATION_STATUS: stream=
+1796988872.977818 org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest:
+1796988872.977821 INSTRUMENTATION_STATUS: test=testRender_dividers
+1796988872.977824 INSTRUMENTATION_STATUS_CODE: 1
+1796988875.060398 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest
+1796988875.060446 INSTRUMENTATION_STATUS: current=1
+1796988875.060451 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988875.060454 INSTRUMENTATION_STATUS: numtests=3
+1796988875.060458 INSTRUMENTATION_STATUS: stack=junit.framework.AssertionFailedError: Image differs from expected (distance=0.019002). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardListView/render.png
+1796988875.060461 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.060464 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.060467 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.060470 	at org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest.testRender_dividers(HabitCardListViewTest.kt:55)
+1796988875.060472 
+1796988875.060475 INSTRUMENTATION_STATUS: stream=
+1796988875.060478 Error in testRender_dividers(org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest):
+1796988875.060481 junit.framework.AssertionFailedError: Image differs from expected (distance=0.019002). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardListView/render.png
+1796988875.060484 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.060487 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.060489 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.060492 	at org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest.testRender_dividers(HabitCardListViewTest.kt:55)
+1796988875.060495 
+1796988875.060497 INSTRUMENTATION_STATUS: test=testRender_dividers
+1796988875.060500 INSTRUMENTATION_STATUS_CODE: -2
+1796988875.061280 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest
+1796988875.061290 INSTRUMENTATION_STATUS: current=2
+1796988875.061294 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988875.061297 INSTRUMENTATION_STATUS: numtests=3
+1796988875.061300 INSTRUMENTATION_STATUS: stream=
+1796988875.061303 org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest:
+1796988875.061306 INSTRUMENTATION_STATUS: test=testRender
+1796988875.061310 INSTRUMENTATION_STATUS_CODE: 1
+1796988875.450860 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest
+1796988875.450889 INSTRUMENTATION_STATUS: current=2
+1796988875.450892 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988875.450895 INSTRUMENTATION_STATUS: numtests=3
+1796988875.450897 INSTRUMENTATION_STATUS: stack=junit.framework.AssertionFailedError: Image differs from expected (distance=0.027690). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render.png
+1796988875.450900 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.450902 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.450904 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.450906 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender(HabitCardViewTest.kt:83)
+1796988875.450908 
+1796988875.450910 INSTRUMENTATION_STATUS: stream=
+1796988875.450912 Error in testRender(org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest):
+1796988875.450927 junit.framework.AssertionFailedError: Image differs from expected (distance=0.027690). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render.png
+1796988875.450929 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.450931 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.450933 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.450935 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender(HabitCardViewTest.kt:83)
+1796988875.450938 
+1796988875.450940 INSTRUMENTATION_STATUS: test=testRender
+1796988875.450942 INSTRUMENTATION_STATUS_CODE: -2
+1796988875.455458 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest
+1796988875.455483 INSTRUMENTATION_STATUS: current=3
+1796988875.455486 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988875.455489 INSTRUMENTATION_STATUS: numtests=3
+1796988875.455491 INSTRUMENTATION_STATUS: stream=
+1796988875.455493 INSTRUMENTATION_STATUS: test=testRender_selected
+1796988875.455495 INSTRUMENTATION_STATUS_CODE: 1
+1796988875.837342 INSTRUMENTATION_STATUS: class=org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest
+1796988875.837375 INSTRUMENTATION_STATUS: current=3
+1796988875.837379 INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+1796988875.837382 INSTRUMENTATION_STATUS: numtests=3
+1796988875.837385 INSTRUMENTATION_STATUS: stack=junit.framework.AssertionFailedError: Image differs from expected (distance=0.026277). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render_selected.png
+1796988875.837388 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.837391 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.837394 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.837397 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender_selected(HabitCardViewTest.kt:108)
+1796988875.837400 
+1796988875.837402 INSTRUMENTATION_STATUS: stream=
+1796988875.837405 Error in testRender_selected(org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest):
+1796988875.837408 junit.framework.AssertionFailedError: Image differs from expected (distance=0.026277). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render_selected.png
+1796988875.837411 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.837430 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.837436 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.837440 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender_selected(HabitCardViewTest.kt:108)
+1796988875.837443 
+1796988875.837445 INSTRUMENTATION_STATUS: test=testRender_selected
+1796988875.837448 INSTRUMENTATION_STATUS_CODE: -2
+1796988875.849876 INSTRUMENTATION_RESULT: stream=
+1796988875.849928 
+1796988875.849933 Time: 2.865
+1796988875.849937 There were 3 failures:
+1796988875.849941 1) testRender_dividers(org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest)
+1796988875.849945 junit.framework.AssertionFailedError: Image differs from expected (distance=0.019002). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardListView/render.png
+1796988875.849949 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.849954 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.849959 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.849962 	at org.isoron.uhabits.activities.habits.list.views.HabitCardListViewTest.testRender_dividers(HabitCardListViewTest.kt:55)
+1796988875.849966 2) testRender(org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest)
+1796988875.849987 junit.framework.AssertionFailedError: Image differs from expected (distance=0.027690). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render.png
+1796988875.849991 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.849994 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.849997 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.850000 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender(HabitCardViewTest.kt:83)
+1796988875.850004 3) testRender_selected(org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest)
+1796988875.850008 junit.framework.AssertionFailedError: Image differs from expected (distance=0.026277). Actual rendered image saved to /storage/emulated/0/Android/data/com.improvemess.habits.debug/files/test-screenshots/views/habits/list/HabitCardView/render_selected.png
+1796988875.850011 	at junit.framework.Assert.fail(Assert.java:50)
+1796988875.850014 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:59)
+1796988875.850018 	at org.isoron.uhabits.BaseViewTest.assertRenders(BaseViewTest.kt:45)
+1796988875.850021 	at org.isoron.uhabits.activities.habits.list.views.HabitCardViewTest.testRender_selected(HabitCardViewTest.kt:108)
+1796988875.850025 
+1796988875.850028 FAILURES!!!
+1796988875.850031 Tests run: 3,  Failures: 3
+1796988875.850035 
+1796988875.850040 
+1796988875.850044 INSTRUMENTATION_CODE: -1
