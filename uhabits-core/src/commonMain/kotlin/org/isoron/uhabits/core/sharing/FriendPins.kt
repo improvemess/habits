@@ -1,0 +1,70 @@
+/*
+ * Copyright (C) 2016-2025 Álinson Santos Xavier <git@axavier.org>
+ *
+ * This file is part of Loop Habit Tracker.
+ *
+ * Loop Habit Tracker is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version.
+ *
+ * Loop Habit Tracker is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.isoron.uhabits.core.sharing
+
+/**
+ * A friend's public keys as this device pinned them (trust on first use,
+ * section 5.5 of `docs/link-less-sharing.md`). The keys are those of the
+ * friend's **root** identity; a different key later is never accepted
+ * silently.
+ */
+data class FriendPin(
+    val serverUrl: String,
+    /** The person's id on [serverUrl]; for the root identity it equals the identity id. */
+    val personId: String,
+    val x25519PublicKey: String,
+    val ed25519PublicKey: String,
+    /** Canonical fingerprint, computed by this device from the keys. */
+    val fingerprint: String,
+    val displayName: String?,
+    val pinnedAt: Long,
+    val state: State,
+    /** Null until the friendship exists. */
+    val friendshipId: String?,
+    /** The user compared the fingerprint with the friend in person. */
+    val verified: Boolean
+) {
+    enum class State(val value: String) {
+        /** A request was sent; the issuer's keys are pinned for now and dropped if the request fails. */
+        PROVISIONAL("provisional"),
+        PINNED("pinned");
+
+        companion object {
+            fun of(value: String): State = entries.firstOrNull { it.value == value } ?: PINNED
+        }
+    }
+}
+
+/**
+ * Where [FriendPin]s are kept. A friendship belongs to the identity of this
+ * device, so implementations keep pins outside of backups, like
+ * [IdentityKeyStorage] and [IdentityRegistrations].
+ */
+interface FriendPinStore {
+    fun all(): List<FriendPin>
+    fun find(serverUrl: String, personId: String): FriendPin?
+    fun put(pin: FriendPin)
+    fun remove(serverUrl: String, personId: String)
+
+    /** The name this person chose to show to friends; null if none was chosen yet. */
+    var ownDisplayName: String?
+
+    /** Forgets everything, e.g. when the identity is deleted. */
+    fun clear()
+}

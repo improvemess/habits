@@ -23,13 +23,14 @@ import kotlinx.serialization.json.Json
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
 
 /**
- * [FriendsApi] over HTTP(S), for the JVM and Android. Talks to the identity
- * endpoints of habits-server API v1 (see its `/docs`).
+ * [FriendsApi] and [FriendshipsApi] over HTTP(S), for the JVM and Android.
+ * Talks to the identity and friend endpoints of habits-server API v1 (see its
+ * `/docs`).
  */
 class HttpFriendsApi(
     connectTimeoutMillis: Int = 15_000,
     readTimeoutMillis: Int = 30_000
-) : FriendsApi {
+) : FriendsApi, FriendshipsApi {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = HttpJsonClient(connectTimeoutMillis, readTimeoutMillis)
@@ -92,6 +93,149 @@ class HttpFriendsApi(
         return decode(serverUrl) { json.decodeFromString(OwnerResponse.serializer(), response).ownerId }
     }
 
+    // Friend codes, requests and friendships
+
+    override suspend fun createFriendCode(
+        serverUrl: String,
+        sessionToken: String,
+        displayName: String?,
+        ttlHours: Int?
+    ): FriendCode {
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friend-codes",
+            token = sessionToken,
+            body = json.encodeToString(CodeBody.serializer(), CodeBody(displayName, ttlHours))
+        )
+        val r = decode(serverUrl) { json.decodeFromString(CodeResponse.serializer(), response) }
+        return FriendCode(r.codeId, r.code, r.url, r.fingerprint, r.expiresAt)
+    }
+
+    override suspend fun resolveFriendCode(serverUrl: String, code: String): ResolvedFriendCode {
+        val response = client.request(serverUrl, "GET", "/api/v1/friend-codes/${segment(code)}")
+        val r = decode(serverUrl) { json.decodeFromString(ResolvedResponse.serializer(), response) }
+        return ResolvedFriendCode(r.issuer.toPeer(), r.expiresAt)
+    }
+
+    override suspend fun sendFriendRequest(
+        serverUrl: String,
+        sessionToken: String,
+        code: String,
+        displayName: String?
+    ): SentFriendRequest {
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friend-codes/${segment(code)}/requests",
+            token = sessionToken,
+            body = json.encodeToString(RequestBody.serializer(), RequestBody(displayName))
+        )
+        val r = decode(serverUrl) { json.decodeFromString(SentResponse.serializer(), response) }
+        return SentFriendRequest(r.requestId, r.state, r.issuer.toPeer(), r.expiresAt)
+    }
+
+    override suspend fun listFriendRequests(serverUrl: String, sessionToken: String): List<FriendRequest> {
+        val response = client.request(serverUrl, "GET", "/api/v1/friend-requests", token = sessionToken)
+        val r = decode(serverUrl) { json.decodeFromString(RequestsResponse.serializer(), response) }
+        return r.requests.mapNotNull { item ->
+            val direction = FriendRequest.Direction.of(item.direction) ?: return@mapNotNull null
+            FriendRequest(
+                item.requestId,
+                direction,
+                FriendRequest.State.of(item.state),
+                item.peer.toPeer(),
+                item.createdAt,
+                item.expiresAt
+            )
+        }
+    }
+
+    override suspend fun acceptFriendRequest(
+        serverUrl: String,
+        sessionToken: String,
+        requestId: String
+    ): AcceptedFriendship {
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friend-requests/${segment(requestId)}/accept",
+            token = sessionToken
+        )
+        val r = decode(serverUrl) { json.decodeFromString(AcceptedResponse.serializer(), response) }
+        return AcceptedFriendship(r.friendshipId, r.peer.toPeer())
+    }
+
+    override suspend fun declineFriendRequest(serverUrl: String, sessionToken: String, requestId: String) {
+        client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friend-requests/${segment(requestId)}/decline",
+            token = sessionToken
+        )
+    }
+
+    override suspend fun cancelFriendRequest(serverUrl: String, sessionToken: String, requestId: String) {
+        client.request(serverUrl, "DELETE", "/api/v1/friend-requests/${segment(requestId)}", token = sessionToken)
+    }
+
+    override suspend fun listFriendships(serverUrl: String, sessionToken: String): List<FriendshipSummary> {
+        val response = client.request(serverUrl, "GET", "/api/v1/friendships", token = sessionToken)
+        val r = decode(serverUrl) { json.decodeFromString(FriendshipsResponse.serializer(), response) }
+        return r.friendships.map {
+            FriendshipSummary(
+                it.friendshipId,
+                it.state == "active",
+                it.endedReason,
+                FriendshipPeer(it.peer.personId, it.peer.displayName, it.peer.fingerprint),
+                it.createdAt,
+                it.endedAt
+            )
+        }
+    }
+
+    override suspend fun getFriendship(
+        serverUrl: String,
+        sessionToken: String,
+        friendshipId: String
+    ): FriendshipDetail {
+        val response = client.request(
+            serverUrl,
+            "GET",
+            "/api/v1/friendships/${segment(friendshipId)}",
+            token = sessionToken
+        )
+        val r = decode(serverUrl) { json.decodeFromString(FriendshipResponse.serializer(), response) }
+        return FriendshipDetail(
+            r.friendshipId,
+            r.state == "active",
+            r.peer.personId,
+            r.peer.displayName,
+            r.peer.devices.map {
+                FriendDevice(
+                    it.identityId,
+                    it.x25519PublicKey,
+                    it.ed25519PublicKey,
+                    it.fingerprint,
+                    it.endorsement?.let { e -> FriendDevice.Endorsement(e.endorserIdentityId, e.signature) },
+                    it.state == "active"
+                )
+            }
+        )
+    }
+
+    override suspend fun deleteFriendship(serverUrl: String, sessionToken: String, friendshipId: String) {
+        client.request(serverUrl, "DELETE", "/api/v1/friendships/${segment(friendshipId)}", token = sessionToken)
+    }
+
+    /** A path segment: codes and ids are base64url or UUIDs, anything else would change the path. */
+    private fun segment(value: String): String {
+        if (!SEGMENT.matches(value)) throw SharingApiException(null, "Invalid id", null, Kind.INVALID_URL)
+        return value
+    }
+
+    private fun PeerBody.toPeer() = FriendPeer(identityId, x25519PublicKey, ed25519PublicKey, fingerprint, displayName)
+
     private inline fun <T> decode(serverUrl: String, block: () -> T): T = try {
         block()
     } catch (e: IllegalArgumentException) {
@@ -132,4 +276,106 @@ class HttpFriendsApi(
 
     @Serializable
     private data class OwnerResponse(val ownerId: String)
+
+    @Serializable
+    private data class CodeBody(val displayName: String? = null, val ttlHours: Int? = null)
+
+    @Serializable
+    private data class CodeResponse(
+        val codeId: String,
+        val code: String,
+        val url: String,
+        val fingerprint: String,
+        val expiresAt: String
+    )
+
+    @Serializable
+    private data class PeerBody(
+        val identityId: String,
+        val x25519PublicKey: String,
+        val ed25519PublicKey: String,
+        val fingerprint: String = "",
+        val displayName: String? = null
+    )
+
+    @Serializable
+    private data class ResolvedResponse(val issuer: PeerBody, val expiresAt: String)
+
+    @Serializable
+    private data class RequestBody(val displayName: String? = null)
+
+    @Serializable
+    private data class SentResponse(
+        val requestId: String,
+        val state: String,
+        val issuer: PeerBody,
+        val expiresAt: String
+    )
+
+    @Serializable
+    private data class RequestItem(
+        val requestId: String,
+        val direction: String,
+        val state: String,
+        val peer: PeerBody,
+        val createdAt: String,
+        val expiresAt: String
+    )
+
+    @Serializable
+    private data class RequestsResponse(val requests: List<RequestItem>)
+
+    @Serializable
+    private data class AcceptedResponse(val friendshipId: String, val peer: PeerBody)
+
+    @Serializable
+    private data class FriendshipPeerBody(
+        val personId: String,
+        val displayName: String? = null,
+        val fingerprint: String = ""
+    )
+
+    @Serializable
+    private data class FriendshipItem(
+        val friendshipId: String,
+        val state: String,
+        val endedReason: String? = null,
+        val peer: FriendshipPeerBody,
+        val createdAt: String,
+        val endedAt: String? = null
+    )
+
+    @Serializable
+    private data class FriendshipsResponse(val friendships: List<FriendshipItem>)
+
+    @Serializable
+    private data class EndorsementBody(val endorserIdentityId: String, val signature: String)
+
+    @Serializable
+    private data class DeviceBody(
+        val identityId: String,
+        val x25519PublicKey: String,
+        val ed25519PublicKey: String,
+        val fingerprint: String = "",
+        val endorsement: EndorsementBody? = null,
+        val state: String = "active"
+    )
+
+    @Serializable
+    private data class FriendshipDevicesPeer(
+        val personId: String,
+        val displayName: String? = null,
+        val devices: List<DeviceBody> = emptyList()
+    )
+
+    @Serializable
+    private data class FriendshipResponse(
+        val friendshipId: String,
+        val state: String,
+        val peer: FriendshipDevicesPeer
+    )
+
+    private companion object {
+        val SEGMENT = Regex("^[A-Za-z0-9_-]{1,128}$")
+    }
 }

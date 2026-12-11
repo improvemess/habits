@@ -115,6 +115,127 @@ class HttpFriendsApiTest {
         assertEquals("""{"deviceToken":"dt_abc"}""", r.body)
     }
 
+    private val peerJson = """{"identityId":"i-2","x25519PublicKey":"XK","ed25519PublicKey":"EK","fingerprint":"111","displayName":"Alice"}"""
+    private val peer = FriendPeer("i-2", "XK", "EK", "111", "Alice")
+
+    @Test
+    fun testCreateFriendCode() = runTest {
+        status = 201
+        response = """{"codeId":"c-1","code":"CODE","url":"https://h/friend/CODE","fingerprint":"111","expiresAt":"t"}"""
+        assertEquals(FriendCode("c-1", "CODE", "https://h/friend/CODE", "111", "t"), api.createFriendCode(url, "it_s", "Alice", 48))
+        val r = requests.single()
+        assertEquals("POST", r.method)
+        assertEquals("/api/v1/friend-codes", r.path)
+        assertEquals("Bearer it_s", r.auth)
+        assertEquals("""{"displayName":"Alice","ttlHours":48}""", r.body)
+    }
+
+    @Test
+    fun testResolveFriendCodeNeedsNoSession() = runTest {
+        response = """{"issuer":$peerJson,"expiresAt":"t"}"""
+        assertEquals(ResolvedFriendCode(peer, "t"), api.resolveFriendCode(url, "Zq3v1mT0cX8yWb2nA5rK4g"))
+        val r = requests.single()
+        assertEquals("GET", r.method)
+        assertEquals("/api/v1/friend-codes/Zq3v1mT0cX8yWb2nA5rK4g", r.path)
+        assertNull(r.auth)
+    }
+
+    @Test
+    fun testIdsCannotChangeThePath() = runTest {
+        val e = assertFailsWith<SharingApiException> { api.resolveFriendCode(url, "../identities") }
+        assertEquals(SharingApiException.Kind.INVALID_URL, e.kind)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun testSendFriendRequest() = runTest {
+        status = 201
+        response = """{"requestId":"r-1","state":"pending","issuer":$peerJson,"expiresAt":"t"}"""
+        assertEquals(SentFriendRequest("r-1", "pending", peer, "t"), api.sendFriendRequest(url, "it_s", "CODE1234567890123", "Bob"))
+        val r = requests.single()
+        assertEquals("/api/v1/friend-codes/CODE1234567890123/requests", r.path)
+        assertEquals("""{"displayName":"Bob"}""", r.body)
+    }
+
+    @Test
+    fun testListFriendRequests() = runTest {
+        response = """{"requests":[
+            {"requestId":"r-1","direction":"incoming","state":"pending","peer":$peerJson,"createdAt":"a","expiresAt":"b"},
+            {"requestId":"r-2","direction":"outgoing","state":"declined","peer":$peerJson,"createdAt":"a","expiresAt":"b"},
+            {"requestId":"r-3","direction":"sideways","state":"pending","peer":$peerJson,"createdAt":"a","expiresAt":"b"}
+        ]}"""
+        val list = api.listFriendRequests(url, "it_s")
+        assertEquals(
+            listOf(
+                FriendRequest("r-1", FriendRequest.Direction.INCOMING, FriendRequest.State.PENDING, peer, "a", "b"),
+                FriendRequest("r-2", FriendRequest.Direction.OUTGOING, FriendRequest.State.DECLINED, peer, "a", "b")
+            ),
+            list
+        )
+        assertEquals("/api/v1/friend-requests", requests.single().path)
+    }
+
+    @Test
+    fun testAcceptDeclineCancel() = runTest {
+        response = """{"friendshipId":"f-1","peer":$peerJson}"""
+        assertEquals(AcceptedFriendship("f-1", peer), api.acceptFriendRequest(url, "it_s", "r-1"))
+        assertEquals("POST", requests[0].method)
+        assertEquals("/api/v1/friend-requests/r-1/accept", requests[0].path)
+
+        status = 200
+        response = ""
+        api.declineFriendRequest(url, "it_s", "r-1")
+        assertEquals("POST", requests[1].method)
+        assertEquals("/api/v1/friend-requests/r-1/decline", requests[1].path)
+
+        api.cancelFriendRequest(url, "it_s", "r-1")
+        assertEquals("DELETE", requests[2].method)
+        assertEquals("/api/v1/friend-requests/r-1", requests[2].path)
+    }
+
+    @Test
+    fun testListFriendships() = runTest {
+        response = """{"friendships":[
+            {"friendshipId":"f-1","state":"active","endedReason":null,"peer":{"personId":"p-2","displayName":"Alice","fingerprint":"111"},"createdAt":"a","endedAt":null},
+            {"friendshipId":"f-2","state":"ended","endedReason":"removed","peer":{"personId":"p-3","fingerprint":"222"},"createdAt":"a","endedAt":"b"}
+        ]}"""
+        val list = api.listFriendships(url, "it_s")
+        assertEquals(FriendshipSummary("f-1", true, null, FriendshipPeer("p-2", "Alice", "111"), "a", null), list[0])
+        assertEquals(FriendshipSummary("f-2", false, "removed", FriendshipPeer("p-3", null, "222"), "a", "b"), list[1])
+    }
+
+    @Test
+    fun testGetFriendshipHasTheRootFirst() = runTest {
+        response = """{"friendshipId":"f-1","state":"active","peer":{"personId":"p-2","displayName":"Alice","devices":[
+            {"identityId":"p-2","x25519PublicKey":"X1","ed25519PublicKey":"E1","fingerprint":"1","endorsement":null,"state":"active"},
+            {"identityId":"d-2","x25519PublicKey":"X2","ed25519PublicKey":"E2","fingerprint":"2","endorsement":{"endorserIdentityId":"p-2","signature":"S"},"state":"expired"}
+        ]}}"""
+        val detail = api.getFriendship(url, "it_s", "f-1")
+        assertEquals("/api/v1/friendships/f-1", requests.single().path)
+        assertEquals("p-2", detail.personId)
+        assertEquals("X1", detail.root?.x25519PublicKey)
+        assertEquals(FriendDevice.Endorsement("p-2", "S"), detail.devices[1].endorsement)
+        assertFalse(detail.devices[1].active)
+        assertTrue(detail.devices[0].active)
+    }
+
+    @Test
+    fun testDeleteFriendship() = runTest {
+        status = 200
+        response = ""
+        api.deleteFriendship(url, "it_s", "f-1")
+        assertEquals("DELETE", requests.single().method)
+        assertEquals("/api/v1/friendships/f-1", requests.single().path)
+    }
+
+    @Test
+    fun testFriendErrorCodes() = runTest {
+        status = 410
+        response = """{"error":"used","code":"friend_code_used"}"""
+        val e = assertFailsWith<SharingApiException> { api.resolveFriendCode(url, "Zq3v1mT0cX8yWb2nA5rK4g") }
+        assertEquals(FriendsError.FRIEND_CODE_USED, e.friendsError)
+    }
+
     @Test
     fun testErrorCodeOfTheServerIsKept() = runTest {
         status = 409

@@ -38,10 +38,13 @@ import org.isoron.uhabits.core.preferences.WidgetPreferences
 import org.isoron.uhabits.core.reminders.ReminderScheduler
 import org.isoron.uhabits.core.sharing.DeviceIdentity
 import org.isoron.uhabits.core.sharing.DeviceTokenStore
+import org.isoron.uhabits.core.sharing.FriendConnections
+import org.isoron.uhabits.core.sharing.FriendPinStore
 import org.isoron.uhabits.core.sharing.FriendStore
 import org.isoron.uhabits.core.sharing.FriendsApi
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.FriendsTransport
+import org.isoron.uhabits.core.sharing.FriendshipsApi
 import org.isoron.uhabits.core.sharing.HttpFriendsApi
 import org.isoron.uhabits.core.sharing.HttpSharingApi
 import org.isoron.uhabits.core.sharing.IdentityKeyStorage
@@ -72,6 +75,7 @@ import org.isoron.uhabits.sharing.KeystoreIdentityKeyStorage
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
+import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
@@ -94,6 +98,7 @@ abstract class HabitsApplicationComponent(
     abstract val friendsTransport: FriendsTransport
     abstract val genericImporter: GenericImporter
     abstract val habitList: HabitList
+    abstract val friendConnections: FriendConnections
     abstract val identityService: IdentityService
     abstract val intentFactory: IntentFactory
     abstract val intentParser: IntentParser
@@ -168,7 +173,19 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
-    open fun friendsApi(): FriendsApi = HttpFriendsApi()
+    open fun httpFriendsApi(): HttpFriendsApi = HttpFriendsApi()
+
+    @AppScope
+    @Provides
+    open fun friendsApi(api: HttpFriendsApi): FriendsApi = api
+
+    @AppScope
+    @Provides
+    open fun friendshipsApi(api: HttpFriendsApi): FriendshipsApi = api
+
+    @AppScope
+    @Provides
+    open fun friendPinStore(store: SharedPreferencesFriendPins): FriendPinStore = store
 
     @AppScope
     @Provides
@@ -185,6 +202,14 @@ abstract class HabitsApplicationComponent(
         registrations: IdentityRegistrations,
         api: FriendsApi
     ): IdentityService = IdentityService(keys, registrations, api) { System.currentTimeMillis() }
+
+    @AppScope
+    @Provides
+    open fun friendConnections(
+        identity: IdentityService,
+        api: FriendshipsApi,
+        pins: FriendPinStore
+    ): FriendConnections = FriendConnections(identity, api, pins) { System.currentTimeMillis() }
 
     @AppScope
     @Provides
