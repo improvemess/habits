@@ -232,6 +232,7 @@ open class Preferences(private val storage: Storage) {
     companion object {
         const val MIDNIGHT_DELAY_HOURS = 3
         const val SHARING_SERVER_KEY = "pref_sharing_server"
+        const val MCP_SERVER_KEY = "pref_mcp_server"
         private const val NOT_SET = Int.MIN_VALUE
     }
 
@@ -260,6 +261,13 @@ open class Preferences(private val storage: Storage) {
         }
         set(url) {
             storage.putString(SHARING_SERVER_KEY, url)
+        }
+
+    /** URL of the remote MCP server for "Share with Claude / MCP" (#320); empty until configured. */
+    open var mcpServerUrl: String
+        get() = storage.getString(MCP_SERVER_KEY, "")
+        set(url) {
+            storage.putString(MCP_SERVER_KEY, url)
         }
 
     open var isStreakFlameEnabled: Boolean
