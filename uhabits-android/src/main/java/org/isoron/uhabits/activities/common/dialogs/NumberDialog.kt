@@ -191,6 +191,9 @@ class NumberDialog : AppCompatDialogFragment() {
         }
         tick = object : Runnable {
             override fun run() {
+                // removeCallbacks does not reach a view that is already detached, so the tick can still
+                // fire after the dialog is gone: stop on its own then instead of touching a dead fragment
+                if (!isAdded) return
                 val timer = controller.runningTimer(habitId)
                 view.timerBtn.text = if (timer == null) {
                     getString(R.string.timer_start)
