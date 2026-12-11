@@ -166,6 +166,7 @@ class NumberDialog : AppCompatDialogFragment() {
         val values = requireArguments().getIntArray("amountValues") ?: return
         val times = requireArguments().getIntArray("amountTimes") ?: return
         val amounts = values.indices.map { Amount(values[it], times[it].takeIf { t -> t >= 0 }) }
+        view.amountsList.accentColor = requireArguments().getInt("color")
         view.amountsList.setAmounts(amounts, requireArguments().getString("unit").orEmpty())
     }
 
