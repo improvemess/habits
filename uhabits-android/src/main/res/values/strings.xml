@@ -554,7 +554,7 @@
     <string name="share_send_link">Send link</string>
     <string name="share_invite_message">Follow my habit \"%1$s\" in Loop Habit Tracker: %2$s</string>
     <string name="share_with_mcp">Share with Claude / MCP</string>
-    <string name="share_mcp_hint">Opens your MCP server in the browser to add this habit. Each invite shares this one habit only and works once.</string>
+    <string name="share_mcp_hint">Opens your MCP server in the browser to add this habit. Each invite shares this one habit only, works once and expires after 7 days. Once added, the MCP server can read the habit, and its operator can read it while a request is processed. To revoke access, remove the MCP server under \"Friends\" below or tap \"Stop sharing\".</string>
     <string name="share_mcp_not_configured">Set the address of your MCP server in the settings first.</string>
     <string name="share_mcp_open_settings">Open settings</string>
     <string name="share_mcp_no_browser">No browser found to open the MCP server.</string>

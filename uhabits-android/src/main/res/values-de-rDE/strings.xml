@@ -443,7 +443,7 @@
     <string name="share_send_link">Link senden</string>
     <string name="share_invite_message">Verfolge meine Gewohnheit „%1$s“ in Loop Habit Tracker: %2$s</string>
     <string name="share_with_mcp">Mit Claude / MCP teilen</string>
-    <string name="share_mcp_hint">Öffnet deinen MCP-Server im Browser, um diese Gewohnheit hinzuzufügen. Jede Einladung teilt nur diese eine Gewohnheit und funktioniert einmal.</string>
+    <string name="share_mcp_hint">Öffnet deinen MCP-Server im Browser, um diese Gewohnheit hinzuzufügen. Jede Einladung teilt nur diese eine Gewohnheit, funktioniert einmal und läuft nach 7 Tagen ab. Nach dem Hinzufügen kann der MCP-Server die Gewohnheit lesen, und sein Betreiber kann sie lesen, während eine Anfrage verarbeitet wird. Zum Widerrufen entfernst du den MCP-Server unten unter „Freunde“ oder tippst auf „Freigabe beenden“.</string>
     <string name="share_mcp_not_configured">Trage zuerst die Adresse deines MCP-Servers in den Einstellungen ein.</string>
     <string name="share_mcp_open_settings">Einstellungen öffnen</string>
     <string name="share_mcp_no_browser">Kein Browser gefunden, um den MCP-Server zu öffnen.</string>
