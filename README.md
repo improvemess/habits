@@ -125,6 +125,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Fix: unit type field** (#308). In German the field says "Einheitenart" everywhere (the placeholder was "Einheitentyp wählen" and is now "Einheitenart wählen"), and its label carries the asterisk of a required field for measurable habits, like name and target.
 * **Fix: "Show more" in the habit color** (#304). The "Show more" / "Show fewer" link below the logged amounts in the number dialog (#279) now uses the color of the habit, text and chevron, instead of a neutral color.
 * **German wording fixes** (#301, #302). The empty category value now reads "Keine" instead of "Keiner" (the ringtone "Keiner" is unchanged), and the collapsible section in the habit editor is labelled "Mehr anzeigen" instead of the untranslated English "More". Other languages are unchanged.
+* **Clearer habit list menu** (#306). The menu behind the title of the main screen now shows the lists under a "Lists" header, with a check mark on the current one, and the actions (new, rename, delete list) under a divider and an "Actions" header, each with an icon. Purely visual; the actions are unchanged.
 
 ## Sharing server
 
