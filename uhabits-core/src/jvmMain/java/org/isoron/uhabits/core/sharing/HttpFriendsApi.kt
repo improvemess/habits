@@ -23,14 +23,14 @@ import kotlinx.serialization.json.Json
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
 
 /**
- * [FriendsApi] and [FriendshipsApi] over HTTP(S), for the JVM and Android.
- * Talks to the identity and friend endpoints of habits-server API v1 (see its
+ * [FriendsApi], [FriendshipsApi] and [GrantsApi] over HTTP(S), for the JVM and
+ * Android. Talks to the identity, friend and grant endpoints of habits-server API v1 (see its
  * `/docs`).
  */
 class HttpFriendsApi(
     connectTimeoutMillis: Int = 15_000,
     readTimeoutMillis: Int = 30_000
-) : FriendsApi, FriendshipsApi {
+) : FriendsApi, FriendshipsApi, GrantsApi {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = HttpJsonClient(connectTimeoutMillis, readTimeoutMillis)
@@ -228,6 +228,40 @@ class HttpFriendsApi(
         client.request(serverUrl, "DELETE", "/api/v1/friendships/${segment(friendshipId)}", token = sessionToken)
     }
 
+    // Grants
+
+    override suspend fun uploadGrants(
+        serverUrl: String,
+        deviceToken: String,
+        friendshipId: String,
+        shareId: String,
+        keyRevision: Int,
+        senderIdentityId: String,
+        grants: List<GrantUpload>
+    ): List<UploadedGrant> {
+        val body = json.encodeToString(
+            GrantsBody.serializer(),
+            GrantsBody(shareId, keyRevision, senderIdentityId, grants.map { GrantItem(it.identityId, it.grant, it.signature) })
+        )
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friendships/${segment(friendshipId)}/grants",
+            token = deviceToken,
+            body = body
+        )
+        val r = decode(serverUrl) { json.decodeFromString(UploadedGrantsResponse.serializer(), response) }
+        return r.grants.map { UploadedGrant(it.grantId, it.identityId, it.expiresAt) }
+    }
+
+    override suspend fun listShareGrants(serverUrl: String, deviceToken: String, shareId: String): List<PendingGrant> {
+        val response = client.request(serverUrl, "GET", "/api/v1/shares/${segment(shareId)}/grants", token = deviceToken)
+        val r = decode(serverUrl) { json.decodeFromString(PendingGrantsResponse.serializer(), response) }
+        return r.grants.map {
+            PendingGrant(it.grantId, it.friendshipId, it.identityId, it.keyRevision, it.createdAt, it.expiresAt)
+        }
+    }
+
     /** A path segment: codes and ids are base64url or UUIDs, anything else would change the path. */
     private fun segment(value: String): String {
         if (!SEGMENT.matches(value)) throw SharingApiException(null, "Invalid id", null, Kind.INVALID_URL)
@@ -374,6 +408,36 @@ class HttpFriendsApi(
         val state: String,
         val peer: FriendshipDevicesPeer
     )
+
+    @Serializable
+    private data class GrantItem(val identityId: String, val grant: String, val signature: String)
+
+    @Serializable
+    private data class GrantsBody(
+        val shareId: String,
+        val keyRevision: Int,
+        val senderIdentityId: String,
+        val grants: List<GrantItem>
+    )
+
+    @Serializable
+    private data class UploadedGrantBody(val grantId: String, val identityId: String, val expiresAt: String)
+
+    @Serializable
+    private data class UploadedGrantsResponse(val grants: List<UploadedGrantBody>)
+
+    @Serializable
+    private data class PendingGrantBody(
+        val grantId: String,
+        val friendshipId: String,
+        val identityId: String,
+        val keyRevision: Int,
+        val createdAt: String,
+        val expiresAt: String
+    )
+
+    @Serializable
+    private data class PendingGrantsResponse(val grants: List<PendingGrantBody>)
 
     private companion object {
         val SEGMENT = Regex("^[A-Za-z0-9_-]{1,128}$")

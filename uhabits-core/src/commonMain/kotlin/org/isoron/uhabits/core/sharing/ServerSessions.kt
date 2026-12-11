@@ -27,9 +27,9 @@ class ServerSessions(
     private val tokens: DeviceTokenStore,
     private val ownerIdentityStore: OwnerIdentityStore,
     private val deviceIdentity: DeviceIdentity
-) {
+) : DeviceTokenSource {
     /** Runs [block] with a device token for [server]. */
-    suspend fun <T> withToken(server: String, block: suspend (String) -> T): T {
+    override suspend fun <T> withToken(server: String, block: suspend (String) -> T): T {
         val token = tokens.get(server) ?: register(server)
         return try {
             block(token)

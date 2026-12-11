@@ -237,6 +237,48 @@ class HttpFriendsApiTest {
     }
 
     @Test
+    fun testUploadGrants() = runTest {
+        status = 201
+        response = """{"grants":[{"grantId":"g-1","identityId":"d-1","expiresAt":"t"}]}"""
+        val uploaded = api.uploadGrants(
+            url,
+            "dt_abc",
+            "f-1",
+            "s-1",
+            2,
+            "me-1",
+            listOf(GrantUpload("d-1", "g1.AAAA", "SIG"))
+        )
+        assertEquals(listOf(UploadedGrant("g-1", "d-1", "t")), uploaded)
+        val r = requests.single()
+        assertEquals("POST", r.method)
+        assertEquals("/api/v1/friendships/f-1/grants", r.path)
+        assertEquals("Bearer dt_abc", r.auth)
+        assertEquals(
+            """{"shareId":"s-1","keyRevision":2,"senderIdentityId":"me-1","grants":[{"identityId":"d-1","grant":"g1.AAAA","signature":"SIG"}]}""",
+            r.body
+        )
+    }
+
+    @Test
+    fun testListShareGrantsHasNoCiphertext() = runTest {
+        response = """{"grants":[{"grantId":"g-1","friendshipId":"f-1","identityId":"d-1","keyRevision":2,"createdAt":"a","expiresAt":"b"}]}"""
+        assertEquals(listOf(PendingGrant("g-1", "f-1", "d-1", 2, "a", "b")), api.listShareGrants(url, "dt_abc", "s-1"))
+        assertEquals("/api/v1/shares/s-1/grants", requests.single().path)
+        assertEquals("GET", requests.single().method)
+    }
+
+    @Test
+    fun testGrantErrorCodes() = runTest {
+        status = 409
+        response = """{"error":"stale","code":"key_revision_conflict"}"""
+        val e = assertFailsWith<SharingApiException> {
+            api.uploadGrants(url, "dt_abc", "f-1", "s-1", 1, "me-1", emptyList())
+        }
+        assertEquals(FriendsError.KEY_REVISION_CONFLICT, e.friendsError)
+    }
+
+    @Test
     fun testErrorCodeOfTheServerIsKept() = runTest {
         status = 409
         response = """{"error":"This key pair is already registered","code":"identity_exists"}"""
