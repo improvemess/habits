@@ -54,8 +54,8 @@ import org.isoron.uhabits.core.sharing.Reader
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.Share
 import org.isoron.uhabits.core.sharing.SharedHistory
-import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.sharing.SharingApiException
+import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.databinding.ShareHabitBinding
 import org.isoron.uhabits.utils.applyBottomInset
