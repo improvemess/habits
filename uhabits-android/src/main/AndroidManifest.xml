@@ -319,6 +319,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".receivers.TimerReceiver"
+            android:exported="false" />
+
         <receiver android:name=".receivers.WidgetReceiver"
             android:exported="true"
             android:permission="false">

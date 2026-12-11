@@ -132,6 +132,10 @@ data class Habit(
     val isDuration: Boolean
         get() = isTimeOfDay || (isNumerical && unitKind == UnitKind.DURATION)
 
+    /** Whether a timer can track the time of this habit: a duration, not a time of day (see #24). */
+    val supportsTimer: Boolean
+        get() = isDuration && !isTimeOfDay
+
     /** Unit as plain text for exports and sharing: "min" for durations. */
     val plainUnit: String
         get() = if (isDuration) DurationFormat.UNIT_TEXT else unit

@@ -82,14 +82,14 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     fun testOnEdit() {
         val today = getToday()
         every {
-            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } calls { args ->
-            capturedPicker = args.arg<NumberPickerCallback>(8)
+            capturedPicker = args.arg<NumberPickerCallback>(9)
             Unit
         }
         behavior.onEdit(habit2.id!!, today, 0f, 0f)
         verify {
-            screen.showNumberPopup(0.1, "", false, null, false, false, any(), emptyList(), any())
+            screen.showNumberPopup(0.1, "", false, null, false, false, any(), emptyList(), any(), any())
         }
         capturedPicker!!.onNumberPicked(100.0, "", Entry.TIME_UNCHANGED)
         assertEquals(100000, habit2.computedEntries.get(today).value)
@@ -177,11 +177,11 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testTrackProgression_dialogProposesTheLastValueBeforeTheDay() {
         val habit = progressionHabit()
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
         behavior.onEdit(habit.id!!, getToday(), 0f, 0f)
-        verify { screen.showNumberPopup(79.0, "", false, null, false, false, any(), emptyList(), any()) }
+        verify { screen.showNumberPopup(79.0, "", false, null, false, false, any(), emptyList(), any(), any()) }
         behavior.onEdit(habit.id!!, getToday().minus(5), 0f, 0f)
-        verify { screen.showNumberPopup(80.0, "", false, null, false, false, any(), emptyList(), any()) }
+        verify { screen.showNumberPopup(80.0, "", false, null, false, false, any(), emptyList(), any(), any()) }
     }
 
     @Test
@@ -432,9 +432,9 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         val habit = timeHabit()
         habit.originalEntries.add(Entry(getToday(), 400_000))
         habit.recompute()
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
         behavior.onIncrement(habit.id!!, getToday(), 0f, 0f)
-        verify { screen.showNumberPopup(400.0, "", false, null, true, true, any(), emptyList(), any()) }
+        verify { screen.showNumberPopup(400.0, "", false, null, true, true, any(), emptyList(), any(), any()) }
         // The entered time stays
         assertEquals(400_000, habit.computedEntries.get(getToday()).value)
     }
@@ -442,9 +442,9 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     @Test
     fun testDoubleTapOnAPastDayOpensThePicker() {
         val habit = timeHabit()
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { Unit }
         behavior.onIncrement(habit.id!!, getToday().minus(1), 0f, 0f)
-        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any(), any(), any()) }
+        verify { screen.showNumberPopup(any(), any(), any(), any(), true, true, any(), any(), any(), any()) }
         assertEquals(Entry.UNKNOWN, habit.computedEntries.get(getToday().minus(1)).value)
     }
 
@@ -482,8 +482,8 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         habit.targetValue = 24 * 60.0
         every { prefs.midnightDelayHours } returns 3
         every { prefs.saveTimeOfDay } returns false
-        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { args ->
-            args.arg<NumberPickerCallback>(8).onNumberPicked(30.0, "", null)
+        every { screen.showNumberPopup(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } calls { args ->
+            args.arg<NumberPickerCallback>(9).onNumberPicked(30.0, "", null)
             Unit
         }
         behavior.onEdit(habit.id!!, getToday(), 0f, 0f)

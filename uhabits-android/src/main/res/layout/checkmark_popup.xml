@@ -51,6 +51,17 @@
         android:visibility="gone" />
 
     <TextView
+        android:id="@+id/timerBtn"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:background="@drawable/ripple_transparent"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:textSize="@dimen/smallTextSize"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/timeBtn"
         android:layout_width="match_parent"
         android:layout_height="36dp"
