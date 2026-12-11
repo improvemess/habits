@@ -20,6 +20,7 @@
 package org.isoron.uhabits.activities.common.views
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -48,6 +49,13 @@ class AmountListView @JvmOverloads constructor(
     }
     private val toggle = TextView(context)
     private var hiddenCount = 0
+
+    /** Color of the "show more" link and its chevron, usually the habit color (see #304). */
+    var accentColor: Int? = null
+        set(value) {
+            field = value
+            applyAccent()
+        }
 
     /** Whether the rows beyond the first three are shown. */
     var expanded = false
@@ -103,10 +111,17 @@ class AmountListView @JvmOverloads constructor(
             0
         )
         toggle.compoundDrawablePadding = dp(4)
+        applyAccent()
         ViewCompat.setStateDescription(
             toggle,
             context.getString(if (expanded) R.string.more_expanded else R.string.more_collapsed)
         )
+    }
+
+    private fun applyAccent() {
+        val color = accentColor ?: return
+        toggle.setTextColor(color)
+        toggle.compoundDrawableTintList = ColorStateList.valueOf(color)
     }
 
     private fun row(amount: Amount, unit: String): View {

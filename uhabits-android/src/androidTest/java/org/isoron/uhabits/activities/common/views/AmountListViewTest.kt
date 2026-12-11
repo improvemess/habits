@@ -90,4 +90,16 @@ class AmountListViewTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { view.setExpanded(false) }
         assertEquals(folded, texts(view))
     }
+
+    @Test
+    fun colorsTheExpanderWithTheAccentColor() {
+        val view = create(5)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync { view.accentColor = 0xFFE91E63.toInt() }
+        fun toggleOf(v: View): TextView = (v as ViewGroup).getChildAt(3) as TextView
+        assertEquals(0xFFE91E63.toInt(), toggleOf(view).currentTextColor)
+        // The color survives folding and unfolding
+        instrumentation.runOnMainSync { view.setExpanded(true) }
+        assertEquals(0xFFE91E63.toInt(), toggleOf(view).currentTextColor)
+    }
 }
