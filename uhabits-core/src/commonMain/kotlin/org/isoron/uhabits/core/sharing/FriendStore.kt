@@ -37,7 +37,11 @@ data class FriendShare(
     /** Last revision received; the next sync asks for changes after it. */
     val revision: Long,
     /** Null until the first sync received the metadata. */
-    val metadata: SharedHabitMetadata?
+    val metadata: SharedHabitMetadata?,
+    /** The key revision of [key] (link-less sharing); invites always carry revision 1. */
+    val keyRevision: Int = 1,
+    /** The friendship the share came through, null for an invite link. */
+    val friendshipId: String? = null
 ) {
     enum class Status(val value: String) {
         ACTIVE("active"),
@@ -49,7 +53,10 @@ data class FriendShare(
         ENDED("ended"),
 
         /** The owner removed this device from the share. */
-        REMOVED("removed");
+        REMOVED("removed"),
+
+        /** The owner renewed the key (section 7.3 of `docs/link-less-sharing.md`); a new grant is needed. */
+        STALE("stale");
 
         companion object {
             fun of(value: String) = entries.firstOrNull { it.value == value } ?: ACTIVE
@@ -64,10 +71,17 @@ data class FriendShare(
  */
 class FriendStore(private val db: Database) {
 
-    fun insert(serverUrl: String, redemption: Redemption, key: ShareKey, createdAt: Long): FriendShare {
+    fun insert(
+        serverUrl: String,
+        redemption: Redemption,
+        key: ShareKey,
+        createdAt: Long,
+        keyRevision: Int = 1,
+        friendshipId: String? = null
+    ): FriendShare {
         db.run(
             "INSERT OR REPLACE INTO FriendShares(server_url, share_id, share_key, reader_id, reader_token, " +
-                "status, revision, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)"
+                "status, revision, created_at, key_revision, friendship_id) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)"
         ) {
             bindText(1, serverUrl)
             bindText(2, redemption.shareId)
@@ -76,8 +90,33 @@ class FriendStore(private val db: Database) {
             bindText(5, redemption.readerToken)
             bindText(6, FriendShare.Status.of(redemption.status).value)
             bindLong(7, createdAt)
+            bindInt(8, keyRevision)
+            if (friendshipId == null) bindNull(9) else bindText(9, friendshipId)
         }
         return find(serverUrl, redemption.shareId)!!
+    }
+
+    /**
+     * Replaces key, reader token and revision of a followed habit by those of
+     * a new grant (a rotated key or a re-grant, see section 6.1 and 7.3 of
+     * `docs/link-less-sharing.md`). Everything received so far is dropped:
+     * after a rotation the server deleted its entries too, so the next sync
+     * starts from the beginning.
+     */
+    fun replaceGrant(id: Long, redemption: GrantRedemption, key: ShareKey, friendshipId: String) {
+        db.run("DELETE FROM FriendEntries WHERE friend_share = ?") { bindLong(1, id) }
+        db.run(
+            "UPDATE FriendShares SET share_key = ?, reader_id = ?, reader_token = ?, status = ?, revision = 0, " +
+                "key_revision = ?, friendship_id = ? WHERE id = ?"
+        ) {
+            bindText(1, key.encode())
+            bindText(2, redemption.readerId)
+            bindText(3, redemption.readerToken)
+            bindText(4, FriendShare.Status.of(redemption.status).value)
+            bindInt(5, redemption.keyRevision)
+            bindText(6, friendshipId)
+            bindLong(7, id)
+        }
     }
 
     fun find(serverUrl: String, shareId: String): FriendShare? =
@@ -140,7 +179,8 @@ class FriendStore(private val db: Database) {
 
     private fun query(where: String, bind: PreparedStatement.() -> Unit): List<FriendShare> {
         val stmt = db.prepareStatement(
-            "SELECT id, server_url, share_id, share_key, reader_id, reader_token, status, revision, meta " +
+            "SELECT id, server_url, share_id, share_key, reader_id, reader_token, status, revision, meta, key_revision, " +
+                "friendship_id " +
                 "FROM FriendShares $where ORDER BY id"
         )
         stmt.bind()
@@ -164,7 +204,9 @@ class FriendStore(private val db: Database) {
                     readerToken = stmt.getText(5),
                     status = FriendShare.Status.of(stmt.getText(6)),
                     revision = stmt.getLong(7),
-                    metadata = meta
+                    metadata = meta,
+                    keyRevision = stmt.getInt(9),
+                    friendshipId = stmt.getTextOrNull(10)
                 )
             )
         }

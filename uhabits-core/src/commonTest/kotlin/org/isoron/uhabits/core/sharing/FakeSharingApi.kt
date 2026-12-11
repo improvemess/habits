@@ -36,9 +36,9 @@ class FakeSharingApi : SharingApi {
     private val failures = ArrayDeque<Pair<String, SharingApiException>>()
 
     /** The next call named [call] fails with [status] (null: no connection, or [kind]). */
-    fun failNext(call: String, status: Int?, kind: SharingApiException.Kind? = null) {
-        val e = SharingApiException(status, "fake failure")
-        failures.addLast(call to if (kind == null) e else SharingApiException(status, "fake failure", kind = kind))
+    fun failNext(call: String, status: Int?, kind: SharingApiException.Kind? = null, code: String? = null) {
+        val e = SharingApiException(status, "fake failure", code = code)
+        failures.addLast(call to if (kind == null) e else SharingApiException(status, "fake failure", kind = kind, code = code))
     }
 
     private fun record(call: String) {

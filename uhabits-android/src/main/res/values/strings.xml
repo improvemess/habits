@@ -600,9 +600,36 @@
     <string name="friends_status_inactive">Your friend has not been active for a while.</string>
     <string name="friends_status_ended">Your friend stopped sharing this habit.</string>
     <string name="friends_status_removed">Your friend removed you from this habit.</string>
+    <string name="friends_status_stale">Your friend renewed the key of this habit. You see it again as soon as their new grant arrives.</string>
     <string name="friends_leave">Stop following</string>
     <string name="friends_leave_title">Stop following \"%1$s\"?</string>
     <string name="friends_leave_message">You will no longer see this habit. To follow it again, you need a new invite.</string>
+    <!-- Receiving grants from the inbox (#327) -->
+    <string name="inbox_new_share">%1$s wants to share a habit with you.</string>
+    <string name="inbox_review">Review</string>
+    <string name="inbox_review_title">Habit from %1$s</string>
+    <string name="inbox_review_message">%1$s wants to share a habit with you. You can only look at it; you cannot change it, and your friend can stop sharing at any time.\n\nThis friend: %2$s\nFingerprint:\n%3$s</string>
+    <string name="inbox_later">Later</string>
+    <string name="inbox_discard">Discard</string>
+    <string name="inbox_suspicious">A share was left out: %1$s</string>
+    <string name="inbox_problem_sender">it is not signed by a device of a friend you pinned.</string>
+    <string name="inbox_problem_unknown_friend">it does not come from a friend of this device.</string>
+    <string name="inbox_problem_unseal">it is not sealed to this device.</string>
+    <string name="inbox_problem_invalid">it is not valid.</string>
+    <string name="inbox_error_expired">This share expired. Ask your friend to share the habit again.</string>
+    <string name="inbox_error_redeemed">This share was accepted already.</string>
+    <string name="inbox_error_not_found">This share is not available any more. Ask your friend to share the habit again.</string>
+    <string name="inbox_error_rotated">Your friend renewed the key in the meantime. A new share will arrive.</string>
+    <plurals name="inbox_received">
+        <item quantity="one">%d habit of a friend was added or renewed.</item>
+        <item quantity="other">%d habits of friends were added or renewed.</item>
+    </plurals>
+    <string name="inbox_notification_channel">New shares from friends</string>
+    <string name="inbox_notification_title">A friend shares a habit with you</string>
+    <plurals name="inbox_notification_text">
+        <item quantity="one">%d share waits for your confirmation.</item>
+        <item quantity="other">%d shares wait for your confirmation.</item>
+    </plurals>
     <!-- Friend connections: friends by code or QR, with fingerprint verification (#325) -->
     <string name="friend_connections">Friend connections</string>
     <string name="friend_connections_manage">Friend connections</string>

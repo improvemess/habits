@@ -149,6 +149,19 @@ class FriendsServiceTest {
     }
 
     @Test
+    fun testARenewedKeyMakesTheHabitStaleUntilANewGrantArrives() = runTest {
+        init()
+        api.shareContents["share-of-c1"] = content(today to yes)
+        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        api.failNext("readShare", 409, code = "key_rotated")
+        assertEquals(FriendsService.Result.DONE, service.sync())
+        assertEquals(FriendShare.Status.STALE, store.findById(share.id)!!.status)
+        api.calls.clear()
+        service.sync()
+        assertTrue("readShare" !in api.calls, "a stale habit is not read again before a new grant")
+    }
+
+    @Test
     fun testUnreachableServerAsksForRetry() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)

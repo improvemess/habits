@@ -23,14 +23,14 @@ import kotlinx.serialization.json.Json
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
 
 /**
- * [FriendsApi], [FriendshipsApi] and [GrantsApi] over HTTP(S), for the JVM and
+ * [FriendsApi], [FriendshipsApi], [GrantsApi] and [InboxApi] over HTTP(S), for the JVM and
  * Android. Talks to the identity, friend and grant endpoints of habits-server API v1 (see its
  * `/docs`).
  */
 class HttpFriendsApi(
     connectTimeoutMillis: Int = 15_000,
     readTimeoutMillis: Int = 30_000
-) : FriendsApi, FriendshipsApi, GrantsApi {
+) : FriendsApi, FriendshipsApi, GrantsApi, InboxApi {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = HttpJsonClient(connectTimeoutMillis, readTimeoutMillis)
@@ -262,6 +262,47 @@ class HttpFriendsApi(
         }
     }
 
+    // Inbox
+
+    override suspend fun listInbox(serverUrl: String, sessionToken: String): List<InboxItem> {
+        val response = client.request(serverUrl, "GET", "/api/v1/inbox", token = sessionToken)
+        val r = decode(serverUrl) { json.decodeFromString(InboxResponse.serializer(), response) }
+        return r.items.map {
+            InboxItem(
+                it.grantId,
+                it.friendshipId,
+                it.shareId,
+                it.keyRevision,
+                it.grant,
+                it.senderIdentityId,
+                it.senderSignature,
+                it.createdAt,
+                it.expiresAt
+            )
+        }
+    }
+
+    override suspend fun redeemGrant(
+        serverUrl: String,
+        sessionToken: String,
+        grantId: String,
+        displayName: String?
+    ): GrantRedemption {
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/inbox/${segment(grantId)}/redeem",
+            token = sessionToken,
+            body = json.encodeToString(RequestBody.serializer(), RequestBody(displayName))
+        )
+        val r = decode(serverUrl) { json.decodeFromString(GrantRedeemedResponse.serializer(), response) }
+        return GrantRedemption(r.shareId, r.readerId, r.readerToken, r.keyRevision, r.status)
+    }
+
+    override suspend fun discardGrant(serverUrl: String, sessionToken: String, grantId: String) {
+        client.request(serverUrl, "DELETE", "/api/v1/inbox/${segment(grantId)}", token = sessionToken)
+    }
+
     /** A path segment: codes and ids are base64url or UUIDs, anything else would change the path. */
     private fun segment(value: String): String {
         if (!SEGMENT.matches(value)) throw SharingApiException(null, "Invalid id", null, Kind.INVALID_URL)
@@ -438,6 +479,31 @@ class HttpFriendsApi(
 
     @Serializable
     private data class PendingGrantsResponse(val grants: List<PendingGrantBody>)
+
+    @Serializable
+    private data class InboxItemBody(
+        val grantId: String,
+        val friendshipId: String,
+        val shareId: String,
+        val keyRevision: Int,
+        val grant: String,
+        val senderIdentityId: String,
+        val senderSignature: String,
+        val createdAt: String,
+        val expiresAt: String
+    )
+
+    @Serializable
+    private data class InboxResponse(val items: List<InboxItemBody>)
+
+    @Serializable
+    private data class GrantRedeemedResponse(
+        val shareId: String,
+        val readerId: String,
+        val readerToken: String,
+        val keyRevision: Int = 1,
+        val status: String = "active"
+    )
 
     private companion object {
         val SEGMENT = Regex("^[A-Za-z0-9_-]{1,128}$")

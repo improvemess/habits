@@ -95,7 +95,7 @@ class FriendsService(
     suspend fun sync(): Result {
         var result = Result.DONE
         for (friendShare in store.findAll()) {
-            if (friendShare.status == FriendShare.Status.REMOVED) continue
+            if (friendShare.status == FriendShare.Status.REMOVED || friendShare.status == FriendShare.Status.STALE) continue
             if (!syncOne(friendShare)) result = Result.RETRY
         }
         return result
@@ -111,6 +111,9 @@ class FriendsService(
         store.delete(friendShare.id)
     }
 
+    /** Fetches what changed for [friendShare], e.g. right after a grant was redeemed. Returns false if it should be retried later. */
+    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare)
+
     /** Returns false if it should be retried later. */
     private suspend fun syncOne(friendShare: FriendShare): Boolean {
         val content = try {
@@ -118,6 +121,10 @@ class FriendsService(
         } catch (e: SharingApiException) {
             return when {
                 e.isTemporary -> false
+                e.friendsError == FriendsError.KEY_ROTATED -> {
+                    store.setStatus(friendShare.id, FriendShare.Status.STALE)
+                    true
+                }
                 e.isUnauthorized -> {
                     store.setStatus(friendShare.id, FriendShare.Status.REMOVED)
                     true

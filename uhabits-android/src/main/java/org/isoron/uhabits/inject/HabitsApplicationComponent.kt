@@ -45,6 +45,7 @@ import org.isoron.uhabits.core.sharing.FriendsApi
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.FriendsTransport
 import org.isoron.uhabits.core.sharing.FriendshipsApi
+import org.isoron.uhabits.core.sharing.GrantInbox
 import org.isoron.uhabits.core.sharing.GrantService
 import org.isoron.uhabits.core.sharing.GrantsApi
 import org.isoron.uhabits.core.sharing.HttpFriendsApi
@@ -52,6 +53,7 @@ import org.isoron.uhabits.core.sharing.HttpSharingApi
 import org.isoron.uhabits.core.sharing.IdentityKeyStorage
 import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
+import org.isoron.uhabits.core.sharing.InboxApi
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ServerSessions
 import org.isoron.uhabits.core.sharing.ShareStore
@@ -102,6 +104,7 @@ abstract class HabitsApplicationComponent(
     abstract val habitList: HabitList
     abstract val friendConnections: FriendConnections
     abstract val grantService: GrantService
+    abstract val grantInbox: GrantInbox
     abstract val identityService: IdentityService
     abstract val intentFactory: IntentFactory
     abstract val intentParser: IntentParser
@@ -192,6 +195,10 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
+    open fun inboxApi(api: HttpFriendsApi): InboxApi = api
+
+    @AppScope
+    @Provides
     open fun friendPinStore(store: SharedPreferencesFriendPins): FriendPinStore = store
 
     @AppScope
@@ -234,6 +241,17 @@ abstract class HabitsApplicationComponent(
         grants,
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity)
     )
+
+    @AppScope
+    @Provides
+    open fun grantInbox(
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        inbox: InboxApi,
+        pins: FriendPinStore,
+        store: FriendStore,
+        friends: FriendsService
+    ): GrantInbox = GrantInbox(identity, friendships, inbox, pins, store, friends) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

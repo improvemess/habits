@@ -65,7 +65,7 @@ class GrantService(
         }
         val detail = identity.withSession(server) { friendships.getFriendship(server, it, friendshipId) }
         if (!detail.active) throw FriendsException(FriendsError.FRIENDSHIP_ENDED)
-        val trusted = trustedDevices(server, detail, friend)
+        val trusted = FriendTrust.trustedDevices(server, detail, friend)
         val recipients = detail.devices.filter { it.active && it.identityId in trusted }
             .mapNotNull { device ->
                 val key = FriendCrypto.decodePublicKeyOrNull(device.x25519PublicKey) ?: return@mapNotNull null
@@ -108,38 +108,6 @@ class GrantService(
     /** Grants of [share] that wait for the friends' devices to fetch them. */
     suspend fun pending(share: Share): List<PendingGrant> =
         tokens.withToken(share.serverUrl) { grants.listShareGrants(share.serverUrl, it, share.shareId) }
-
-    /**
-     * The devices of the friend whose keys chain to the pinned root: the root
-     * itself and every device endorsed by a trusted device (section 3.6),
-     * checked with keys and fingerprints computed here. Expired devices still
-     * count as endorsers, because their endorsements stay valid.
-     */
-    private fun trustedDevices(server: String, detail: FriendshipDetail, friend: FriendPin): Map<String, FriendDevice> {
-        val root = detail.root ?: throw FriendsException(FriendsError.IDENTITY_NOT_FOUND)
-        val rootFingerprint = FriendCrypto.fingerprintOfEncoded(root.x25519PublicKey, root.ed25519PublicKey)
-            ?: throw FriendsException(FriendsError.INVALID_PUBLIC_KEY)
-        if (PinDecision.of(friend, rootFingerprint) != PinDecision.SAME) throw FriendsException(FriendsError.PEER_KEY_CHANGED)
-        val trusted = linkedMapOf(root.identityId to root)
-        var changed = true
-        while (changed) {
-            changed = false
-            for (device in detail.devices) {
-                if (device.identityId in trusted) continue
-                val endorsement = device.endorsement ?: continue
-                val endorser = trusted[endorsement.endorserIdentityId] ?: continue
-                val endorserFingerprint = FriendCrypto.fingerprintOfEncoded(endorser.x25519PublicKey, endorser.ed25519PublicKey)
-                    ?: continue
-                val fingerprint = FriendCrypto.fingerprintOfEncoded(device.x25519PublicKey, device.ed25519PublicKey) ?: continue
-                val message = FriendCrypto.endorsementMessage(server, endorserFingerprint, fingerprint)
-                if (FriendCrypto.verify(endorser.ed25519PublicKey, message, endorsement.signature)) {
-                    trusted[device.identityId] = device
-                    changed = true
-                }
-            }
-        }
-        return trusted
-    }
 
     /** Joins this device's identity to the owner of the share, once per server and run; the server accepts it again. */
     private suspend fun bindOwner(shareServer: String, canonicalServer: String) {
