@@ -126,6 +126,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Fix: "Show more" in the habit color** (#304). The "Show more" / "Show fewer" link below the logged amounts in the number dialog (#279) now uses the color of the habit, text and chevron, instead of a neutral color.
 * **German wording fixes** (#301, #302). The empty category value now reads "Keine" instead of "Keiner" (the ringtone "Keiner" is unchanged), and the collapsible section in the habit editor is labelled "Mehr anzeigen" instead of the untranslated English "More". Other languages are unchanged.
 * **Clearer habit list menu** (#306). The menu behind the title of the main screen now shows the lists under a "Lists" header, with a check mark on the current one, and the actions (new, rename, delete list) under a divider and an "Actions" header, each with an icon. Purely visual; the actions are unchanged.
+* **One dialog design** (#307). All dialogs now look like the frequency picker: a rounded surface in the editor card color, slightly rounded buttons everywhere (dialogs, screens, sheets), a filled accent button for the positive action and borderless buttons for the rest. Done through shared themes (`ThemeOverlay.App.Dialog.Alert`, `shapeAppearanceSmallComponent` and `shapeAppearanceMediumComponent`), so new dialogs get the look automatically. Purely visual; no behavior, data or export changes.
 
 ## Sharing server
 
