@@ -52,6 +52,7 @@ import org.isoron.uhabits.core.sharing.FriendCrypto
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.InviteLink
+import org.isoron.uhabits.core.sharing.KeyRenewal
 import org.isoron.uhabits.core.sharing.McpShares
 import org.isoron.uhabits.core.sharing.Reader
 import org.isoron.uhabits.core.sharing.ServerCheck
@@ -200,7 +201,7 @@ class ShareHabitActivity : AppCompatActivity() {
             .setMessage(R.string.share_friend_confirm)
             .setPositiveButton(R.string.share_friend_confirm_button) { _, _ ->
                 busy(current.serverUrl) {
-                    val sent = (application as HabitsApplication).component.grantService.shareWithFriend(current, friend)
+                    val sent = (application as HabitsApplication).component.grantService.shareWithFriend(current, friend, current.keyRevision)
                     var message = getString(R.string.share_friend_done, name, sent.grants.size)
                     if (sent.skippedDevices > 0) message += "\n" + getString(R.string.share_friend_skipped, sent.skippedDevices)
                     showStatus(message)
@@ -289,22 +290,65 @@ class ShareHabitActivity : AppCompatActivity() {
                 MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
                     colorButton(this)
                     text = getString(R.string.share_remove_friend)
-                    setOnClickListener {
-                        AlertDialog.Builder(this@ShareHabitActivity)
-                            .setTitle(getString(R.string.share_remove_friend_title, name))
-                            .setPositiveButton(R.string.share_remove_friend) { _, _ ->
-                                busy(current.serverUrl) {
-                                    service.removeReader(current, reader.readerId)
-                                    showFriends(current, service.readers(current))
-                                }
-                            }
-                            .setNegativeButton(R.string.no, null)
-                            .show()
-                    }
+                    setOnClickListener { confirmRevoke(current, reader, name) }
                 }
             )
             list.addView(row)
         }
+    }
+
+    /**
+     * Two ways to take access away (#328): *Revoke access* stops new data and is quick; *Revoke and renew key*
+     * also moves the share to a new key, which is the only way to really exclude somebody. Both say what stays with the friend.
+     */
+    private fun confirmRevoke(current: Share, reader: Reader, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_revoke_title, name))
+            .setMessage(getString(R.string.share_revoke_message, name))
+            .setPositiveButton(R.string.share_revoke) { _, _ -> revoke(current, reader, renewKey = false) }
+            .setNeutralButton(R.string.share_revoke_renew) { _, _ -> confirmRenew(current, reader, name) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun confirmRenew(current: Share, reader: Reader, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_renew_title, name))
+            .setMessage(getString(R.string.share_renew_message, name))
+            .setPositiveButton(R.string.share_revoke_renew) { _, _ -> revoke(current, reader, renewKey = true) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun revoke(current: Share, reader: Reader, renewKey: Boolean) {
+        val component = (application as HabitsApplication).component
+        busy(current.serverUrl) {
+            val friendshipId = reader.friendshipId
+            if (friendshipId != null) {
+                component.shareAccess.revokeFriend(current, friendshipId)
+            } else {
+                service.removeReader(current, reader.readerId)
+            }
+            var message = getString(R.string.share_revoked)
+            if (renewKey) {
+                // Everybody who is left is found on the server after the revocation.
+                val renewal = component.shareAccess.renewKey(habit, current)
+                share = service.sharesOf(habit).firstOrNull()
+                message = renewalMessage(renewal)
+            }
+            showFriends(share ?: current, service.readers(current))
+            showStatus(message)
+        }
+    }
+
+    private fun renewalMessage(renewal: KeyRenewal): String {
+        val lines = mutableListOf(getString(R.string.share_renewed, renewal.keyRevision, renewal.regranted.size))
+        if (renewal.failed.isNotEmpty()) {
+            val names = renewal.failed.joinToString { it.name ?: getString(R.string.fc_unnamed) }
+            lines.add(getString(R.string.share_renew_failed, names))
+        }
+        if (renewal.linkReadersLeft > 0) lines.add(getString(R.string.share_renew_link_readers, renewal.linkReadersLeft))
+        return lines.joinToString("\n")
     }
 
     /** Text and ripple in the habit color, like the toolbar (#96). */

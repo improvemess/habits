@@ -604,6 +604,17 @@
     <string name="friends_leave">Stop following</string>
     <string name="friends_leave_title">Stop following \"%1$s\"?</string>
     <string name="friends_leave_message">You will no longer see this habit. To follow it again, you need a new invite.</string>
+    <!-- Revoking access and renewing the key (#328) -->
+    <string name="share_revoke_title">Remove %1$s?</string>
+    <string name="share_revoke_message">Revoke access: %1$s sees no new entries of this habit any more.\n\nWhat %1$s already received stays with them, and they keep the old key. Only renewing the key excludes somebody for real.</string>
+    <string name="share_revoke">Revoke access</string>
+    <string name="share_revoke_renew">Revoke and renew key</string>
+    <string name="share_renew_title">Revoke %1$s and renew the key?</string>
+    <string name="share_renew_message">A new key is created and everything is sent again with it, so %1$s cannot read anything new with the old key. Friends you shared with directly get the new key automatically. People who joined with an invite link cannot, you have to send them a new invite.\n\nWhat %1$s already received stays with them. This can take a moment.</string>
+    <string name="share_revoked">Access revoked. New entries are not visible any more. What your friend already received stays with them.</string>
+    <string name="share_renewed">The key was renewed (revision %1$d). %2$d friend(s) got the new key. What the removed friend already received stays with them.</string>
+    <string name="share_renew_failed">The new key could not be sent to: %1$s. Share the habit with them again.</string>
+    <string name="share_renew_link_readers">%1$d person(s) who joined with an invite link cannot read this habit until you send a new invite.</string>
     <!-- Receiving grants from the inbox (#327) -->
     <string name="inbox_new_share">%1$s wants to share a habit with you.</string>
     <string name="inbox_review">Review</string>
@@ -719,7 +730,7 @@
     <string name="share_friend_done">Shared with %1$s (%2$d device(s)).</string>
     <string name="share_friend_skipped">%1$d device(s) of this friend could not be verified and were left out.</string>
     <string name="share_friend_key_changed">The key of this friend changed. Nothing was sent. Check the friend under Friend connections.</string>
-    <string name="share_friend_revision">The key of this share has changed on the server. This is not supported in the app yet.</string>
+    <string name="share_friend_revision">The key of this share is not the one the server expects. Another device may have renewed it. Try again later.</string>
     <string name="share_friend_owner">This device identity belongs to another owner on this server.</string>
     <string name="share_friend_other_server">This friend is on another sharing server than this habit. Use the invite link instead.</string>
     <string name="share_friend_ended">This share was stopped.</string>

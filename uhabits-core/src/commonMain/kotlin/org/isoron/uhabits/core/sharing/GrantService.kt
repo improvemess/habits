@@ -118,9 +118,8 @@ class GrantService(
 
     companion object {
         /**
-         * Every share starts at key revision 1. Key rotation (habits-server#29)
-         * is not implemented in the app yet; the server answers
-         * `key_revision_conflict` if the share has moved on.
+         * Every share starts at key revision 1; [Share.keyRevision] grows with every key rotation
+         * (see [ShareAccess.renewKey]). The server answers `key_revision_conflict` if the revision is not the current one.
          */
         const val INITIAL_KEY_REVISION = 1
         const val MAX_GRANTS_PER_REQUEST = 10

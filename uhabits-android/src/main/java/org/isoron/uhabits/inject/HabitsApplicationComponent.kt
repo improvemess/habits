@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboxApi
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ServerSessions
+import org.isoron.uhabits.core.sharing.ShareAccess
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareSyncer
 import org.isoron.uhabits.core.sharing.SharingApi
@@ -117,6 +118,7 @@ abstract class HabitsApplicationComponent(
     abstract val preferences: Preferences
     abstract val reminderScheduler: ReminderScheduler
     abstract val reminderController: ReminderController
+    abstract val shareAccess: ShareAccess
     abstract val shareStore: ShareStore
     abstract val shareSyncer: ShareSyncer
     abstract val sharingService: SharingService
@@ -252,6 +254,25 @@ abstract class HabitsApplicationComponent(
         store: FriendStore,
         friends: FriendsService
     ): GrantInbox = GrantInbox(identity, friendships, inbox, pins, store, friends) { System.currentTimeMillis() }
+
+    @AppScope
+    @Provides
+    open fun shareAccess(
+        shareStore: ShareStore,
+        sharingApi: SharingApi,
+        grantService: GrantService,
+        pins: FriendPinStore,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity
+    ): ShareAccess = ShareAccess(
+        shareStore,
+        sharingApi,
+        grantService,
+        pins,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        { System.currentTimeMillis() }
+    ) { ShareSyncWork.scheduleSync(appContext) }
 
     @AppScope
     @Provides
