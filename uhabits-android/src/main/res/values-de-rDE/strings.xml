@@ -285,6 +285,8 @@
     <string name="step_size_minutes">Schrittweite (Minuten)</string>
     <string name="duration_hours_hint">Stunden</string>
     <string name="duration_minutes_hint">Minuten</string>
+    <string name="duration_pick">Dauer</string>
+    <string name="duration_set">Dauer wählen</string>
     <string name="step_size">Schrittweite</string>
     <string name="track_progression">Verlauf verfolgen</string>
     <string name="track_progression_hint">Für Werte wie das Körpergewicht: schlägt den letzten Wert vor</string>

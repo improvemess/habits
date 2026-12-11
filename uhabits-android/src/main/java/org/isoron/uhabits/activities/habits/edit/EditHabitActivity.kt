@@ -56,6 +56,7 @@ import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
+import org.isoron.uhabits.activities.common.dialogs.DurationPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
@@ -67,6 +68,7 @@ import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.CheatDayPeriod
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
@@ -329,6 +331,15 @@ class EditHabitActivity : AppCompatActivity() {
             binding.timeOfDayHint.visibility = View.VISIBLE
             binding.timeOfDayHint.setOnClickListener {
                 startActivity(Intent(this, SettingsActivity::class.java))
+            }
+        }
+        binding.targetDurationPicker.setOnClickListener {
+            val total = durationTarget().toInt()
+            DurationPickerDialog.show(this, total) { picked ->
+                binding.targetHours.setText((picked / 60).toString())
+                binding.targetMinutes.setText((picked % 60).toString())
+                binding.targetDurationPicker.error = null
+                populateTargetTime()
             }
         }
         binding.targetTimePicker.setOnClickListener {
@@ -671,7 +682,7 @@ class EditHabitActivity : AppCompatActivity() {
                 binding.targetInput.text.isEmpty()
             }
             if (targetMissing) {
-                (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetHours else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
+                (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetDurationPicker else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
@@ -1011,6 +1022,11 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateTargetTime() {
         val hours = binding.targetHours.text.toString().toIntOrNull()
         val minutes = binding.targetMinutes.text.toString().toIntOrNull()
+        binding.targetDurationPicker.text = if (hours == null && minutes == null) {
+            getString(R.string.duration_set)
+        } else {
+            DurationFormat.format((hours ?: 0) * 60.0 + (minutes ?: 0))
+        }
         binding.targetTimePicker.text = if (hours == null && minutes == null) {
             getString(R.string.time_of_day_pick)
         } else {
@@ -1032,6 +1048,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.unitOuterBox.visibility = View.GONE
             binding.targetInput.visibility = View.GONE
             binding.targetDurationBox.visibility = View.GONE
+            binding.targetDurationPicker.visibility = View.GONE
             binding.targetTimePicker.visibility = View.VISIBLE
             return
         }
@@ -1044,7 +1061,7 @@ class EditHabitActivity : AppCompatActivity() {
         if (unitKind != null) binding.unitKindPicker.error = null
         binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         binding.targetInput.visibility = if (duration) View.GONE else View.VISIBLE
-        binding.targetDurationBox.visibility = if (duration) View.VISIBLE else View.GONE
+        binding.targetDurationPicker.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
 

@@ -307,6 +307,8 @@
     <string name="step_size_minutes">Step size (minutes)</string>
     <string name="duration_hours_hint">Hours</string>
     <string name="duration_minutes_hint">Minutes</string>
+    <string name="duration_pick">Duration</string>
+    <string name="duration_set">Set duration</string>
     <string name="step_size">Step size</string>
     <string name="track_progression">Track progression</string>
     <string name="track_progression_hint">For values like body weight: proposes the last value</string>

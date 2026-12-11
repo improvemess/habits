@@ -219,6 +219,10 @@
                             android:id="@+id/targetTimePicker"
                             style="@style/EditorValue"
                             android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/targetDurationPicker"
+                            style="@style/EditorValue"
+                            android:visibility="gone" />
                         <LinearLayout
                             android:id="@+id/targetDurationBox"
                             android:layout_width="match_parent"

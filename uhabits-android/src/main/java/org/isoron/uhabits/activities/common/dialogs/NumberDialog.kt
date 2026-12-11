@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatDialogFragment
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Amount
+import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.databinding.CheckmarkPopupBinding
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -42,6 +43,9 @@ class NumberDialog : AppCompatDialogFragment() {
     private var isDuration = false
     private var isTimeOfDay = false
 
+    /** A duration is chosen with the duration picker; a time of day, which is a duration too, with the time picker. */
+    private val usesDurationPicker get() = isDuration && !isTimeOfDay
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val appComponent = (requireActivity().application as HabitsApplication).component
         val prefs = appComponent.preferences
@@ -60,9 +64,12 @@ class NumberDialog : AppCompatDialogFragment() {
         }
         view.numberButtons.visibility = View.VISIBLE
         isDuration = requireArguments().getBoolean("isDuration", false)
-        if (isDuration) {
+        if (usesDurationPicker) {
             view.value.visibility = View.GONE
-            view.durationInput.visibility = View.VISIBLE
+            // The hours and minutes fields only hold the value; a duration picker chooses it (see #298)
+            view.durationInput.visibility = View.GONE
+            view.timeValueBtn.visibility = View.VISIBLE
+            view.timeBtn.visibility = View.GONE
         }
         isTimeOfDay = requireArguments().getBoolean("isTimeOfDay", false)
         if (isTimeOfDay) {
@@ -92,7 +99,11 @@ class NumberDialog : AppCompatDialogFragment() {
             renderTime()
             view.timeValueBtn.setOnClickListener { pickTime() }
         }
-        (if (isDuration) view.minutes else view.value).setOnKeyListener { _, keyCode, event ->
+        if (usesDurationPicker) {
+            renderDuration()
+            view.timeValueBtn.setOnClickListener { pickDuration() }
+        }
+        view.value.setOnKeyListener { _, keyCode, event ->
             if (event.action == MotionEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
                 save()
                 return@setOnKeyListener true
@@ -108,6 +119,7 @@ class NumberDialog : AppCompatDialogFragment() {
             view.hours.text?.clear()
             view.minutes.text?.clear()
             if (isTimeOfDay) renderTime()
+            if (usesDurationPicker) renderDuration()
             save()
         }
 
@@ -118,8 +130,8 @@ class NumberDialog : AppCompatDialogFragment() {
         // Focus the value right away and let the dialog window open the keyboard together
         // with the dialog, instead of simulating a tap 250 ms later (#66). The delayed tap
         // made the keyboard appear late and could interfere with a fast tap by the user.
-        val focused = if (isDuration) view.hours else view.value
-        if (!isTimeOfDay) {
+        val focused = view.value
+        if (!isTimeOfDay && !usesDurationPicker) {
             focused.requestFocus()
             focused.setSelection(focused.length())
         }
@@ -128,7 +140,7 @@ class NumberDialog : AppCompatDialogFragment() {
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setSoftInputMode(
-                if (isTimeOfDay) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                if (isTimeOfDay || usesDurationPicker) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
             )
         }
         return dialog
@@ -165,6 +177,23 @@ class NumberDialog : AppCompatDialogFragment() {
             getString(R.string.time_of_day_pick)
         } else {
             formatTime(requireContext(), h ?: 0, m ?: 0)
+        }
+    }
+
+    /** Shows the chosen duration as h:mm on the picker button; a day without a value reads 0:00. */
+    private fun renderDuration() {
+        val h = view.hours.text.toString().toIntOrNull()
+        val m = view.minutes.text.toString().toIntOrNull()
+        view.timeValueBtn.text = DurationFormat.format((h ?: 0) * 60.0 + (m ?: 0))
+    }
+
+    private fun pickDuration() {
+        val h = view.hours.text.toString().toIntOrNull() ?: 0
+        val m = view.minutes.text.toString().toIntOrNull() ?: 0
+        DurationPickerDialog.show(requireContext(), h * 60 + m) { total ->
+            view.hours.setText((total / 60).toString())
+            view.minutes.setText((total % 60).toString())
+            renderDuration()
         }
     }
 
