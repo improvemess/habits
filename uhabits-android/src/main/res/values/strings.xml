@@ -553,6 +553,11 @@
     <string name="share_invite_hint">The link works once and expires on %1$s. Anyone who has it can follow this habit, so send it only to the friend you mean.</string>
     <string name="share_send_link">Send link</string>
     <string name="share_invite_message">Follow my habit \"%1$s\" in Loop Habit Tracker: %2$s</string>
+    <string name="share_with_mcp">Share with Claude / MCP</string>
+    <string name="share_mcp_hint">Opens your MCP server in the browser to add this habit. Each invite shares this one habit only and works once.</string>
+    <string name="share_mcp_not_configured">Set the address of your MCP server in the settings first.</string>
+    <string name="share_mcp_open_settings">Open settings</string>
+    <string name="share_mcp_no_browser">No browser found to open the MCP server.</string>
     <string name="share_friends">Friends</string>
     <string name="share_no_friends">No friend has joined yet.</string>
     <string name="share_unnamed_friend">Unnamed friend</string>
@@ -585,6 +590,10 @@
     <string name="pref_sharing_server_summary">%1$s\nUsed for new shares; existing shares keep their server.</string>
     <string name="pref_sharing_server_invalid">This is not a valid server address. Use https://, e.g. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">The sharing server is reachable (uhabits-server %1$s).</string>
+    <string name="pref_mcp_server">MCP server (Claude)</string>
+    <string name="pref_mcp_server_summary">%1$s\nUsed by \"Share with Claude / MCP\" on the share screen.</string>
+    <string name="pref_mcp_server_summary_empty">Not set. Address of a remote MCP server for \"Share with Claude / MCP\" on the share screen.</string>
+    <string name="pref_mcp_server_invalid">This is not a valid server address. Use https://, e.g. https://mcp.example.com</string>
     <string name="friends">Friends</string>
     <string name="friends_empty">No friend shares a habit with you yet. When someone sends you an invite link, open it, or copy it and choose \"Accept invite\" here.</string>
     <string name="friends_loading">Loading a habit from %1$s…</string>

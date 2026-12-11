@@ -161,6 +161,14 @@
                 app:iconSpaceReserved="false"
                 android:singleLine="true" />
 
+        <EditTextPreference
+                android:key="pref_mcp_server"
+                android:defaultValue=""
+                android:inputType="textUri"
+                android:title="@string/pref_mcp_server"
+                app:iconSpaceReserved="false"
+                android:singleLine="true" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

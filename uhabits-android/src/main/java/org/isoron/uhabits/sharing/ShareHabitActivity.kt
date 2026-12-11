@@ -18,11 +18,13 @@
  */
 package org.isoron.uhabits.sharing
 
+import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
@@ -44,13 +46,16 @@ import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
+import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.sharing.InviteLink
+import org.isoron.uhabits.core.sharing.McpShares
 import org.isoron.uhabits.core.sharing.Reader
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.Share
 import org.isoron.uhabits.core.sharing.SharedHistory
 import org.isoron.uhabits.core.sharing.SharingApiException
+import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.databinding.ShareHabitBinding
 import org.isoron.uhabits.utils.applyBottomInset
@@ -100,7 +105,7 @@ class ShareHabitActivity : AppCompatActivity() {
             theme = appTheme
         )
         accentColor = appTheme.color(habit.color).toInt()
-        listOf(binding.shareButton, binding.inviteButton, binding.sendLinkButton, binding.stopButton)
+        listOf(binding.shareButton, binding.inviteButton, binding.mcpButton, binding.sendLinkButton, binding.stopButton)
             .forEach { colorButton(it) }
         val radioTint = ColorStateList.valueOf(accentColor)
         binding.historyToday.buttonTintList = radioTint
@@ -112,6 +117,7 @@ class ShareHabitActivity : AppCompatActivity() {
         binding.newShareServer.text = getString(R.string.share_server, sharingHost(server))
         binding.shareButton.setOnClickListener { onShare(server) }
         binding.inviteButton.setOnClickListener { onInvite() }
+        binding.mcpButton.setOnClickListener { onShareWithMcp() }
         binding.stopButton.setOnClickListener { onStopSharing() }
 
         share = service.sharesOf(habit).firstOrNull()
@@ -160,6 +166,39 @@ class ShareHabitActivity : AppCompatActivity() {
     private fun onInvite() {
         val current = share ?: return
         busy(current.serverUrl) { showInvite(service.createInvite(current)) }
+    }
+
+    /**
+     * Creates an invite (one habit) and opens `<mcp-url>/shares/add#<invite-url>` in the
+     * browser (#320). The invite URL contains the share key: it is never logged or shown.
+     */
+    private fun onShareWithMcp() {
+        val current = share ?: return
+        val mcpUrl = (application as HabitsApplication).component.preferences.mcpServerUrl
+        if (SharingServers.normalize(mcpUrl, allowInsecure = BuildConfig.DEBUG) == null) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.share_with_mcp)
+                .setMessage(R.string.share_mcp_not_configured)
+                .setPositiveButton(R.string.share_mcp_open_settings) { _, _ ->
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                }
+                .setNegativeButton(R.string.no, null)
+                .show()
+            return
+        }
+        busy(current.serverUrl) {
+            val link = service.createInvite(current)
+            val url = McpShares.addShareUrl(mcpUrl, link.url, allowInsecure = BuildConfig.DEBUG)
+            if (url == null) {
+                showStatus(getString(R.string.pref_mcp_server_invalid))
+            } else {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: ActivityNotFoundException) {
+                    showStatus(getString(R.string.share_mcp_no_browser))
+                }
+            }
+        }
     }
 
     private fun showInvite(link: InviteLink) {

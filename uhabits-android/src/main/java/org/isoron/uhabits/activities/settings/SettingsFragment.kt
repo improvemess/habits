@@ -117,6 +117,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         setResultOnPreferenceClick("importData", RESULT_IMPORT_DATA)
         setupSharingServerPreference()
+        setupMcpServerPreference()
         setResultOnPreferenceClick("exportCSV", RESULT_EXPORT_CSV)
         setResultOnPreferenceClick("exportDB", RESULT_EXPORT_DB)
         setResultOnPreferenceClick("repairDB", RESULT_REPAIR_DB)
@@ -244,6 +245,26 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
             pref.text = url
             pref.summary = summary(url)
             checkSharingServer(url)
+            false
+        }
+    }
+
+    /** The MCP server for "Share with Claude / MCP" (#320); empty clears it. */
+    private fun setupMcpServerPreference() {
+        val pref = findPreference(Preferences.MCP_SERVER_KEY) as EditTextPreference? ?: return
+        fun summary(url: String?) =
+            if (url.isNullOrBlank()) getString(R.string.pref_mcp_server_summary_empty) else getString(R.string.pref_mcp_server_summary, url)
+        pref.summary = summary(pref.text)
+        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, value ->
+            val input = (value as String).trim()
+            val url = if (input.isEmpty()) "" else SharingServers.normalize(input, allowInsecure = BuildConfig.DEBUG)
+            if (url == null) {
+                Toast.makeText(requireContext(), R.string.pref_mcp_server_invalid, Toast.LENGTH_LONG).show()
+                return@OnPreferenceChangeListener false
+            }
+            // Store the normalized form, e.g. without a trailing slash.
+            pref.text = url
+            pref.summary = summary(url)
             false
         }
     }
