@@ -103,6 +103,13 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_save_time_of_day", value)
         }
 
+    /** Id of the habit list that is shown on the main screen (see #290). */
+    open var selectedListId: Long
+        get() = storage.getLong("pref_selected_list", 1L)
+        set(value) {
+            storage.putLong("pref_selected_list", value)
+        }
+
     open var showArchived: Boolean
         get() = storage.getBoolean("pref_show_archived", false)
         set(showArchived) {

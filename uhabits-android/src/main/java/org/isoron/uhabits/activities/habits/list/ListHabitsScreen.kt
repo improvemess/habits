@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.BridgedUnit
 import org.isoron.uhabits.core.models.CheatDayNotices
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
@@ -133,11 +134,24 @@ class ListHabitsScreen(
 
     val activity = (context as AppCompatActivity)
     private var cheatDayNotice: AlertDialog? = null
+    private val listSwitcher by lazy {
+        HabitListSwitcher(activity, allHabits, preferences) { onListChanged() }
+    }
+
+    /** Applies the selected list to the filter and the title and reloads the habits. */
+    fun onListChanged() {
+        val list = listSwitcher.current()
+        adapter.filter?.let { adapter.setFilter(it.copy(listId = list?.id)) }
+        activity.supportActionBar?.title = (list?.name ?: activity.getString(R.string.main_activity_title)) + " ▾"
+        refresh()
+    }
 
     fun onAttached() {
         commandRunner.addListener(this)
         midnightTimer.addListener(this)
         rootView.value.onLoadedDaysChanged = { refresh() }
+        rootView.value.tbar.setOnClickListener { listSwitcher.show() }
+        onListChanged()
     }
 
     fun onDetached() {
@@ -358,6 +372,12 @@ class ListHabitsScreen(
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
+
+    override fun showMoveToListDialog(
+        lists: List<HabitCollection>,
+        current: Long?,
+        onPicked: (listId: Long?, newName: String?) -> Unit
+    ) = listSwitcher.showMove(lists, current, onPicked)
 
     override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
         val fm = (context as AppCompatActivity).supportFragmentManager

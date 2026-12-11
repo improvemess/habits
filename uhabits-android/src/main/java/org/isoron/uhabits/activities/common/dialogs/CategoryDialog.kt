@@ -51,7 +51,7 @@ class CategoryDialog : AppCompatDialogFragment() {
             addView(input)
         }
         val title = TextView(context).apply {
-            text = context.getString(R.string.categorize)
+            text = arguments?.getString(ARG_TITLE) ?: context.getString(R.string.categorize)
             textSize = 18f
             setPadding(pad, pad, pad, 0)
         }
@@ -85,5 +85,6 @@ class CategoryDialog : AppCompatDialogFragment() {
 
     companion object {
         private const val ARG_CATEGORY = "category"
+        const val ARG_TITLE = "title"
     }
 }

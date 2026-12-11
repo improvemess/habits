@@ -102,6 +102,12 @@ class ListHabitsMenuBehavior(
         screen.refresh()
     }
 
+    /** Shows the habits of the list [listId] and remembers it for the next start. */
+    fun onSelectList(listId: Long) {
+        preferences.selectedListId = listId
+        updateAdapterFilter()
+    }
+
     fun onToggleNightMode() {
         themeSwitcher.toggleNightMode()
         screen.applyTheme()
@@ -116,7 +122,8 @@ class ListHabitsMenuBehavior(
             HabitMatcher(
                 isArchivedAllowed = showArchived,
                 isCompletedAllowed = showCompleted,
-                searchQuery = searchQuery
+                searchQuery = searchQuery,
+                listId = preferences.selectedListId
             )
         )
         screen.refresh()

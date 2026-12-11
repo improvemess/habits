@@ -91,6 +91,7 @@ class LoopDBImporter(
         }
 
         importCategoryList(db)
+        importCollectionList(db)
         val habitDataList = loadHabits(db)
         for (habitData in habitDataList) {
             var habit = habitList.getByUUID(habitData.uuid)
@@ -127,6 +128,7 @@ class LoopDBImporter(
             }
             importPauses(db, habitData.id, habit)
             importCategories(db, habitData.id, habit)
+            importCollection(db, habitData.id, habit)
             habit.recompute()
         }
         habitList.resort()
@@ -200,6 +202,29 @@ class LoopDBImporter(
         ) { stmt -> names.add(stmt.getText(0)) }
         val imported = names.mapNotNull { habitList.categories.getOrCreate(it) }
         habit.categories = imported
+        habitList.update(listOf(habit))
+    }
+
+    /** Creates the lists of the backup that do not exist yet, so that empty lists survive too. */
+    private fun importCollectionList(db: Database) {
+        db.query("SELECT name FROM habit_lists ORDER BY position, id") { stmt ->
+            habitList.collections.getOrCreate(stmt.getText(0))
+        }
+    }
+
+    /**
+     * Puts [habit] in the list of the backup. Lists are matched by name and created when they
+     * do not exist yet. Backups from before lists existed have none; their habits are filed in
+     * the list the migration of the backup file puts them in, which is the default one.
+     */
+    private fun importCollection(db: Database, backupHabitId: Long?, habit: Habit) {
+        if (backupHabitId == null) return
+        val name = db.querySingle(
+            "SELECT l.name FROM Habits h JOIN habit_lists l ON l.id = h.list_id WHERE h.id = ?",
+            backupHabitId.toString()
+        ) { it.getText(0) }
+        val collection = name?.let { habitList.collections.getOrCreate(it) } ?: return
+        habit.listId = collection.id!!
         habitList.update(listOf(habit))
     }
 

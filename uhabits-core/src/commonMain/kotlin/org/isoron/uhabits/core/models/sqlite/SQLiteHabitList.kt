@@ -22,12 +22,14 @@ import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.Synchronized
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.database.CategoryRepository
+import org.isoron.uhabits.core.database.HabitCollectionRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.HabitType
@@ -53,6 +55,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
     private val repository: HabitRepository = (modelFactory as SQLModelFactory).habitRepository
     private val categoryRepository: CategoryRepository = (modelFactory as SQLModelFactory).categoryRepository
     override val categories: SQLiteCategoryList = SQLiteCategoryList(categoryRepository)
+    private val collectionRepository: HabitCollectionRepository = (modelFactory as SQLModelFactory).habitCollectionRepository
+    override val collections: SQLiteHabitCollectionList = SQLiteHabitCollectionList(collectionRepository)
     private val list: MemoryHabitList = MemoryHabitList(categories)
     private var loaded = false
 
@@ -62,12 +66,14 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         list.removeAll()
         val records = repository.findAll()
         val links = categoryRepository.findLinks()
+        val listIds = collectionRepository.findAssignments()
         var shouldRebuildOrder = false
         for ((expectedPosition, rec) in records.withIndex()) {
             if (rec.position != expectedPosition) shouldRebuildOrder = true
             val h = modelFactory.buildHabit()
             copyTo(rec, h)
             h.categories = (links[h.id] ?: emptyList()).mapNotNull { categories.getById(it) }
+            h.listId = listIds[h.id] ?: HabitCollection.DEFAULT_ID
             (h.originalEntries as SQLiteEntryList).habitId = h.id
             (h.pauses as SQLitePauseList).habitId = h.id
             list.add(h)
@@ -84,6 +90,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         val id = repository.insert(data)
         habit.id = id
         saveCategories(habit)
+        collectionRepository.setList(id, habit.listId)
         (habit.originalEntries as SQLiteEntryList).habitId = id
         (habit.pauses as SQLitePauseList).habitId = id
         list.add(habit)
@@ -256,6 +263,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             val data = copyFrom(h)
             repository.update(data)
             saveCategories(h)
+            collectionRepository.setList(h.id!!, h.listId)
         }
         observable.notifyListeners()
     }
@@ -276,6 +284,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
     @Synchronized
     fun reload() {
         categories.reload()
+        collections.reload()
         loaded = false
     }
 

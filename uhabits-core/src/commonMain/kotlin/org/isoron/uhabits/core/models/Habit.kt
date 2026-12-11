@@ -27,6 +27,8 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 data class Habit(
     var categories: List<Category> = emptyList(),
+    /** Id of the [HabitCollection] this habit is shown in (see #290). */
+    var listId: Long = HabitCollection.DEFAULT_ID,
     var color: PaletteColor = PaletteColor(8),
     var description: String = "",
     var frequency: Frequency = Frequency.DAILY,
@@ -505,6 +507,7 @@ data class Habit(
 
     fun copyFrom(other: Habit) {
         this.categories = other.categories
+        this.listId = other.listId
         this.color = other.color
         this.description = other.description
         this.frequency = other.frequency
@@ -541,6 +544,7 @@ data class Habit(
         if (other !is Habit) return false
 
         if (categories != other.categories) return false
+        if (listId != other.listId) return false
         if (color != other.color) return false
         if (description != other.description) return false
         if (frequency != other.frequency) return false
@@ -576,6 +580,7 @@ data class Habit(
 
     override fun hashCode(): Int {
         var result = categories.hashCode()
+        result = 31 * result + listId.hashCode()
         result = 31 * result + color.hashCode()
         result = 31 * result + description.hashCode()
         result = 31 * result + frequency.hashCode()

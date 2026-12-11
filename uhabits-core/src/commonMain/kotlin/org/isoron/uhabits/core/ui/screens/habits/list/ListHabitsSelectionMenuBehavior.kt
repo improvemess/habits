@@ -22,10 +22,12 @@ import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
 import org.isoron.uhabits.core.commands.ChangeHabitCategoryCommand
 import org.isoron.uhabits.core.commands.ChangeHabitColorCommand
+import org.isoron.uhabits.core.commands.ChangeHabitListCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.commands.UnarchiveHabitsCommand
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
@@ -64,6 +66,19 @@ class ListHabitsSelectionMenuBehavior(
             commandRunner.run(ChangeHabitCategoryCommand(habitList, selected, listOfNotNull(habitList.categories.getOrCreate(name))))
             adapter.clearSelection()
         }
+    }
+
+    /** Moves the selected habits to the list [listId], or to a new list called [newName]. */
+    fun onMoveToList(listId: Long?, newName: String?) {
+        val target = if (listId != null) habitList.collections.getById(listId) else newName?.let { habitList.collections.getOrCreate(it) }
+        if (target == null) return
+        commandRunner.run(ChangeHabitListCommand(habitList, adapter.getSelected(), target.id!!))
+        adapter.clearSelection()
+    }
+
+    fun onChooseListToMoveTo() {
+        val current = adapter.getSelected().map { it.listId }.distinct().singleOrNull()
+        screen.showMoveToListDialog(habitList.collections.getAll(), current, ::onMoveToList)
     }
 
     fun onChangeColor() {
@@ -117,5 +132,12 @@ class ListHabitsSelectionMenuBehavior(
         fun showEditHabitsScreen(selected: List<Habit>)
 
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+
+        /** Lets the user pick one of [lists] or name a new one; [current] is the list all selected habits are in, if any. */
+        fun showMoveToListDialog(
+            lists: List<HabitCollection>,
+            current: Long?,
+            onPicked: (listId: Long?, newName: String?) -> Unit
+        )
     }
 }
