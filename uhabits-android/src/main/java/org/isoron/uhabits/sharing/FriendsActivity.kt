@@ -22,12 +22,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.util.Log
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -62,8 +62,8 @@ import org.isoron.uhabits.core.sharing.FriendsError
 import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.GrantInbox
-import org.isoron.uhabits.core.sharing.IncomingGrant
 import org.isoron.uhabits.core.sharing.InboxSync
+import org.isoron.uhabits.core.sharing.IncomingGrant
 import org.isoron.uhabits.core.sharing.InviteLinks
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SuspiciousGrant
