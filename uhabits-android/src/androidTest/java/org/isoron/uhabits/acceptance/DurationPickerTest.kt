@@ -51,7 +51,7 @@ class DurationPickerTest : BaseUserInterfaceTest() {
         launchApp()
         verifyShowsScreen(LIST_HABITS)
 
-        Espresso.onView(todayButtonOf("Reading")).perform(ViewActions.click())
+        Espresso.onView(todayButtonOf("Reading")).perform(ViewActions.longClick())
         // A day without an entry reads 0:00 in the dialog
         Espresso.onView(ViewMatchers.withId(R.id.timeValueBtn))
             .check(ViewAssertions.matches(ViewMatchers.withText("0:00")))
