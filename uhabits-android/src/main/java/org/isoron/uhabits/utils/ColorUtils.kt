@@ -63,3 +63,55 @@ object ColorUtils {
         return (fl + f2).toInt() and 0xff shl channel
     }
 }
+
+/**
+ * Colors for content that is drawn on a habit-colored row (WCAG 2.x contrast, see #310).
+ * [primary] is black or white, whichever contrasts more with the background (at least 4.58:1 for any color);
+ * [text] and [graphic] are faded toward the background, but still meet 4.5:1 (text) and 3:1 (graphics).
+ */
+class OnColor(val background: Int) {
+    val primary: Int = if (contrast(WHITE, background) >= contrast(BLACK, background)) WHITE else BLACK
+    val text: Int = faded(4.5)
+    val graphic: Int = faded(3.0)
+
+    /** Ripple and the ring track: the primary color, translucent. */
+    val overlay: Int = (0x33 shl 24) or (primary and 0xFFFFFF)
+
+    private fun faded(minContrast: Double): Int {
+        var best = primary
+        var t = 0.0
+        while (t <= 1.0) {
+            val candidate = mix(background, primary, t)
+            if (contrast(candidate, background) >= minContrast) best = candidate else break
+            t += 0.05
+        }
+        return best or OPAQUE
+    }
+
+    /** [amount] of [a] and the rest of [b], channel by channel. */
+    private fun mix(a: Int, b: Int, amount: Double): Int {
+        fun channel(shift: Int) = (((a shr shift and 0xFF) * amount + (b shr shift and 0xFF) * (1 - amount)).toInt() and 0xFF) shl shift
+        return OPAQUE or channel(16) or channel(8) or channel(0)
+    }
+
+    companion object {
+        private const val OPAQUE = -0x1000000
+        private const val WHITE = -0x1
+        private const val BLACK = OPAQUE
+
+        private fun luminance(color: Int): Double {
+            fun linear(shift: Int): Double {
+                val c = (color shr shift and 0xFF) / 255.0
+                return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+        }
+
+        /** WCAG 2.x contrast ratio, from 1 to 21. */
+        fun contrast(foreground: Int, background: Int): Double {
+            val a = luminance(foreground) + 0.05
+            val b = luminance(background) + 0.05
+            return maxOf(a, b) / minOf(a, b)
+        }
+    }
+}

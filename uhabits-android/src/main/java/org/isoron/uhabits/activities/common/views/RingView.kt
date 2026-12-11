@@ -97,6 +97,12 @@ class RingView : View {
         invalidate()
     }
 
+    /** The unfilled part of the ring, used as is (no further transparency). */
+    fun setInactiveColor(color: Int?) {
+        inactiveColor = color ?: setAlpha(StyledResources(context).getColor(R.attr.contrast100), 0.15f)
+        invalidate()
+    }
+
     fun setColor(color: Int) {
         this.color = color
         invalidate()

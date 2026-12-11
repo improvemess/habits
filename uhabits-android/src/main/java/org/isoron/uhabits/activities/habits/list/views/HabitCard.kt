@@ -53,6 +53,7 @@ import org.isoron.uhabits.activities.common.views.shortRes
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils
+import org.isoron.uhabits.utils.OnColor
 import org.isoron.uhabits.utils.currentTheme
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.dp
@@ -109,6 +110,8 @@ class HabitCardView(
     /** Called when the "+" of a category row is tapped. It is a separate tap target, so it never reaches the row itself. */
     var onAddClick: () -> Unit = {}
 
+    private var rowFill = 0
+    private var onColor: OnColor? = null
     private var dataOffset = 0
     private var state: HabitCardViewState? = null
 
@@ -117,7 +120,12 @@ class HabitCardView(
     fun setState(newState: HabitCardViewState) {
         state = newState
         val r = newState.record
-        val c = getActiveColor(r)
+        // A habit fills its whole row with its color; everything on it is black or white, whichever contrasts more (see #310)
+        val rowColor = if (newState.category == null && !r.archived) currentTheme().color(r.color).toInt() else 0
+        val on = if (rowColor != 0) OnColor(rowColor) else null
+        rowFill = rowColor
+        onColor = on
+        val c = on?.primary ?: getActiveColor(r)
         label.apply {
             text = r.name
             setTextColor(c)
@@ -131,6 +139,8 @@ class HabitCardView(
             setPercentage(r.score.toFloat())
             setPrecision(1.0f / 16)
             setColor(c)
+            setInactiveColor(on?.graphic)
+            setBackgroundColor(if (rowColor != 0) rowColor else sres.getColor(R.attr.cardBgColor))
             visibility = when {
                 !r.streakDisplay.showsRing(newState.showStreak) -> View.GONE
                 !r.hasTarget -> View.INVISIBLE
@@ -139,6 +149,7 @@ class HabitCardView(
         }
         streakFlame.apply {
             color = c
+            inactiveColor = on?.text
             isArchived = r.archived
             streak = r.streak
             unitLabel = context.getString(r.streakUnit.shortRes)
@@ -158,7 +169,7 @@ class HabitCardView(
             true -> View.VISIBLE
             false -> View.GONE
         }
-        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation, r.bridged))
+        checkmarkPanel.setState(CheckmarkPanelState(r.checkmarks, c, r.notes, newState.buttonCount, r.isNegative, r.zz, r.beforeCreation, r.bridged, rowColor))
         numberPanel.setState(
             NumberPanelState(
                 r.checkmarks.map { it / 1000.0 },
@@ -173,9 +184,11 @@ class HabitCardView(
                 r.isDuration,
                 r.bridged,
                 r.isTimeOfDay,
-                r.proposal
+                r.proposal,
+                rowColor
             )
         )
+        columnsDivider.setBackgroundColor(on?.graphic ?: sres.getColor(R.attr.contrast40))
         applyCategory(newState.category, r)
         applyNameColumn(newState.category != null)
         applyShape(newState.shape)
@@ -460,6 +473,7 @@ class HabitCardView(
         val bottom = if (shape == RowShape.SINGLE || shape == RowShape.BOTTOM) radius else 0f
         val corners = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
         val fillColor = when {
+            rowFill != 0 -> rowFill
             isSelected -> sres.getColor(R.attr.highlightedBackgroundColor)
             state?.category != null -> sres.getColor(R.attr.editorLine)
             else -> sres.getColor(R.attr.editorCard)
@@ -467,13 +481,13 @@ class HabitCardView(
         val fill = GradientDrawable().apply {
             cornerRadii = corners
             setColor(fillColor)
-            if (isSelected) setStroke(dp(2f).toInt(), sres.getColor(R.attr.contrast60))
+            if (isSelected) setStroke(dp(if (rowFill != 0) 3f else 2f).toInt(), onColor?.primary ?: sres.getColor(R.attr.contrast60))
         }
         val mask = GradientDrawable().apply {
             cornerRadii = corners
             setColor(0xFFFFFFFF.toInt())
         }
-        innerFrame.background = RippleDrawable(ColorStateList.valueOf(sres.getColor(R.attr.contrast20)), fill, mask)
+        innerFrame.background = RippleDrawable(ColorStateList.valueOf(onColor?.overlay ?: sres.getColor(R.attr.contrast20)), fill, mask)
     }
 
     companion object {

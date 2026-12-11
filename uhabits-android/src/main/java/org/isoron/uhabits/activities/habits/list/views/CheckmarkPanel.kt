@@ -36,7 +36,8 @@ data class CheckmarkPanelState(
     val isNegative: Boolean = false,
     val zz: List<ZzState> = emptyList(),
     val beforeCreation: List<Boolean> = emptyList(),
-    val bridged: List<Boolean> = emptyList()
+    val bridged: List<Boolean> = emptyList(),
+    val background: Int = 0
 )
 
 class CheckmarkPanelView(
@@ -97,7 +98,8 @@ class CheckmarkPanelView(
                     state.isNegative,
                     state.zz.getOrElse(index + dataOffset) { ZzState.NONE },
                     state.beforeCreation.getOrElse(index + dataOffset) { false },
-                    state.bridged.getOrElse(index + dataOffset) { false }
+                    state.bridged.getOrElse(index + dataOffset) { false },
+                    state.background
                 )
             )
             button.onToggle = { value, notes -> onToggle(date, value, notes) }

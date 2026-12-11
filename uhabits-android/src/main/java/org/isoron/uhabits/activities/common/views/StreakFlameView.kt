@@ -83,6 +83,15 @@ class StreakFlameView : View {
             }
         }
 
+    /** Color of the flame before today is done; null for the gray of the theme (on a habit-colored row it is a faded black or white, see #310). */
+    var inactiveColor: Int? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     var isArchived: Boolean = false
         set(value) {
             if (field != value) {
@@ -159,7 +168,7 @@ class StreakFlameView : View {
         val displayColor = when {
             isArchived -> sres.getColor(R.attr.contrast60)
             isActive -> color
-            else -> sres.getColor(R.attr.contrast40)
+            else -> inactiveColor ?: sres.getColor(R.attr.contrast40)
         }
 
         pFlame.color = displayColor

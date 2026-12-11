@@ -41,6 +41,7 @@ import org.isoron.uhabits.core.models.Entry.Companion.YES_MANUAL
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.inject.ActivityContext
+import org.isoron.uhabits.utils.OnColor
 import org.isoron.uhabits.utils.drawNotesIndicator
 import org.isoron.uhabits.utils.drawZz
 import org.isoron.uhabits.utils.getFontAwesome
@@ -57,7 +58,9 @@ data class CheckmarkButtonState(
     /** The day lies before the habit was created; only there a tap can reset the day (see #70). */
     val beforeCreation: Boolean = false,
     /** A missed day that a cheat day bridged: shown with the outlined check, like a covered day (see #180). */
-    val bridged: Boolean = false
+    val bridged: Boolean = false,
+    /** The habit color the row is filled with (see #310); 0 for the normal card. Symbols are then drawn in black or white. */
+    val background: Int = 0
 )
 
 /**
@@ -143,9 +146,19 @@ class CheckmarkButtonView(
 
     private inner class Drawer {
         private val rect = RectF()
-        private val bgColor = sres.getColor(R.attr.cardBgColor)
-        private val lowContrastColor = sres.getColor(R.attr.contrast40)
-        private val mediumContrastColor = sres.getColor(R.attr.contrast60)
+        private val themeBgColor = sres.getColor(R.attr.cardBgColor)
+        private val themeLowContrastColor = sres.getColor(R.attr.contrast40)
+        private val themeMediumContrastColor = sres.getColor(R.attr.contrast60)
+        private var onColor: OnColor? = null
+        private val bgColor get() = if (state.background != 0) state.background else themeBgColor
+        private val lowContrastColor get() = colored()?.graphic ?: themeLowContrastColor
+        private val mediumContrastColor get() = colored()?.text ?: themeMediumContrastColor
+
+        private fun colored(): OnColor? {
+            if (state.background == 0) return null
+            if (onColor?.background != state.background) onColor = OnColor(state.background)
+            return onColor
+        }
         private val pNotesIndicator = Paint()
 
         private val paint = TextPaint().apply {
@@ -165,7 +178,7 @@ class CheckmarkButtonView(
                 else -> when (state.value) {
                     YES_MANUAL, YES_AUTO, SKIP -> state.color
                     NO -> {
-                        if (state.isNegative) {
+                        if (state.isNegative && state.background == 0) {
                             NEGATIVE_RED
                         } else if (state.beforeCreation) {
                             mediumContrastColor

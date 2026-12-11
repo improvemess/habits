@@ -36,6 +36,7 @@ import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.ZzState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils.getDimension
+import org.isoron.uhabits.utils.OnColor
 import org.isoron.uhabits.utils.dim
 import org.isoron.uhabits.utils.drawNotesIndicator
 import org.isoron.uhabits.utils.drawZz
@@ -60,7 +61,9 @@ data class NumberButtonState(
     /** A time of day: an empty day shows a dash instead of 0 (see #165). */
     val isTimeOfDay: Boolean = false,
     /** Last value before today, shown in gray on a day without entry (see #220). */
-    val proposal: Double? = null
+    val proposal: Double? = null,
+    /** The habit color the row is filled with (see #310); 0 for the normal card. */
+    val background: Int = 0
 )
 
 private val BOLD_TYPEFACE = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -136,8 +139,18 @@ class NumberButtonView(
         private val em: Float
         private val rect: RectF = RectF()
 
-        private val lowContrast: Int
-        private val mediumContrast: Int
+        private val themeLowContrast: Int
+        private val themeMediumContrast: Int
+        private var onColor: OnColor? = null
+        private val lowContrast get() = colored()?.graphic ?: themeLowContrast
+        private val mediumContrast get() = colored()?.text ?: themeMediumContrast
+
+        private fun colored(): OnColor? {
+            val background = this@NumberButtonView.state.background
+            if (background == 0) return null
+            if (onColor?.background != background) onColor = OnColor(background)
+            return onColor
+        }
 
         private val pNotesIndicator = Paint()
 
@@ -163,8 +176,8 @@ class NumberButtonView(
 
         init {
             em = pNumber.measureText("m")
-            lowContrast = sres.getColor(R.attr.contrast40)
-            mediumContrast = sres.getColor(R.attr.contrast60)
+            themeLowContrast = sres.getColor(R.attr.contrast40)
+            themeMediumContrast = sres.getColor(R.attr.contrast60)
         }
 
         /** The outlined check of a day that a cheat day bridged, like in the checkmark button (see #180). */
@@ -182,7 +195,7 @@ class NumberButtonView(
             rect.set(0f, 0f, width.toFloat(), height.toFloat())
             rect.offset(0f, 0.5f * em)
             canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
-            paint.color = sres.getColor(R.attr.cardBgColor)
+            paint.color = if (state.background != 0) state.background else sres.getColor(R.attr.cardBgColor)
             paint.style = Paint.Style.FILL
             canvas.drawText(check, rect.centerX(), rect.centerY(), paint)
             drawNotesIndicator(
@@ -213,7 +226,7 @@ class NumberButtonView(
             val activeColor = when {
                 isZz -> if (state.zz == ZzState.STREAK) state.color else lowContrast
                 isProposal -> lowContrast
-                state.isNegative && !state.completed && state.value > 0.0 -> NEGATIVE_RED
+                state.isNegative && !state.completed && state.value > 0.0 -> if (state.background != 0) mediumContrast else NEGATIVE_RED
                 state.recordOnly && state.value > 0.0 -> state.color
                 state.completed -> state.color
                 // A day without entry and an entry reset to 0 look the same
