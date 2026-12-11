@@ -18,20 +18,12 @@
  */
 package org.isoron.uhabits.core.sharing
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
-import java.net.URI
 import java.net.URLEncoder
-import java.net.UnknownHostException
 import java.time.Instant
-import javax.net.ssl.SSLException
 
 /**
  * [SharingApi] over HTTP(S) with [HttpURLConnection], for the JVM and Android.
@@ -43,6 +35,7 @@ class HttpSharingApi(
 ) : SharingApi {
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val client = HttpJsonClient(connectTimeoutMillis, readTimeoutMillis)
 
     private companion object {
         const val DISCOVERY_PATH = "/.well-known/improvemess-habits-server"
@@ -60,7 +53,7 @@ class HttpSharingApi(
             request(serverUrl, "GET", LEGACY_DISCOVERY_PATH)
         }
         val info = decode(serverUrl) { json.decodeFromString(Discovery.serializer(), response) }
-        return ServerInfo(info.apiVersions, info.version)
+        return ServerInfo(info.apiVersions, info.version, info.features)
     }
 
     override suspend fun createShare(serverUrl: String, deviceToken: String, meta: String): String {
@@ -182,70 +175,18 @@ class HttpSharingApi(
         request(serverUrl, "POST", "/api/v1/heartbeat", token = deviceToken)
     }
 
-    /** Sends the request and returns the response body; throws on anything but 2xx. */
     private suspend fun request(
         serverUrl: String,
         method: String,
         path: String,
         token: String? = null,
         body: String? = null
-    ): String = withContext(Dispatchers.IO) {
-        val url = try {
-            URI(serverUrl.trimEnd('/') + path).toURL()
-        } catch (e: Exception) {
-            throw SharingApiException(null, "Invalid server URL", e, Kind.INVALID_URL)
-        }
-        val connection = try {
-            url.openConnection() as HttpURLConnection
-        } catch (e: IOException) {
-            throw SharingApiException(null, "Cannot connect to ${url.host}", e, kindOf(e))
-        }
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = connectTimeoutMillis
-            connection.readTimeout = readTimeoutMillis
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "application/json")
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            if (body != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connection.outputStream.use { it.write(body.encodeToByteArray()) }
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.use { it.readBytes().decodeToString() } ?: ""
-            if (status !in 200..299) {
-                throw SharingApiException(status, "$method $path: $status ${errorMessage(text)}")
-            }
-            text
-        } catch (e: IOException) {
-            throw SharingApiException(null, "$method $path failed: ${e.message}", e, kindOf(e))
-        } catch (e: SecurityException) {
-            // E.g. network access denied to the app.
-            throw SharingApiException(null, "$method $path failed: ${e.message}", e, Kind.CONNECTION)
-        } finally {
-            connection.disconnect()
-        }
-    }
+    ): String = client.request(serverUrl, method, path, token, body)
 
     private inline fun <T> decode(serverUrl: String, block: () -> T): T = try {
         block()
     } catch (e: IllegalArgumentException) {
         throw SharingApiException(null, "Unexpected response from $serverUrl", e, Kind.INVALID_RESPONSE)
-    }
-
-    private fun kindOf(e: IOException): Kind = when (e) {
-        is UnknownHostException -> Kind.DNS
-        is SSLException -> Kind.TLS
-        is SocketTimeoutException -> Kind.TIMEOUT
-        else -> Kind.CONNECTION
-    }
-
-    private fun errorMessage(body: String): String = try {
-        json.decodeFromString(Error.serializer(), body).error
-    } catch (e: IllegalArgumentException) {
-        ""
     }
 
     private fun parseDate(s: String): LocalDate {
@@ -275,7 +216,11 @@ class HttpSharingApi(
     private data class Entries(val entries: List<Entry>)
 
     @Serializable
-    private data class Discovery(val apiVersions: List<String>, val version: String = "")
+    private data class Discovery(
+        val apiVersions: List<String>,
+        val version: String = "",
+        val features: List<String> = emptyList()
+    )
 
     @Serializable
     private data class CreatedShare(val shareId: String)
@@ -305,7 +250,4 @@ class HttpSharingApi(
         val entries: List<ReadEntryResponse> = emptyList(),
         val revision: Long
     )
-
-    @Serializable
-    private data class Error(val error: String = "")
 }

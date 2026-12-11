@@ -337,6 +337,8 @@ class ListHabitsScreen(
             SharedPreferencesDeviceIdStorage.FILE_NAME,
             SharedPreferencesDeviceTokenStore.FILE_NAME
         ).forEach { activity.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
+        // The device identity for link-less sharing (its keys; habits-server lets the identity expire).
+        (activity.applicationContext as? HabitsApplication)?.component?.identityService?.deleteIdentity()
         // Reminder alarms of deleted habits are ignored by ReminderReceiver; remove shown notifications.
         activity.getSystemService(NotificationManager::class.java)?.cancelAll()
         (activity.applicationContext as? HabitsApplication)?.component?.widgetUpdater?.updateWidgets()
