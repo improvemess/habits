@@ -128,6 +128,10 @@
     <string name="time_at_latest">Spätestens</string>
     <string name="time_at_earliest">Frühestens</string>
     <string name="time_of_day_pick">Uhrzeit wählen</string>
+    <string name="timer_start">Timer starten</string>
+    <string name="timer_stop">Timer stoppen</string>
+    <string name="timer_channel">Timer</string>
+    <string name="timer_running">Timer läuft</string>
     <string name="amounts_logged">Erfasste Mengen</string>
     <string name="amount_without_time">ohne Uhrzeit</string>
     <string name="amount_row">%1$s · %2$s</string>

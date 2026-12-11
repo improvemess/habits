@@ -19,7 +19,9 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.HabitTimer
 import org.isoron.uhabits.databinding.CheckmarkPopupBinding
+import org.isoron.uhabits.timer.HabitTimerController
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.getCenter
@@ -42,6 +44,7 @@ class NumberDialog : AppCompatDialogFragment() {
     private lateinit var timeRow: TimeOfDayRow
     private var isDuration = false
     private var isTimeOfDay = false
+    private var tick: Runnable = Runnable {}
 
     /** A duration is chosen with the duration picker; a time of day, which is a duration too, with the time picker. */
     private val usesDurationPicker get() = isDuration && !isTimeOfDay
@@ -135,6 +138,7 @@ class NumberDialog : AppCompatDialogFragment() {
             focused.requestFocus()
             focused.setSelection(focused.length())
         }
+        setupTimer()
         val dialog = Dialog(requireContext())
         dialog.setContentView(view.root)
         dialog.window?.apply {
@@ -148,6 +152,7 @@ class NumberDialog : AppCompatDialogFragment() {
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
+        view.timerBtn.removeCallbacks(tick)
 
         if (!dismissedViaSaveAction) {
             val currentNotes = view.notes.text.toString().trim()
@@ -168,6 +173,34 @@ class NumberDialog : AppCompatDialogFragment() {
         val amounts = values.indices.map { Amount(values[it], times[it].takeIf { t -> t >= 0 }) }
         view.amountsList.accentColor = requireArguments().getInt("color")
         view.amountsList.setAmounts(amounts, requireArguments().getString("unit").orEmpty())
+    }
+
+    /**
+     * A timer for a duration habit: "Start timer", or "Stop timer" with the running time (see #24).
+     * Starting or stopping closes the dialog; stopping adds the elapsed time to today's value.
+     */
+    private fun setupTimer() {
+        val habitId = requireArguments().getLong("timerHabitId", -1)
+        if (habitId < 0 || !usesDurationPicker) return
+        val controller = HabitTimerController(requireContext())
+        view.timerBtn.visibility = View.VISIBLE
+        view.timerBtn.setOnClickListener {
+            if (controller.runningTimer(habitId) != null) controller.stop(habitId) else controller.start(habitId)
+            dismissedViaSaveAction = true
+            dismissAllowingStateLoss()
+        }
+        tick = object : Runnable {
+            override fun run() {
+                val timer = controller.runningTimer(habitId)
+                view.timerBtn.text = if (timer == null) {
+                    getString(R.string.timer_start)
+                } else {
+                    getString(R.string.timer_stop) + " · " + HabitTimer.formatElapsed(timer.elapsedMillis(System.currentTimeMillis()))
+                }
+                view.timerBtn.postDelayed(this, 1000)
+            }
+        }
+        tick.run()
     }
 
     /** Shows the chosen time on the time button, or asks for it while there is none. */
