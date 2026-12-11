@@ -97,7 +97,7 @@ class LinkLessSharingVectorsTest {
             assertEquals(case.str("display"), FriendCrypto.displayFingerprint(case.str("canonical")))
             assertEquals(case.str("canonical"), FriendCrypto.parseFingerprint(case.str("display")))
         }
-        val first = root.obj("fingerprint").array("cases")[0]
+        val first = root.obj("fingerprint").array("cases")[1] // the recipient, as in the generator
         val swapped = FriendCrypto.fingerprintOfEncoded(first.str("ed25519PublicKey"), first.str("x25519PublicKey"))
         assertEquals(root.obj("fingerprint").str("swappedKeyOrderCanonical"), swapped)
     }

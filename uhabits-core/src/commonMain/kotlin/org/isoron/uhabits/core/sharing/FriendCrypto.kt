@@ -47,7 +47,7 @@ object FriendCrypto {
     private const val GROUP_MODULUS = 100_000L
     private const val FINGERPRINT_LENGTH = FINGERPRINT_GROUPS * 5
     private val CANONICAL_FINGERPRINT = Regex("^[0-9]{$FINGERPRINT_LENGTH}$")
-    private val SERVER_URL = Regex("^(https?)://([^/?#\\s]+)((?:/[^?#\\s]*)?)$")
+    private val SERVER_URL = Regex("^(https?)://([^/?#\\s]+)((?:/[^?#\\s]*)?)$", RegexOption.IGNORE_CASE)
 
     /** Base64url without padding, the encoding of keys, signatures and grants. */
     private val BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
