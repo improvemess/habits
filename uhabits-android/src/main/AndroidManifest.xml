@@ -177,10 +177,17 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="improvemess-habits" android:host="invite" />
+            </intent-filter>
+            <!-- Invite landing pages of servers from before the rename to Improvemess Habits. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="uhabits" android:host="invite" />
             </intent-filter>
             <!-- Links of the default server; open the app directly once the server serves
-                 assetlinks.json (uhabits-server#10). -->
+                 assetlinks.json (habits-server#10). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

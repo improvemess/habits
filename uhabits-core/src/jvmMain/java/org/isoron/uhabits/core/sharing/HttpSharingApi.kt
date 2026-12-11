@@ -35,7 +35,7 @@ import javax.net.ssl.SSLException
 
 /**
  * [SharingApi] over HTTP(S) with [HttpURLConnection], for the JVM and Android.
- * Talks to uhabits-server API v1 (see its `/docs`).
+ * Talks to habits-server API v1 (see its `/docs`).
  */
 class HttpSharingApi(
     private val connectTimeoutMillis: Int = 15_000,
@@ -44,8 +44,21 @@ class HttpSharingApi(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private companion object {
+        const val DISCOVERY_PATH = "/.well-known/improvemess-habits-server"
+
+        /** Discovery path of servers from before the rename to Improvemess Habits. */
+        const val LEGACY_DISCOVERY_PATH = "/.well-known/uhabits-server"
+    }
+
     override suspend fun discover(serverUrl: String): ServerInfo {
-        val response = request(serverUrl, "GET", "/.well-known/uhabits-server")
+        val response = try {
+            request(serverUrl, "GET", DISCOVERY_PATH)
+        } catch (e: SharingApiException) {
+            if (e.status != 404) throw e
+            // Servers from before the rename to Improvemess Habits only know the old path.
+            request(serverUrl, "GET", LEGACY_DISCOVERY_PATH)
+        }
         val info = decode(serverUrl) { json.decodeFromString(Discovery.serializer(), response) }
         return ServerInfo(info.apiVersions, info.version)
     }

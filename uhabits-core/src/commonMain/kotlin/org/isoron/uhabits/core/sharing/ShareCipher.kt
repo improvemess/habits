@@ -28,20 +28,29 @@ import org.isoron.platform.utils.secureRandomBytes
  * associated data, so that the server cannot move a payload to another share,
  * or an entry to another date, without decryption failing.
  */
-class ShareContext private constructor(internal val value: String) {
+class ShareContext private constructor(
+    /** Associated data with the current prefix. */
+    internal val value: String,
+    /** Associated data with the prefix of versions before the rename to Improvemess Habits. */
+    internal val legacyValue: String
+) {
     override fun equals(other: Any?) = other is ShareContext && other.value == value
     override fun hashCode() = value.hashCode()
     override fun toString() = "ShareContext($value)"
 
     companion object {
-        private const val PREFIX = "uhabits-share:v1"
+        private const val PREFIX = "improvemess-habits-share:v1"
+        private const val LEGACY_PREFIX = "uhabits-share:v1"
 
         /** The habit's metadata (name, color, frequency, …) of share [shareId]. */
-        fun metadata(shareId: String) = ShareContext("$PREFIX:meta:$shareId")
+        fun metadata(shareId: String) =
+            ShareContext("$PREFIX:meta:$shareId", "$LEGACY_PREFIX:meta:$shareId")
 
         /** The entry of share [shareId] on [date]. */
-        fun entry(shareId: String, date: LocalDate) =
-            ShareContext("$PREFIX:entry:$shareId:${date.toCSVString()}")
+        fun entry(shareId: String, date: LocalDate): ShareContext {
+            val suffix = "entry:$shareId:${date.toCSVString()}"
+            return ShareContext("$PREFIX:$suffix", "$LEGACY_PREFIX:$suffix")
+        }
     }
 }
 
@@ -54,6 +63,12 @@ class ShareDecryptionException(message: String, cause: Throwable? = null) : Exce
  * Format of a sealed payload, a string safe for JSON and URLs:
  * `v1.` + Base64url(12-byte random nonce ‖ AES-256-GCM ciphertext with 16-byte tag).
  * The version prefix lets the format change later without breaking old data.
+ *
+ * The associated data of a payload started with `uhabits-share:v1` before the
+ * rename to Improvemess Habits and now starts with `improvemess-habits-share:v1`.
+ * [open] accepts both. [seal] still writes the legacy form, so that friends on
+ * app versions that only know it can keep reading; it switches to the new
+ * prefix in a later release (improvemess/habits#318).
  */
 object ShareCipher {
     private const val VERSION_PREFIX = "v1."
@@ -61,7 +76,7 @@ object ShareCipher {
 
     suspend fun seal(key: ShareKey, plaintext: ByteArray, context: ShareContext): String {
         val nonce = secureRandomBytes(NONCE_BYTES)
-        val ciphertext = AesGcm.encrypt(key.toByteArray(), nonce, plaintext, context.aad())
+        val ciphertext = AesGcm.encrypt(key.toByteArray(), nonce, plaintext, context.sealAad())
         return VERSION_PREFIX + ShareKey.BASE64.encode(nonce + ciphertext)
     }
 
@@ -82,9 +97,13 @@ object ShareCipher {
         val nonce = bytes.copyOfRange(0, NONCE_BYTES)
         val ciphertext = bytes.copyOfRange(NONCE_BYTES, bytes.size)
         return try {
-            AesGcm.decrypt(key.toByteArray(), nonce, ciphertext, context.aad())
-        } catch (e: AesGcmException) {
-            throw ShareDecryptionException("Wrong key, wrong context or tampered payload", e)
+            AesGcm.decrypt(key.toByteArray(), nonce, ciphertext, context.value.encodeToByteArray())
+        } catch (_: AesGcmException) {
+            try {
+                AesGcm.decrypt(key.toByteArray(), nonce, ciphertext, context.legacyValue.encodeToByteArray())
+            } catch (e: AesGcmException) {
+                throw ShareDecryptionException("Wrong key, wrong context or tampered payload", e)
+            }
         }
     }
 
@@ -96,5 +115,6 @@ object ShareCipher {
 
     private const val TAG_BYTES = 16
 
-    private fun ShareContext.aad(): ByteArray = value.encodeToByteArray()
+    /** The associated data new payloads are sealed with: still the legacy prefix, see above. */
+    private fun ShareContext.sealAad(): ByteArray = legacyValue.encodeToByteArray()
 }

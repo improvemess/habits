@@ -55,6 +55,12 @@ class InviteLinksTest {
     }
 
     @Test
+    fun testImprovemessHabitsSchemeLink() {
+        val link = "improvemess-habits://invite?server=https%3A%2F%2Fexample.com%2Fhabits&code=c1&k=$keyText&v=1"
+        assertEquals(InviteLinkData("https://example.com/habits", "c1", key), InviteLinks.parse(link))
+    }
+
+    @Test
     fun testRejectsInvalidLinks() {
         assertNull(InviteLinks.parse(""))
         assertNull(InviteLinks.parse("https://h.example/invite/c1"))
@@ -63,5 +69,6 @@ class InviteLinksTest {
         assertNull(InviteLinks.parse("https://h.example/invite/c1#k=$keyText&v=2"))
         assertNull(InviteLinks.parse("uhabits://invite?code=c1&k=$keyText&v=1"))
         assertNull(InviteLinks.parse("uhabits://invite?server=ftp%3A%2F%2Fh&code=c1&k=$keyText&v=1"))
+        assertNull(InviteLinks.parse("improvemess-habits://invite?code=c1&k=$keyText&v=1"))
     }
 }

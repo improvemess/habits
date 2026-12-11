@@ -26,17 +26,21 @@ data class InviteLinkData(val serverUrl: String, val code: String, val key: Shar
  *
  * - `https://<server>/invite/<code>#k=<key>&v=1`, as created by the owner's app
  *   ([SharingService.createInvite]);
- * - `uhabits://invite?server=<server>&code=<code>&k=<key>&v=1`, as opened by
- *   the server's invite landing page.
+ * - `improvemess-habits://invite?server=<server>&code=<code>&k=<key>&v=1`, as
+ *   opened by the server's invite landing page. Servers that predate the rename
+ *   to Improvemess Habits still produce `uhabits://invite?…`; both are read.
  *
  * The link may be surrounded by other text, e.g. a pasted chat message.
  */
 object InviteLinks {
-    const val SCHEME = "uhabits"
+    const val SCHEME = "improvemess-habits"
+
+    /** Scheme of invite links from servers that predate the rename to Improvemess Habits. */
+    const val LEGACY_SCHEME = "uhabits"
     private const val VERSION = "1"
 
     private val HTTP_LINK = Regex("""https?://[^\s#]+/invite/([A-Za-z0-9_-]+)#(\S+)""")
-    private val APP_LINK = Regex("""uhabits://invite\?(\S+)""")
+    private val APP_LINK = Regex("""(?:improvemess-habits|uhabits)://invite\?(\S+)""")
 
     /** Returns the invite in [text], or null if there is no valid invite link. */
     fun parse(text: String): InviteLinkData? {
@@ -68,7 +72,7 @@ object InviteLinks {
             if (name.isEmpty()) null else name to decode(part.substringAfter('='))
         }.toMap()
 
-    /** Percent-decoding for the parameters of `uhabits://` links. */
+    /** Percent-decoding for the parameters of `improvemess-habits://` and `uhabits://` links. */
     private fun decode(value: String): String {
         val bytes = mutableListOf<Byte>()
         var i = 0
