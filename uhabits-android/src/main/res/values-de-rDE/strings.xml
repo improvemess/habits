@@ -20,6 +20,16 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="app_name">Improvemess Habits</string>
     <string name="main_activity_title">Gewohnheiten</string>
+    <string name="list_new">Neue Liste</string>
+    <string name="list_rename">Liste umbenennen</string>
+    <string name="list_delete">Liste löschen</string>
+    <string name="list_name">Name der Liste</string>
+    <string name="list_move_to">In Liste verschieben</string>
+    <string name="list_delete_title">&quot;%s&quot; löschen?</string>
+    <string name="list_delete_move_to">Gewohnheiten nach &quot;%s&quot; verschieben</string>
+    <string name="list_delete_habits">Gewohnheiten ebenfalls löschen</string>
+    <string name="list_last_cannot_delete">Die letzte Liste kann nicht gelöscht werden</string>
+    <string name="list_name_taken">Eine Liste mit diesem Namen gibt es schon</string>
     <string name="action_settings">Einstellungen</string>
     <string name="edit">Bearbeiten</string>
     <string name="delete">Löschen</string>

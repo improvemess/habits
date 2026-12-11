@@ -23,9 +23,12 @@ data class HabitMatcher(
     val isReminderRequired: Boolean = false,
     val isCompletedAllowed: Boolean = true,
     val isEnteredAllowed: Boolean = true,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    /** Only habits of this list, or null for all lists (see #290). */
+    val listId: Long? = null
 ) {
     fun matches(habit: Habit): Boolean {
+        if (listId != null && habit.listId != listId) return false
         if (!isArchivedAllowed && habit.isArchived) return false
         if (isReminderRequired && !habit.hasReminder()) return false
         if (!isCompletedAllowed && habit.isCompletedToday()) return false

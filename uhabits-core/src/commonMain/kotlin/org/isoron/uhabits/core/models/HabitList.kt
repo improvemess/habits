@@ -30,6 +30,9 @@ abstract class HabitList : Iterable<Habit> {
     /** All categories habits can be filed under (see #196). */
     abstract val categories: CategoryList
 
+    /** The named lists the habits are distributed over (see #290). */
+    open val collections: HabitCollectionList = HabitCollectionList()
+
     open var filter: HabitMatcher = HabitMatcher(isArchivedAllowed = true)
         internal set
 

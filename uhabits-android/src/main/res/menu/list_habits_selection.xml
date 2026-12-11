@@ -42,6 +42,11 @@
         app:showAsAction="never"/>
 
     <item
+        android:id="@+id/action_move_to_list"
+        android:title="@string/list_move_to"
+        app:showAsAction="never"/>
+
+    <item
         android:id="@+id/action_categorize"
         android:title="@string/categorize"
         app:showAsAction="never"/>
