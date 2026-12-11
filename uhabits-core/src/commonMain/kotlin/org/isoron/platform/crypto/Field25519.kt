@@ -27,8 +27,11 @@ package org.isoron.platform.crypto
  */
 internal object Field25519 {
     val ZERO: LongArray get() = LongArray(16)
-    val ONE: LongArray get() = longArrayOf(1)
-    val CONSTANT_121665 = longArrayOf(0xDB41, 1)
+    val ONE: LongArray get() = LongArray(16).also { it[0] = 1 }
+    val CONSTANT_121665 = LongArray(16).also {
+        it[0] = 0xDB41
+        it[1] = 1
+    }
 
     val D = longArrayOf(
         0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141, 0x0a4d, 0x0070,
