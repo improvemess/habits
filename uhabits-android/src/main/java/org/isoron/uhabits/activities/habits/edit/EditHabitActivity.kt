@@ -743,7 +743,7 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     private fun populateCategories() {
-        binding.categoryPicker.text = if (categoryNames.isEmpty()) getString(R.string.none) else categoryNames.joinToString(", ")
+        binding.categoryPicker.text = if (categoryNames.isEmpty()) getString(R.string.category_none) else categoryNames.joinToString(", ")
     }
 
     /** Existing categories of the list, plus chosen ones that are not saved yet. */
