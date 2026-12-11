@@ -48,6 +48,9 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.sharing.FriendCrypto
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.InviteLink
 import org.isoron.uhabits.core.sharing.McpShares
 import org.isoron.uhabits.core.sharing.Reader
@@ -105,7 +108,7 @@ class ShareHabitActivity : AppCompatActivity() {
             theme = appTheme
         )
         accentColor = appTheme.color(habit.color).toInt()
-        listOf(binding.shareButton, binding.inviteButton, binding.mcpButton, binding.sendLinkButton, binding.stopButton)
+        listOf(binding.shareButton, binding.friendButton, binding.inviteButton, binding.mcpButton, binding.sendLinkButton, binding.stopButton)
             .forEach { colorButton(it) }
         val radioTint = ColorStateList.valueOf(accentColor)
         binding.historyToday.buttonTintList = radioTint
@@ -116,6 +119,7 @@ class ShareHabitActivity : AppCompatActivity() {
         val server = component.preferences.sharingServerUrl
         binding.newShareServer.text = getString(R.string.share_server, sharingHost(server))
         binding.shareButton.setOnClickListener { onShare(server) }
+        binding.friendButton.setOnClickListener { onShareWithFriend() }
         binding.inviteButton.setOnClickListener { onInvite() }
         binding.mcpButton.setOnClickListener { onShareWithMcp() }
         binding.stopButton.setOnClickListener { onStopSharing() }
@@ -161,6 +165,49 @@ class ShareHabitActivity : AppCompatActivity() {
                 serverCheckMessage(check, server)?.let { showStatus(it) }
             }
         }
+    }
+
+    /** Seals the share key to a friend's device and uploads it, instead of sending an invite link (#326). */
+    private fun onShareWithFriend() {
+        val current = share ?: return
+        val component = (application as HabitsApplication).component
+        val server = FriendCrypto.canonicalServerUrl(current.serverUrl)
+        val friends = component.friendConnections.pins().filter {
+            it.state == FriendPin.State.PINNED && it.friendshipId != null && it.serverUrl == server
+        }
+        if (friends.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.share_with_friend)
+                .setMessage(R.string.share_friend_none)
+                .setPositiveButton(R.string.friend_connections) { _, _ ->
+                    startActivity(Intent(this, FriendConnectionsActivity::class.java))
+                }
+                .setNegativeButton(R.string.no, null)
+                .show()
+            return
+        }
+        val names = friends.map { it.displayName?.takeIf { name -> name.isNotBlank() } ?: getString(R.string.fc_unnamed) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.share_friend_pick_title)
+            .setItems(names.toTypedArray()) { _, index -> confirmShareWithFriend(current, friends[index], names[index]) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun confirmShareWithFriend(current: Share, friend: FriendPin, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_friend_confirm_title, name))
+            .setMessage(R.string.share_friend_confirm)
+            .setPositiveButton(R.string.share_friend_confirm_button) { _, _ ->
+                busy(current.serverUrl) {
+                    val sent = (application as HabitsApplication).component.grantService.shareWithFriend(current, friend)
+                    var message = getString(R.string.share_friend_done, name, sent.grants.size)
+                    if (sent.skippedDevices > 0) message += "\n" + getString(R.string.share_friend_skipped, sent.skippedDevices)
+                    showStatus(message)
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
     }
 
     private fun onInvite() {
@@ -290,7 +337,13 @@ class ShareHabitActivity : AppCompatActivity() {
                 block()
             } catch (e: SharingApiException) {
                 Log.w("ShareHabitActivity", "Sharing request failed", e)
-                showStatus(sharingErrorMessage(e, server))
+                showStatus(friendsErrorMessage(e.friendsError) ?: sharingErrorMessage(e, server))
+            } catch (e: FriendsException) {
+                showStatus(friendsErrorMessage(e.error) ?: e.message ?: e.error.code)
+            } catch (e: IllegalArgumentException) {
+                // E.g. the friend lives on another server than the share.
+                Log.w("ShareHabitActivity", "Cannot share with this friend", e)
+                showStatus(getString(R.string.share_friend_other_server))
             } finally {
                 binding.progress.visibility = View.GONE
             }

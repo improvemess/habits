@@ -45,6 +45,8 @@ import org.isoron.uhabits.core.sharing.FriendsApi
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.FriendsTransport
 import org.isoron.uhabits.core.sharing.FriendshipsApi
+import org.isoron.uhabits.core.sharing.GrantService
+import org.isoron.uhabits.core.sharing.GrantsApi
 import org.isoron.uhabits.core.sharing.HttpFriendsApi
 import org.isoron.uhabits.core.sharing.HttpSharingApi
 import org.isoron.uhabits.core.sharing.IdentityKeyStorage
@@ -99,6 +101,7 @@ abstract class HabitsApplicationComponent(
     abstract val genericImporter: GenericImporter
     abstract val habitList: HabitList
     abstract val friendConnections: FriendConnections
+    abstract val grantService: GrantService
     abstract val identityService: IdentityService
     abstract val intentFactory: IntentFactory
     abstract val intentParser: IntentParser
@@ -185,6 +188,10 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
+    open fun grantsApi(api: HttpFriendsApi): GrantsApi = api
+
+    @AppScope
+    @Provides
     open fun friendPinStore(store: SharedPreferencesFriendPins): FriendPinStore = store
 
     @AppScope
@@ -210,6 +217,23 @@ abstract class HabitsApplicationComponent(
         api: FriendshipsApi,
         pins: FriendPinStore
     ): FriendConnections = FriendConnections(identity, api, pins) { System.currentTimeMillis() }
+
+    @AppScope
+    @Provides
+    open fun grantService(
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        grants: GrantsApi,
+        sharingApi: SharingApi,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity
+    ): GrantService = GrantService(
+        identity,
+        friendships,
+        grants,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity)
+    )
 
     @AppScope
     @Provides
