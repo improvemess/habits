@@ -662,6 +662,9 @@
     <string name="fc_repin">Verify and pin the new key</string>
     <string name="fc_repin_title">Pin the new key?</string>
     <string name="fc_repin_message">Only do this after you compared the new fingerprint with your friend in person. Otherwise somebody else may be pretending to be your friend.</string>
+    <string name="fc_is_mcp">This friend is an MCP server (for example Claude)</string>
+    <string name="fc_mcp_explanation">An MCP server can read the habits you share with it while it processes a request of its user. Share only what you want it to see, and remove the friend to stop.</string>
+    <string name="fc_mcp_suffix">MCP server - %1$s</string>
     <string name="fc_unpinned">Not verified on this device</string>
     <string name="fc_unpinned_message">This friendship was made on another device or without verification. Compare the fingerprint with your friend and pin it.</string>
     <string name="fc_pin">Pin key</string>

@@ -38,7 +38,14 @@ data class FriendPin(
     /** Null until the friendship exists. */
     val friendshipId: String?,
     /** The user compared the fingerprint with the friend in person. */
-    val verified: Boolean
+    val verified: Boolean,
+    /**
+     * The friend is an MCP server (an AI assistant such as Claude acting as a
+     * friend). It can read the habits shared with it while a request of its
+     * user is processed, so the app says so. Chosen by the user; a friends link
+     * hosted by another server than habits-server only suggests it.
+     */
+    val mcp: Boolean = false
 ) {
     enum class State(val value: String) {
         /** A request was sent; the issuer's keys are pinned for now and dropped if the request fails. */
@@ -47,6 +54,27 @@ data class FriendPin(
 
         companion object {
             fun of(value: String): State = entries.firstOrNull { it.value == value } ?: PINNED
+        }
+    }
+}
+
+/** What to do with keys seen for a person, given the pin this device has for them (section 5.5 of the spec). */
+enum class PinDecision {
+    /** No pin yet: pin after the user compared the fingerprint. */
+    NEW,
+
+    /** The pinned keys are the keys seen. */
+    SAME,
+
+    /** Other keys than the pinned ones: never accepted silently. */
+    CHANGED;
+
+    companion object {
+        /** [fingerprint] is the canonical fingerprint computed from the keys that were seen. */
+        fun of(existing: FriendPin?, fingerprint: String): PinDecision = when {
+            existing == null -> NEW
+            existing.fingerprint == fingerprint -> SAME
+            else -> CHANGED
         }
     }
 }

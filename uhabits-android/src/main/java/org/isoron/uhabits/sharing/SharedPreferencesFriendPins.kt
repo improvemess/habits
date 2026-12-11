@@ -80,6 +80,7 @@ class SharedPreferencesFriendPins(
         .put("state", pin.state.value)
         .put("friendship", pin.friendshipId ?: JSONObject.NULL)
         .put("verified", pin.verified)
+        .put("mcp", pin.mcp)
         .toString()
 
     private fun decode(text: String): FriendPin? = try {
@@ -94,7 +95,8 @@ class SharedPreferencesFriendPins(
             pinnedAt = json.getLong("pinnedAt"),
             state = FriendPin.State.of(json.getString("state")),
             friendshipId = if (json.isNull("friendship")) null else json.getString("friendship"),
-            verified = json.getBoolean("verified")
+            verified = json.getBoolean("verified"),
+            mcp = json.optBoolean("mcp", false)
         )
     } catch (e: JSONException) {
         null

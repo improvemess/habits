@@ -143,6 +143,21 @@ class FriendConnectionsActivity : AppCompatActivity() {
             setText(friends.ownDisplayName ?: "")
         }
         render()
+        if (savedInstanceState == null) handleLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    /** A friends link opened from the browser, a QR code or a messenger: always asks before anything is sent. */
+    private fun handleLink(intent: Intent?) {
+        if (intent == null) return
+        val link = intent.data?.toString() ?: return
+        intent.data = null
+        onLinkText(link)
     }
 
     override fun onResume() {
@@ -224,7 +239,12 @@ class FriendConnectionsActivity : AppCompatActivity() {
         }
     }
 
-    private fun entryStatus(entry: FriendEntry): String = when (entry.status) {
+    private fun entryStatus(entry: FriendEntry): String {
+        val description = statusOf(entry)
+        return if (entry.pin.mcp) getString(R.string.fc_mcp_suffix, description) else description
+    }
+
+    private fun statusOf(entry: FriendEntry): String = when (entry.status) {
         FriendEntry.Status.WAITING -> getString(R.string.fc_waiting, nameOf(entry.pin))
         FriendEntry.Status.KEY_CHANGED -> getString(R.string.fc_status_changed)
         FriendEntry.Status.ENDED -> getString(R.string.fc_status_ended)
@@ -341,7 +361,7 @@ class FriendConnectionsActivity : AppCompatActivity() {
             showStatus(getString(R.string.fc_server_invalid))
             return
         }
-        busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint)) }
+        busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.hostedBy)) }
     }
 
     private fun showCandidate(candidate: FriendCandidate) {
@@ -376,12 +396,18 @@ class FriendConnectionsActivity : AppCompatActivity() {
         view.addView(text(getString(if (candidate.matchesLink) R.string.fc_matches_link else R.string.fc_compare_by_hand)))
         val compared = CheckBox(this).apply { text = getString(R.string.fc_compared) }
         view.addView(compared)
+        val mcp = CheckBox(this).apply {
+            text = getString(R.string.fc_is_mcp)
+            isChecked = candidate.mcpSuggested
+        }
+        view.addView(mcp)
+        view.addView(text(getString(R.string.fc_mcp_explanation)))
         AlertDialog.Builder(this)
             .setTitle(R.string.fc_candidate_title)
             .setView(ScrollView(this).apply { addView(view) })
             .setPositiveButton(R.string.fc_send_request) { _, _ ->
                 busy(candidate.serverUrl) {
-                    friends.sendRequest(candidate, friends.ownDisplayName, compared.isChecked)
+                    friends.sendRequest(candidate, friends.ownDisplayName, compared.isChecked, mcp.isChecked)
                     Toast.makeText(
                         this,
                         getString(R.string.fc_request_sent, name ?: getString(R.string.fc_unnamed)),
@@ -489,14 +515,21 @@ class FriendConnectionsActivity : AppCompatActivity() {
             visibility = if (entry.status == FriendEntry.Status.ACTIVE) View.VISIBLE else View.GONE
         }
         view.addView(verified)
+        val mcp = CheckBox(this).apply {
+            text = getString(R.string.fc_is_mcp)
+            isChecked = pin.mcp
+        }
+        view.addView(mcp)
+        if (pin.mcp) view.addView(text(getString(R.string.fc_mcp_explanation)))
         val builder = AlertDialog.Builder(this)
             .setTitle(nameOf(pin))
             .setView(ScrollView(this).apply { addView(view) })
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 if (verified.isChecked != pin.verified && entry.status == FriendEntry.Status.ACTIVE) {
                     friends.setVerified(pin, verified.isChecked)
-                    refresh()
                 }
+                if (mcp.isChecked != pin.mcp) friends.setMcp(pin, mcp.isChecked)
+                refresh()
             }
             .setNegativeButton(R.string.fc_remove) { _, _ -> confirmRemove(pin) }
         val newFingerprint = entry.newFingerprint
