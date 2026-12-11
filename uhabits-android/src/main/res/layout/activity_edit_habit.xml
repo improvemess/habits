@@ -143,6 +143,7 @@
                     android:id="@+id/unitKindOuterBox"
                     style="@style/EditorRow">
                     <TextView
+                        android:id="@+id/unitKindLabel"
                         style="@style/EditorLabel"
                         android:text="@string/unit_kind" />
                     <TextView
