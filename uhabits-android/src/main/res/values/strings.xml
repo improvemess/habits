@@ -271,6 +271,7 @@
     <string name="score">Score</string>
     <string name="reminder_sound">Reminder sound</string>
     <string name="none">None</string>
+    <string name="category_none">None</string>
     <string name="filter">Filter</string>
     <string name="search">Search</string>
     <string name="hide_completed">Hide completed</string>

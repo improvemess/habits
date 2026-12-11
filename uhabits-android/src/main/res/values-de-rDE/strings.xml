@@ -254,7 +254,9 @@
     <string name="score">Wertung</string>
     <string name="reminder_sound">Erinnerungston</string>
     <string name="none">Keiner</string>
+    <string name="category_none">Keine</string>
     <string name="category">Kategorie</string>
+    <string name="more">Mehr anzeigen</string>
     <string name="category_new">Neue Kategorie</string>
     <string name="add_habit_to_category">Gewohnheit zu dieser Kategorie hinzufügen</string>
     <string name="rename_category">Umbenennen</string>
