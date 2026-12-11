@@ -39,9 +39,14 @@ import org.isoron.uhabits.core.reminders.ReminderScheduler
 import org.isoron.uhabits.core.sharing.DeviceIdentity
 import org.isoron.uhabits.core.sharing.DeviceTokenStore
 import org.isoron.uhabits.core.sharing.FriendStore
+import org.isoron.uhabits.core.sharing.FriendsApi
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.FriendsTransport
+import org.isoron.uhabits.core.sharing.HttpFriendsApi
 import org.isoron.uhabits.core.sharing.HttpSharingApi
+import org.isoron.uhabits.core.sharing.IdentityKeyStorage
+import org.isoron.uhabits.core.sharing.IdentityRegistrations
+import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ServerSessions
 import org.isoron.uhabits.core.sharing.ShareStore
@@ -63,9 +68,11 @@ import org.isoron.uhabits.io.AndroidLogging
 import org.isoron.uhabits.notifications.AndroidNotificationTray
 import org.isoron.uhabits.preferences.SharedPreferencesStorage
 import org.isoron.uhabits.receivers.ReminderController
+import org.isoron.uhabits.sharing.KeystoreIdentityKeyStorage
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
+import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -87,6 +94,7 @@ abstract class HabitsApplicationComponent(
     abstract val friendsTransport: FriendsTransport
     abstract val genericImporter: GenericImporter
     abstract val habitList: HabitList
+    abstract val identityService: IdentityService
     abstract val intentFactory: IntentFactory
     abstract val intentParser: IntentParser
     abstract val logging: Logging
@@ -157,6 +165,26 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun sharingApi(): SharingApi = HttpSharingApi()
+
+    @AppScope
+    @Provides
+    open fun friendsApi(): FriendsApi = HttpFriendsApi()
+
+    @AppScope
+    @Provides
+    open fun identityKeyStorage(storage: KeystoreIdentityKeyStorage): IdentityKeyStorage = storage
+
+    @AppScope
+    @Provides
+    open fun identityRegistrations(storage: SharedPreferencesIdentityRegistrations): IdentityRegistrations = storage
+
+    @AppScope
+    @Provides
+    open fun identityService(
+        keys: IdentityKeyStorage,
+        registrations: IdentityRegistrations,
+        api: FriendsApi
+    ): IdentityService = IdentityService(keys, registrations, api) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

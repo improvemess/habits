@@ -30,8 +30,19 @@ data class EntryUpload(
     val deviceId: String
 )
 
-/** What `/.well-known/uhabits-server` says about a server. */
-data class ServerInfo(val apiVersions: List<String>, val version: String)
+/**
+ * What `/.well-known/improvemess-habits-server` says about a server.
+ *
+ * @property features Optional features, e.g. [FEATURE_FRIENDS] (sharing with friends without a link).
+ *   Servers that predate them omit the list.
+ */
+data class ServerInfo(val apiVersions: List<String>, val version: String, val features: List<String> = emptyList()) {
+    val supportsFriends: Boolean get() = FEATURE_FRIENDS in features
+
+    companion object {
+        const val FEATURE_FRIENDS = "friends-v1"
+    }
+}
 
 /** An invite created by the server; [url] has no key yet (see [SharingService.createInvite]). */
 data class Invite(val code: String, val url: String, val expiresAt: String)
@@ -111,7 +122,9 @@ class SharingApiException(
     val status: Int?,
     message: String,
     cause: Throwable? = null,
-    val kind: Kind = if (status != null) Kind.HTTP else Kind.CONNECTION
+    val kind: Kind = if (status != null) Kind.HTTP else Kind.CONNECTION,
+    /** The machine-readable `code` of the server's error answer, if it sent one. */
+    val code: String? = null
 ) : Exception(message, cause) {
 
     enum class Kind {
@@ -150,6 +163,9 @@ class SharingApiException(
             repeat(MAX_CAUSES) { root = root.cause ?: return@repeat }
             return if (root === first) describe(first) else "${describe(first)} (caused by ${describe(root)})"
         }
+
+    /** [code] as a known [FriendsError], or null. */
+    val friendsError: FriendsError? get() = FriendsError.of(code)
 
     /** Worth trying again later: no connection, server error or rate limit. */
     val isTemporary: Boolean get() = status == null || status >= 500 || status == 429 || status == 408
