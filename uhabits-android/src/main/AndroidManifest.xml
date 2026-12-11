@@ -166,6 +166,15 @@
                 android:value="org.isoron.uhabits.activities.habits.list.ListHabitsActivity" />
         </activity>
 
+        <!-- Friends for link-less sharing: friend codes, requests, fingerprints (#325). -->
+        <activity
+            android:name=".sharing.FriendConnectionsActivity"
+            android:label="@string/friend_connections">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
         <!-- Invite links to follow a friend's habit (#35). -->
         <activity
             android:name=".sharing.AcceptInviteActivity"

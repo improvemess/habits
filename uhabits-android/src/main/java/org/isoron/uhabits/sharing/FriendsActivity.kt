@@ -125,6 +125,7 @@ class FriendsActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_ACCEPT, Menu.NONE, R.string.accept_invite)
+        menu.add(Menu.NONE, MENU_CONNECTIONS, Menu.NONE, R.string.friend_connections_manage)
         menu.add(Menu.NONE, MENU_REFRESH, Menu.NONE, R.string.refresh)
         return true
     }
@@ -132,6 +133,10 @@ class FriendsActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         MENU_ACCEPT -> {
             acceptFromClipboard()
+            true
+        }
+        MENU_CONNECTIONS -> {
+            startActivity(Intent(this, FriendConnectionsActivity::class.java))
             true
         }
         MENU_REFRESH -> {
@@ -243,6 +248,7 @@ class FriendsActivity : AppCompatActivity() {
     private companion object {
         const val MENU_ACCEPT = 1
         const val MENU_REFRESH = 2
+        const val MENU_CONNECTIONS = 3
         const val MAX_BUTTONS = 7
     }
 }
