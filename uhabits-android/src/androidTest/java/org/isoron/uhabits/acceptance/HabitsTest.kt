@@ -41,6 +41,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysTextInSequence
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
+import org.isoron.uhabits.acceptance.steps.DurationPickerSteps.pickDuration
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
@@ -208,10 +209,9 @@ class HabitsTest : BaseUserInterfaceTest() {
         typeName("Reading")
         clickText("Choose unit type")
         clickText("Duration (h:mm)")
-        Espresso.onView(ViewMatchers.withId(R.id.targetHours))
-            .perform(ViewActions.replaceText("1"))
-        Espresso.onView(ViewMatchers.withId(R.id.targetMinutes))
-            .perform(ViewActions.replaceText("30"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.targetDurationPicker))
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
+        pickDuration(1, 30)
         clickSave()
         verifyShowsScreen(LIST_HABITS)
 

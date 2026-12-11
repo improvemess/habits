@@ -246,7 +246,7 @@ class NumberButtonView(
                 }
 
                 else -> {
-                    label = if (state.isTimeOfDay) "–" else "0"
+                    label = if (state.isTimeOfDay) "–" else if (state.isDuration) DurationFormat.format(0.0) else "0"
                     typeface = BOLD_TYPEFACE
                     textSize = dim(R.dimen.smallTextSize)
                 }
