@@ -47,7 +47,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Home Assistant integration** (#8, #12, #38). Every change to an entry and to a habit (edit, archive, delete) produces an event for a pluggable transport. The Companion App transport broadcasts them to Home Assistant, and Home Assistant can set entries through a token-protected receiver. Disabled by default; the token is not part of backups.
 * **Sharing habits with friends** (#37, #39, #40, #42, #44, #99, #131). End-to-end encrypted (AES-256-GCM) sharing through a sharing server ([habits-server][server], see [Sharing server](#sharing-server)). Includes the owner and device identity, the plaintext format of shared data (notes and automatic check marks are never shared), an outbox with background sync via WorkManager and a weekly heartbeat. The sharing UI is still to come. The buttons of the share screen are borderless text buttons in the habit color, those of the invite dialog in the app's accent color; the invite dialog follows dark mode (#99). The up arrow of the share screen returns to the habit screen; it used to crash the app (#138). A database backup restored on a different install now keeps habits that were actively shared, instead of silently dropping the share (#231, fixes #229).
 * **Improvemess Habits naming in the sharing protocol** (#318, #319). The sharing server, the invite landing page and the libraries around them are now called Improvemess Habits. The app reads invite links with the new scheme `improvemess-habits://` as well as the old `uhabits://`, asks servers at `/.well-known/improvemess-habits-server` (and at the old path if a server does not know it yet), and opens shared data sealed with either prefix. New data is still sealed the old way for now, so friends on older versions can keep reading; that switches in a later release.
-* **Share with Claude / MCP** (#320). The share screen of a shared habit has a *Share with Claude / MCP* button. It creates an invite (one invite shares one habit, single use) and opens `<MCP server>/shares/add#<invite link>` in the browser, so nothing needs to be copied. The invite link, which contains the share key, sits in the URL fragment, which browsers never send to a server; the app does not log it. The MCP server address is set once under *Settings → Sharing with friends → MCP server (Claude)* (empty by default, `https` only, a trailing slash is dropped); without it the button asks you to set it. Strings: English and German. Export/Import: n/a (a new app setting, not part of the backup).
+* **Share with Claude / MCP** (#320). The share screen of a shared habit has a *Share with Claude / MCP* button. It creates an invite (one invite shares one habit, single use) and opens `<MCP server>/shares/add#<invite link>` in the browser, so nothing needs to be copied. The invite link, which contains the share key, sits in the URL fragment, which browsers never send to a server; the app does not log it. The MCP server address is set once under *Settings → Sharing with friends → MCP server (Claude)* (empty by default, `https` only, a trailing slash is dropped); without it the button asks you to set it. Strings: English and German. Export/Import: n/a (a new app setting, not part of the backup). The share screen explains what this means (#321): the MCP server can read the habit once it is added, and its operator can read it while a request is processed; links are single use and expire after 7 days; access is revoked with *Remove* in the friends list or *Stop sharing*.
 * **Network access and privacy** (#44). Upstream works fully offline and has no `INTERNET` permission. This fork requests it for sharing. As long as no habit is shared, nothing is sent over the network. The database backup now contains the owner secret and sharing keys, so treat it as confidential.
 * **Sharing error diagnostics** (#98). When sharing or accepting an invite fails, the app says why (the address cannot be resolved, no secure connection, timeout, unexpected answer, ...) instead of only "cannot be reached", with the technical cause below it (never any tokens). Saving the *Sharing server* setting checks the server (read-only, it creates nothing there) and shows whether it is reachable.
 * **Measurable habits** (#62, #64, #73). Days without an entry look the same as an entry reset to 0 (both gray). For measurable habits you want to quit, every day since the creation day counts as 0 (and as done) instead of showing a question mark, and the question mark is no longer offered in the entry dialogs from the creation day on. Days before the creation day stay unknown, and a question mark set there is never counted as done (#69). The editor no longer asks for *At least* / *At most*: habits to build are always "at least", habits to quit always "at most" (#73, closes #63). Existing habits to build that are stored as "at most" still show the choice, so they are not changed silently.
@@ -142,6 +142,23 @@ available, see its README), and friends may use different servers. The app
 uses `https://uhabits.oliverlorenz.com` by default; another server can be set
 under *Settings → Sharing server* (only `https` addresses). Existing shares keep
 the server they were created on.
+
+### Sharing a habit with an MCP server
+
+*Share with Claude / MCP* on the share screen lets an AI assistant such as
+Claude read a habit through a remote MCP server (set its address under
+*Settings → Sharing with friends → MCP server (Claude)*). Things to know:
+
+* An invite is **one habit**. To share several habits, use the button on each
+  habit's share screen.
+* The link is **single use** and **expires after 7 days**. It is opened in your
+  browser as `<MCP server>/shares/add#<invite link>`; the invite link, which
+  contains the share key, is in the URL fragment and never sent to a server.
+* Once added, the MCP server **can read the habit**. The MCP server acts like a
+  friend holding the key, so its operator can read the habit while a request is
+  processed. Share only with a server you trust.
+* To **revoke** access, remove the MCP server under *Friends* on the share
+  screen (*Remove*), or tap *Stop sharing* to end the share for everybody.
 
 ## Installing
 
