@@ -658,6 +658,7 @@ class EditHabitActivity : AppCompatActivity() {
     /** Marks the required fields with an asterisk; for a screen reader the label says "required" instead. */
     private fun updateRequiredMarks() {
         markRequired(binding.nameLabel, true)
+        markRequired(binding.unitKindLabel, habitType == HabitType.NUMERICAL)
         markRequired(binding.targetLabel, isTargetRequired())
         markRequired(binding.targetUpperLabel, isTargetUpperRequired())
     }

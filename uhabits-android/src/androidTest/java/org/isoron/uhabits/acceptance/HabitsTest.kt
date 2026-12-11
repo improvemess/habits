@@ -235,6 +235,9 @@ class HabitsTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker))
             .perform(ViewActions.scrollTo())
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.unit_kind_choose)))
+        // The label carries the asterisk of a required field (see #308)
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindLabel))
+            .check(ViewAssertions.matches(ViewMatchers.withText(org.hamcrest.Matchers.endsWith(" *"))))
         clickSave()
         // Still in the editor, with the error on the picker
         verifyShowsScreen(EDIT_HABIT)
