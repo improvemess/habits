@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.sharing
 
 import kotlinx.coroutines.test.runTest
+import org.isoron.platform.crypto.AesGcm
 import org.isoron.platform.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,6 +40,27 @@ class ShareCipherTest {
         assertEquals("{\"state\":\"YES\"}", ShareCipher.openText(key, sealed, entry))
         val sealedMeta = "v1.ZGVmZ2hpamtsbW5vBHqrAByHdm6h7dyaEYY_zLnAgVQHaHIkqJdQ"
         assertEquals("Laufen 🏃", ShareCipher.openText(key, sealedMeta, meta))
+    }
+
+    @Test
+    fun testOpensPayloadSealedWithNewPrefix() = runTest {
+        val nonce = ByteArray(12) { it.toByte() }
+        val aad = "improvemess-habits-share:v1:entry:share-1:2026-11-24".encodeToByteArray()
+        val ciphertext = AesGcm.encrypt(key.toByteArray(), nonce, "{\"state\":\"YES\"}".encodeToByteArray(), aad)
+        val sealed = "v1." + ShareKey.BASE64.encode(nonce + ciphertext)
+        assertEquals("{\"state\":\"YES\"}", ShareCipher.openText(key, sealed, entry))
+        assertFailsWith<ShareDecryptionException> { ShareCipher.open(key, sealed, meta) }
+    }
+
+    @Test
+    fun testSealsWithLegacyPrefixUntilFriendsHaveUpdated() = runTest {
+        val sealed = ShareCipher.sealText(key, "Laufen 🏃", meta)
+        val bytes = ShareKey.BASE64.decode(sealed.removePrefix("v1."))
+        val legacyAad = "uhabits-share:v1:meta:share-1".encodeToByteArray()
+        val nonce = bytes.copyOfRange(0, 12)
+        val ciphertext = bytes.copyOfRange(12, bytes.size)
+        val plaintext = AesGcm.decrypt(key.toByteArray(), nonce, ciphertext, legacyAad)
+        assertEquals("Laufen 🏃", plaintext.decodeToString())
     }
 
     @Test

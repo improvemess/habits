@@ -38,9 +38,10 @@ import org.isoron.uhabits.databinding.AcceptInviteBinding
 
 /**
  * Accepts an invite to follow a friend's habit (#35). Opened by an invite
- * link (`uhabits://invite?…` from the server's landing page, or the server's
- * `https://…/invite/…` link), by "Share to Loop" from a messenger, or from the
- * friends screen with a link from the clipboard.
+ * link (`improvemess-habits://invite?…`, or the legacy `uhabits://invite?…`,
+ * from the server's landing page, or the server's `https://…/invite/…` link),
+ * by "Share to Loop" from a messenger, or from the friends screen with a link
+ * from the clipboard.
  */
 class AcceptInviteActivity : AppCompatActivity() {
 
