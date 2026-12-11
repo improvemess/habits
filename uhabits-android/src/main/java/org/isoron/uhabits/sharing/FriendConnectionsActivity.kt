@@ -162,6 +162,8 @@ class FriendConnectionsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A friend can send grants as soon as there is a friendship, so poll the inbox from now on.
+        if (friends.pins().any { it.state == FriendPin.State.PINNED }) ShareSyncWork.schedulePeriodicFriendsSync(this)
         refresh()
     }
 

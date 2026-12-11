@@ -269,6 +269,44 @@ class HttpFriendsApiTest {
     }
 
     @Test
+    fun testListInbox() = runTest {
+        response = """{"items":[{"grantId":"g-1","friendshipId":"f-1","shareId":"s-1","keyRevision":2,"grant":"g1.x","senderIdentityId":"d-1","senderSignature":"sig","createdAt":"a","expiresAt":"b"}]}"""
+        assertEquals(
+            listOf(InboxItem("g-1", "f-1", "s-1", 2, "g1.x", "d-1", "sig", "a", "b")),
+            api.listInbox(url, "st_abc")
+        )
+        assertEquals("/api/v1/inbox", requests.single().path)
+        assertEquals("Bearer st_abc", requests.single().auth)
+    }
+
+    @Test
+    fun testRedeemGrantReturnsTheReaderToken() = runTest {
+        status = 201
+        response = """{"shareId":"s-1","readerId":"r-1","readerToken":"rt_abc","keyRevision":2,"status":"active"}"""
+        assertEquals(GrantRedemption("s-1", "r-1", "rt_abc", 2, "active"), api.redeemGrant(url, "st_abc", "g-1", "Bob"))
+        assertEquals("POST", requests.single().method)
+        assertEquals("/api/v1/inbox/g-1/redeem", requests.single().path)
+        assertEquals("""{"displayName":"Bob"}""", requests.single().body)
+    }
+
+    @Test
+    fun testRedeemGrantErrorCode() = runTest {
+        status = 409
+        response = """{"error":"stale","code":"key_rotated"}"""
+        val e = assertFailsWith<SharingApiException> { api.redeemGrant(url, "st_abc", "g-1", null) }
+        assertEquals(FriendsError.KEY_ROTATED, e.friendsError)
+    }
+
+    @Test
+    fun testDiscardGrant() = runTest {
+        status = 204
+        response = ""
+        api.discardGrant(url, "st_abc", "g-1")
+        assertEquals("DELETE", requests.single().method)
+        assertEquals("/api/v1/inbox/g-1", requests.single().path)
+    }
+
+    @Test
     fun testGrantErrorCodes() = runTest {
         status = 409
         response = """{"error":"stale","code":"key_revision_conflict"}"""

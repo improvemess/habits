@@ -63,26 +63,36 @@ object ShareSyncWork {
     }
 }
 
-/** Keeps friends' habits up to date: every 6 hours, and once right away. */
+/** Keeps friends' habits up to date and fetches new grants: every 6 hours, and once right away. */
 fun ShareSyncWork.scheduleFriendsSync(context: Context) {
-    val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-    val manager = WorkManager.getInstance(context)
-    manager.enqueueUniquePeriodicWork(
-        "friends-sync",
-        ExistingPeriodicWorkPolicy.KEEP,
-        PeriodicWorkRequestBuilder<FriendsSyncWorker>(6, TimeUnit.HOURS).setConstraints(online).build()
-    )
-    manager.enqueueUniqueWork(
+    schedulePeriodicFriendsSync(context)
+    WorkManager.getInstance(context).enqueueUniqueWork(
         "friends-sync-now",
         ExistingWorkPolicy.REPLACE,
-        OneTimeWorkRequestBuilder<FriendsSyncWorker>().setConstraints(online).build()
+        OneTimeWorkRequestBuilder<FriendsSyncWorker>().setConstraints(onlineConstraints()).build()
     )
 }
 
+/** Only the periodic part of [scheduleFriendsSync]; does nothing if it is scheduled already. */
+fun ShareSyncWork.schedulePeriodicFriendsSync(context: Context) {
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        "friends-sync",
+        ExistingPeriodicWorkPolicy.KEEP,
+        PeriodicWorkRequestBuilder<FriendsSyncWorker>(6, TimeUnit.HOURS).setConstraints(onlineConstraints()).build()
+    )
+}
+
+private fun onlineConstraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
 class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        when (HabitsApplication.component.friendsService.sync()) {
-            FriendsService.Result.DONE -> Result.success()
+        val component = HabitsApplication.component
+        // Grants first: a rotated key replaces a stale habit before it is read.
+        val inbox = component.grantInbox.sync()
+        FriendsNotifications.newShares(applicationContext, inbox.pending.size)
+        val unreachable = inbox.errors.values.any { it.isTemporary }
+        when (component.friendsService.sync()) {
+            FriendsService.Result.DONE -> if (unreachable) Result.retry() else Result.success()
             FriendsService.Result.RETRY -> Result.retry()
         }
     } catch (e: Exception) {

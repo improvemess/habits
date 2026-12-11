@@ -27,6 +27,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.util.Log
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,6 +35,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,9 +56,17 @@ import org.isoron.uhabits.activities.habits.list.views.NumberButtonViewFactory
 import org.isoron.uhabits.activities.habits.list.views.NumberPanelViewFactory
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.sharing.FriendCrypto
 import org.isoron.uhabits.core.sharing.FriendShare
+import org.isoron.uhabits.core.sharing.FriendsError
+import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.FriendsService
+import org.isoron.uhabits.core.sharing.GrantInbox
+import org.isoron.uhabits.core.sharing.IncomingGrant
+import org.isoron.uhabits.core.sharing.InboxSync
 import org.isoron.uhabits.core.sharing.InviteLinks
+import org.isoron.uhabits.core.sharing.SharingApiException
+import org.isoron.uhabits.core.sharing.SuspiciousGrant
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -75,6 +86,8 @@ import kotlin.math.min
 class FriendsActivity : AppCompatActivity() {
 
     private lateinit var service: FriendsService
+    private lateinit var inbox: GrantInbox
+    private var incoming: InboxSync? = null
     private lateinit var preferences: Preferences
     private lateinit var header: HeaderView
     private lateinit var content: LinearLayout
@@ -89,6 +102,7 @@ class FriendsActivity : AppCompatActivity() {
         val component = (application as HabitsApplication).component
         AndroidThemeSwitcher(this, component.preferences).apply()
         service = component.friendsService
+        inbox = component.grantInbox
         preferences = component.preferences
 
         // Inflated for its dark action bar theme, like the toolbar of the habit list.
@@ -148,6 +162,25 @@ class FriendsActivity : AppCompatActivity() {
 
     private fun refresh() {
         scope.launch {
+            // Grants first: a rotated key replaces a stale habit before it is read.
+            val found = try {
+                inbox.sync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("FriendsActivity", "Fetching the inbox failed", e)
+                null
+            }
+            if (found != null) {
+                incoming = found
+                if (found.received.isNotEmpty()) {
+                    Toast.makeText(
+                        this@FriendsActivity,
+                        resources.getQuantityString(R.plurals.inbox_received, found.received.size, found.received.size),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
             service.sync()
             render()
         }
@@ -164,8 +197,9 @@ class FriendsActivity : AppCompatActivity() {
         cards.clear()
         val count = buttonCount()
         header.setState(HeaderState(buttonCount = count, maxDataOffset = 0))
+        renderInbox()
         val shares = service.friendShares()
-        if (shares.isEmpty()) {
+        if (shares.isEmpty() && incoming?.pending.isNullOrEmpty()) {
             content.addView(note(getString(R.string.friends_empty)))
             return
         }
@@ -194,11 +228,129 @@ class FriendsActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderInbox() {
+        val found = incoming ?: return
+        for (grant in found.pending) {
+            val name = nameOf(grant.friend.displayName)
+            content.addView(note(getString(R.string.inbox_new_share, name)))
+            content.addView(
+                MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
+                    text = getString(R.string.inbox_review)
+                    setOnClickListener { review(grant) }
+                }
+            )
+        }
+        for (grant in found.suspicious) {
+            content.addView(
+                note(getString(R.string.inbox_suspicious, grantProblem(grant.reason))).apply {
+                    setTextColor(WARNING_COLOR)
+                }
+            )
+            content.addView(
+                MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
+                    text = getString(R.string.inbox_discard)
+                    setOnClickListener { discard(grant) }
+                }
+            )
+        }
+    }
+
+    private fun nameOf(name: String?): String = name?.takeIf { it.isNotBlank() } ?: getString(R.string.fc_unnamed)
+
+    private fun grantProblem(reason: FriendsError): String = when (reason) {
+        FriendsError.GRANT_SENDER_UNVERIFIED -> getString(R.string.inbox_problem_sender)
+        FriendsError.PEER_KEY_CHANGED -> getString(R.string.share_friend_key_changed)
+        FriendsError.FRIENDSHIP_NOT_FOUND -> getString(R.string.inbox_problem_unknown_friend)
+        FriendsError.FRIENDSHIP_ENDED -> getString(R.string.fc_error_friendship_ended)
+        FriendsError.GRANT_UNSEAL_FAILED -> getString(R.string.inbox_problem_unseal)
+        else -> getString(R.string.inbox_problem_invalid)
+    }
+
+    /** The confirmation before a new share is accepted: who offers it, and what accepting means. */
+    private fun review(grant: IncomingGrant) {
+        val name = nameOf(grant.friend.displayName)
+        val fingerprint = FriendCrypto.displayFingerprint(grant.friend.fingerprint, lineBreak = true)
+        val verified = getString(if (grant.friend.verified) R.string.fc_verified else R.string.fc_not_verified)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.inbox_review_title, name))
+            .setMessage(getString(R.string.inbox_review_message, name, verified, fingerprint))
+            .setPositiveButton(R.string.fc_accept) { _, _ -> accept(grant) }
+            .setNegativeButton(R.string.fc_decline) { _, _ -> discard(SuspiciousGrant(grant.serverUrl, grant.item, FriendsError.GRANT_INVALID)) }
+            .setNeutralButton(R.string.inbox_later, null)
+            .show()
+    }
+
+    private fun accept(grant: IncomingGrant) {
+        scope.launch {
+            try {
+                inbox.accept(grant)
+                incoming = incoming?.let { it.copy(pending = it.pending - grant) }
+                ShareSyncWork.scheduleFriendsSync(this@FriendsActivity)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FriendsException) {
+                // Sealed to somebody else or malformed: it can never work, so it is removed from the inbox.
+                incoming = incoming?.let { it.copy(pending = it.pending - grant) }
+                discardQuietly(grant)
+                showError(friendsErrorMessage(e.error) ?: getString(R.string.inbox_problem_unseal))
+            } catch (e: SharingApiException) {
+                if (!e.isTemporary) incoming = incoming?.let { it.copy(pending = it.pending - grant) }
+                showError(grantErrorMessage(e, grant.serverUrl))
+            }
+            render()
+        }
+    }
+
+    private fun discard(grant: SuspiciousGrant) {
+        scope.launch {
+            try {
+                inbox.discard(grant.serverUrl, grant.item)
+                incoming = incoming?.let {
+                    it.copy(
+                        pending = it.pending.filter { p -> p.item.grantId != grant.item.grantId },
+                        suspicious = it.suspicious - grant
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SharingApiException) {
+                showError(sharingErrorMessage(e, grant.serverUrl))
+            }
+            render()
+        }
+    }
+
+    private suspend fun discardQuietly(grant: IncomingGrant) {
+        try {
+            inbox.discard(grant.serverUrl, grant.item)
+        } catch (e: SharingApiException) {
+            Log.w("FriendsActivity", "Could not discard a grant: ${e.status}")
+        }
+    }
+
+    private fun grantErrorMessage(e: SharingApiException, server: String): String = when (e.friendsError) {
+        FriendsError.GRANT_EXPIRED -> getString(R.string.inbox_error_expired)
+        FriendsError.GRANT_ALREADY_REDEEMED -> getString(R.string.inbox_error_redeemed)
+        FriendsError.GRANT_NOT_FOUND -> getString(R.string.inbox_error_not_found)
+        FriendsError.KEY_ROTATED -> getString(R.string.inbox_error_rotated)
+        FriendsError.SHARE_ENDED -> getString(R.string.share_friend_ended)
+        FriendsError.FRIENDSHIP_ENDED -> getString(R.string.fc_error_friendship_ended)
+        else -> sharingErrorMessage(e, server)
+    }
+
+    private fun showError(message: String) {
+        AlertDialog.Builder(this)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun statusText(share: FriendShare): String? = when (share.status) {
         FriendShare.Status.ACTIVE -> null
         FriendShare.Status.INACTIVE -> getString(R.string.friends_status_inactive)
         FriendShare.Status.ENDED -> getString(R.string.friends_status_ended)
         FriendShare.Status.REMOVED -> getString(R.string.friends_status_removed)
+        FriendShare.Status.STALE -> getString(R.string.friends_status_stale)
     }
 
     private fun confirmLeave(share: FriendShare, name: String) {
@@ -250,5 +402,6 @@ class FriendsActivity : AppCompatActivity() {
         const val MENU_REFRESH = 2
         const val MENU_CONNECTIONS = 3
         const val MAX_BUTTONS = 7
+        val WARNING_COLOR = android.graphics.Color.rgb(0xB0, 0x00, 0x20)
     }
 }
