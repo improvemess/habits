@@ -47,8 +47,22 @@ data class ServerInfo(val apiVersions: List<String>, val version: String, val fe
 /** An invite created by the server; [url] has no key yet (see [SharingService.createInvite]). */
 data class Invite(val code: String, val url: String, val expiresAt: String)
 
-/** A friend who redeemed an invite. */
-data class Reader(val readerId: String, val displayName: String?, val lastSeenAt: String)
+/**
+ * A person who can read a share: a friend who redeemed an invite, or a friend
+ * (link-less sharing) who redeemed a grant, see [friendshipId].
+ */
+data class Reader(
+    val readerId: String,
+    val displayName: String?,
+    val lastSeenAt: String,
+    /** The friendship a grant reader belongs to; null for an invite link. */
+    val friendshipId: String? = null,
+    /** The key revision the reader's token was issued for; null if the server does not say. */
+    val keyRevision: Int? = null
+)
+
+/** What the server answers to a key rotation. */
+data class KeyRotated(val keyRevision: Int, val revision: Long)
 
 /** Result of redeeming an invite: a read-only subscription to one share. */
 data class Redemption(val shareId: String, val readerId: String, val readerToken: String, val status: String)
@@ -97,6 +111,18 @@ interface SharingApi {
     suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader>
 
     suspend fun removeReader(serverUrl: String, deviceToken: String, shareId: String, readerId: String)
+
+    /**
+     * Revokes every reader token of the friend of [friendshipId] for the share and deletes the
+     * pending grants. Stops new data; the friend keeps what they already decrypted and the key.
+     */
+    suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String)
+
+    /**
+     * Starts key revision [keyRevision] (the current one plus one) with the sealed [meta] of the
+     * new key. The server deletes all entries; every reader of an older revision is stale.
+     */
+    suspend fun rotateKey(serverUrl: String, deviceToken: String, shareId: String, keyRevision: Int, meta: String): KeyRotated
 
     // Friends (readers)
 

@@ -79,6 +79,28 @@ class FakeSharingApi : SharingApi {
         readers[shareId]?.removeAll { it.readerId == readerId }
     }
 
+    val revokedFriends = mutableListOf<Pair<String, String>>()
+    val rotations = mutableListOf<Triple<String, Int, String>>()
+
+    override suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+        record("removeFriendAccess")
+        revokedFriends.add(shareId to friendshipId)
+    }
+
+    override suspend fun rotateKey(
+        serverUrl: String,
+        deviceToken: String,
+        shareId: String,
+        keyRevision: Int,
+        meta: String
+    ): KeyRotated {
+        record("rotateKey")
+        rotations.add(Triple(shareId, keyRevision, meta))
+        metas[shareId] = meta
+        entries.remove(shareId)
+        return KeyRotated(keyRevision, 41)
+    }
+
     override suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption {
         record("redeemInvite")
         return Redemption("share-of-$code", "reader-$code", "rt_$code", "active")

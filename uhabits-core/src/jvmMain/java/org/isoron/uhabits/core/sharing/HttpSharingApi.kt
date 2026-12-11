@@ -76,7 +76,7 @@ class HttpSharingApi(
     override suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader> {
         val response = request(serverUrl, "GET", "/api/v1/shares/${path(shareId)}/readers", token = deviceToken)
         val readers = decode(serverUrl) { json.decodeFromString(Readers.serializer(), response).readers }
-        return readers.map { Reader(it.readerId, it.displayName, it.lastSeenAt) }
+        return readers.map { Reader(it.readerId, it.displayName, it.lastSeenAt, it.friendshipId, it.keyRevision) }
     }
 
     override suspend fun removeReader(serverUrl: String, deviceToken: String, shareId: String, readerId: String) {
@@ -86,6 +86,33 @@ class HttpSharingApi(
             "/api/v1/shares/${path(shareId)}/readers/${path(readerId)}",
             token = deviceToken
         )
+    }
+
+    override suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+        request(
+            serverUrl,
+            "DELETE",
+            "/api/v1/shares/${path(shareId)}/friends/${path(friendshipId)}",
+            token = deviceToken
+        )
+    }
+
+    override suspend fun rotateKey(
+        serverUrl: String,
+        deviceToken: String,
+        shareId: String,
+        keyRevision: Int,
+        meta: String
+    ): KeyRotated {
+        val response = request(
+            serverUrl,
+            "POST",
+            "/api/v1/shares/${path(shareId)}/key-rotation",
+            token = deviceToken,
+            body = json.encodeToString(Rotation.serializer(), Rotation(keyRevision, meta))
+        )
+        val r = decode(serverUrl) { json.decodeFromString(Rotated.serializer(), response) }
+        return KeyRotated(r.keyRevision, r.revision)
     }
 
     override suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption {
@@ -229,10 +256,22 @@ class HttpSharingApi(
     private data class InviteResponse(val code: String, val url: String, val expiresAt: String)
 
     @Serializable
-    private data class ReaderResponse(val readerId: String, val displayName: String? = null, val lastSeenAt: String)
+    private data class ReaderResponse(
+        val readerId: String,
+        val displayName: String? = null,
+        val lastSeenAt: String,
+        val friendshipId: String? = null,
+        val keyRevision: Int? = null
+    )
 
     @Serializable
     private data class Readers(val readers: List<ReaderResponse>)
+
+    @Serializable
+    private data class Rotation(val keyRevision: Int, val meta: String)
+
+    @Serializable
+    private data class Rotated(val keyRevision: Int, val revision: Long)
 
     @Serializable
     private data class Redeem(val displayName: String? = null)

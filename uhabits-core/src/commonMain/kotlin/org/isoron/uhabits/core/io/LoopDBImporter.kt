@@ -267,7 +267,7 @@ class LoopDBImporter(
      */
     private fun importShares(db: Database) {
         db.query(
-            "SELECT share_id, habit_uuid, server_url, share_key, history_start, ended, created_at FROM Shares"
+            "SELECT share_id, habit_uuid, server_url, share_key, history_start, ended, created_at, key_revision FROM Shares"
         ) { stmt ->
             val shareId = stmt.getTextOrNull(0) ?: return@query
             val habitUuid = stmt.getTextOrNull(1) ?: return@query
@@ -276,8 +276,17 @@ class LoopDBImporter(
             val historyStart = stmt.getLongOrNull(4) ?: return@query
             val ended = stmt.getIntOrNull(5) ?: 0
             val createdAt = stmt.getLongOrNull(6) ?: return@query
+            val keyRevision = stmt.getIntOrNull(7) ?: 1
             if (shareStore.findByShareId(shareId) != null) return@query
-            val share = shareStore.insert(shareId, habitUuid, serverUrl, key, LocalDate.fromUnixTime(historyStart), createdAt)
+            val share = shareStore.insert(
+                shareId,
+                habitUuid,
+                serverUrl,
+                key,
+                LocalDate.fromUnixTime(historyStart),
+                createdAt,
+                keyRevision
+            )
             if (ended != 0) shareStore.markEnded(share.id)
         }
     }
