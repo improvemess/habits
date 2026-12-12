@@ -51,8 +51,8 @@ android {
     }
 
     defaultConfig {
-        versionCode = 40000
-        versionName = "4.0.0"
+        versionCode = 40100
+        versionName = "4.1.0"
         minSdk = 28
         targetSdk = 36
         // Eigene ID statt upstream org.isoron.uhabits, damit der Fork in F-Droid
