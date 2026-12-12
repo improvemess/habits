@@ -20,9 +20,11 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.sharing.DigitsReason
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendPinStore
 import org.isoron.uhabits.inject.AppContext
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -82,6 +84,8 @@ class SharedPreferencesFriendPins(
         .put("verified", pin.verified)
         .put("mcp", pin.mcp)
         .put("localName", pin.localName ?: JSONObject.NULL)
+        .put("emojis", pin.emojiIndices?.let { JSONArray(it) } ?: JSONObject.NULL)
+        .put("digitsReason", pin.digitsReason?.code ?: JSONObject.NULL)
         .toString()
 
     private fun decode(text: String): FriendPin? = try {
@@ -98,7 +102,9 @@ class SharedPreferencesFriendPins(
             friendshipId = if (json.isNull("friendship")) null else json.getString("friendship"),
             verified = json.getBoolean("verified"),
             mcp = json.optBoolean("mcp", false),
-            localName = if (json.isNull("localName")) null else json.getString("localName")
+            localName = if (json.isNull("localName")) null else json.getString("localName"),
+            emojiIndices = json.optJSONArray("emojis")?.let { array -> List(array.length()) { array.getInt(it) } },
+            digitsReason = DigitsReason.of(json.optString("digitsReason"))
         )
     } catch (e: JSONException) {
         null

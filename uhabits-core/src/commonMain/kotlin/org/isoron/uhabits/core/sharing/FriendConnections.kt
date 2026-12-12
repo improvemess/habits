@@ -26,7 +26,11 @@ data class OwnFriendCode(
     val link: String,
     /** Fingerprint of this device's identity, computed locally. */
     val fingerprint: String,
-    val expiresAt: String
+    val expiresAt: String,
+    /** The server keeps the commitment, so the friend can compare emojis. */
+    val sas: Boolean = false,
+    /** The server dropped the commitment although it kept earlier ones. */
+    val sasDropped: Boolean = false
 )
 
 /** A code that was resolved and checked, waiting for the user's confirmation before a request is sent. */
@@ -41,7 +45,9 @@ data class FriendCandidate(
     /** A pin for the same person with other keys: the key changed. */
     val changedFrom: FriendPin?,
     /** The link says the issuer is an MCP server (`kind=mcp`). Only preselects the choice; the user decides. */
-    val mcp: Boolean = false
+    val mcp: Boolean = false,
+    /** The commitment of the code; null without emoji check, then safety numbers are compared. */
+    val sasCommitment: String? = null
 )
 
 data class IncomingRequest(
@@ -50,7 +56,8 @@ data class IncomingRequest(
     /** The fingerprint of the requester's keys, computed here. */
     val fingerprint: String,
     /** An existing friend with the same name but other keys (section 5.5, rule 4). */
-    val sameNameAs: FriendPin?
+    val sameNameAs: FriendPin?,
+    val sas: SasCheck = SasCheck.Digits(DigitsReason.NO_VERIFICATION)
 )
 
 data class OutgoingRequest(val serverUrl: String, val request: FriendRequest, val fingerprint: String)
@@ -85,12 +92,19 @@ data class FriendOverview(
     /** Requests that were sent and are gone without a friendship: declined, expired or cancelled. */
     val dropped: List<FriendPin>,
     /** Servers that could not be reached or refused, keyed by server URL. */
-    val errors: Map<String, SharingApiException>
+    val errors: Map<String, SharingApiException>,
+    /**
+     * Friends whose revealed value did not match the commitment
+     * (`sas_commitment_mismatch`): the request or friendship was ended and the
+     * pin dropped. The user has to be warned.
+     */
+    val mismatched: List<FriendPin> = emptyList()
 )
 
 /**
  * Friends on habits-server (link-less sharing): create friend codes, send and
  * confirm requests, and keep the keys of friends pinned (trust on first use).
+ * The emoji check follows the client rules of section 3.8 of the spec.
  * All trust decisions are made here from keys this device computed itself;
  * the server's fingerprints are only a cross-check.
  */
@@ -98,6 +112,7 @@ class FriendConnections(
     private val identity: IdentityService,
     private val api: FriendshipsApi,
     private val pins: FriendPinStore,
+    private val sas: SasStore,
     private val now: () -> Long
 ) {
     /** The name this person shows to friends, remembered between uses. */
@@ -114,33 +129,53 @@ class FriendConnections(
 
     /**
      * Creates a friend code on [serverUrl]. The link carries this device's
-     * fingerprint, so that the friend's app can pin the keys from it.
+     * fingerprint, so that the friend's app can pin the keys from it. The value
+     * behind the commitment of the emoji check is stored before the code is
+     * returned, so before anybody can see it.
      */
     suspend fun createCode(serverUrl: String, ttlHours: Int? = null): OwnFriendCode {
         val server = canonical(serverUrl)
-        val created = identity.withSession(server) {
-            api.createFriendCode(server, it, ownDisplayName, ttlHours)
-        }
         val fingerprint = identity.fingerprint()
-        val link = FriendLinks.hosted(server, created.code, fingerprint)
+        val nonce = EmojiVerification.newValue()
+        val commitment = EmojiVerification.commitment(server, fingerprint, nonce)
+        val created = identity.withSession(server) {
+            api.createFriendCode(server, it, ownDisplayName, ttlHours, commitment)
+        }
+        val offered = created.sasCommitment == commitment
+        val dropped = !offered && sas.hasOffered(server)
+        if (offered) {
+            forgetOldCodes()
+            sas.putIssuer(SasIssuerRecord(server, created.code, fingerprint, nonce, commitment, now()))
+            sas.setOffered(server)
+        }
+        val link = FriendLinks.hosted(server, created.code, fingerprint, offered)
             ?: throw FriendsException(FriendsError.FRIEND_LINK_INVALID)
-        return OwnFriendCode(server, created.code, link, fingerprint, created.expiresAt)
+        return OwnFriendCode(server, created.code, link, fingerprint, created.expiresAt, offered, dropped)
+    }
+
+    /** A code lives up to a week, the request made with it another week. */
+    private fun forgetOldCodes() {
+        sas.issuers().filter { now() - it.createdAt > KEEP_CODES_MILLIS }.forEach { sas.removeIssuer(it.commitment) }
     }
 
     /**
      * Looks up [code] on [serverUrl] and checks the issuer's keys. Nothing is
      * sent or pinned yet. [expectedFingerprint] is the `fp` of a friends link,
-     * null for a code typed by hand; [mcp] is its `kind=mcp` hint.
+     * null for a code typed by hand; [mcp] is its `kind=mcp` hint, [sasLink]
+     * its `sas=1`.
      *
      * @throws FriendsException with [FriendsError.FINGERPRINT_MISMATCH] if the
      *   keys do not match the link, or the server's own fingerprint differs
      *   from the one computed from its keys.
+     * @throws FriendsException with [FriendsError.SAS_DOWNGRADED] if the link
+     *   promises the emoji check and the server does not deliver it.
      */
     suspend fun resolve(
         serverUrl: String,
         code: String,
         expectedFingerprint: String?,
-        mcp: Boolean = false
+        mcp: Boolean = false,
+        sasLink: Boolean = false
     ): FriendCandidate {
         val server = canonical(serverUrl)
         if (!FriendLinks.CODE.matches(code)) throw FriendsException(FriendsError.FRIEND_LINK_INVALID)
@@ -152,6 +187,9 @@ class FriendConnections(
         if (expectedFingerprint != null && expectedFingerprint != fingerprint) {
             throw FriendsException(FriendsError.FINGERPRINT_MISMATCH)
         }
+        val commitment = resolved.sasCommitment
+        if (commitment == null && sasLink) throw FriendsException(FriendsError.SAS_DOWNGRADED)
+        if (commitment != null && !EmojiVerification.isValue(commitment)) throw FriendsException(FriendsError.SAS_DOWNGRADED)
         val existing = pins.find(server, issuer.identityId)
         return FriendCandidate(
             server,
@@ -160,7 +198,8 @@ class FriendConnections(
             fingerprint,
             matchesLink = expectedFingerprint != null,
             changedFrom = existing?.takeIf { PinDecision.of(it, fingerprint) == PinDecision.CHANGED },
-            mcp = mcp
+            mcp = mcp,
+            sasCommitment = commitment
         )
     }
 
@@ -174,6 +213,8 @@ class FriendConnections(
      *   issuer is a friend already with other keys.
      * @throws FriendsException with [FriendsError.FINGERPRINT_MISMATCH] if the
      *   server returns other keys than it showed before; the request is withdrawn.
+     * @throws FriendsException with [FriendsError.SAS_DOWNGRADED] if the server
+     *   does not echo the values of the emoji check; the request is withdrawn.
      */
     suspend fun sendRequest(
         candidate: FriendCandidate,
@@ -184,16 +225,33 @@ class FriendConnections(
         if (candidate.changedFrom != null) throw FriendsException(FriendsError.PEER_KEY_CHANGED)
         ownDisplayName = displayName
         val server = candidate.serverUrl
+        val commitment = candidate.sasCommitment
+        // A new value for every request; stored durably before the request leaves the device.
+        val nonce = commitment?.let { EmojiVerification.newValue() }
+        if (commitment != null && nonce != null) {
+            sas.putRequester(SasRequesterRecord(server, candidate.fingerprint, candidate.code, commitment, nonce))
+            sas.setOffered(server)
+        } else {
+            sas.removeRequester(server, candidate.fingerprint)
+        }
         val sent = identity.withSession(server) { token ->
-            val request = api.sendFriendRequest(server, token, candidate.code, ownDisplayName)
+            val request = api.sendFriendRequest(server, token, candidate.code, ownDisplayName, nonce)
             val seen = FriendCrypto.fingerprintOfEncoded(request.issuer.x25519PublicKey, request.issuer.ed25519PublicKey)
-            if (seen != candidate.fingerprint) {
+            val echoed = commitment == null ||
+                (request.sas?.commitment == commitment && request.sas.requesterNonce == nonce)
+            val error = when {
+                seen != candidate.fingerprint -> FriendsError.FINGERPRINT_MISMATCH
+                !echoed -> FriendsError.SAS_DOWNGRADED
+                else -> null
+            }
+            if (error != null) {
                 try {
                     api.cancelFriendRequest(server, token, request.requestId)
                 } catch (e: SharingApiException) {
                     // The request is of no use to anybody without our pin; it expires on its own.
                 }
-                throw FriendsException(FriendsError.FINGERPRINT_MISMATCH)
+                sas.removeRequester(server, candidate.fingerprint)
+                throw FriendsException(error)
             }
             request
         }
@@ -208,7 +266,8 @@ class FriendConnections(
             state = FriendPin.State.PROVISIONAL,
             friendshipId = null,
             verified = verified,
-            mcp = mcp
+            mcp = mcp,
+            digitsReason = if (commitment == null) DigitsReason.NOT_OFFERED else null
         )
         pins.put(pin)
         return pin
@@ -222,14 +281,18 @@ class FriendConnections(
      * still count.
      */
     suspend fun refresh(extraServers: Collection<String> = emptyList()): FriendOverview {
-        val servers = (pins.all().map { it.serverUrl } + extraServers.mapNotNull { FriendCrypto.canonicalServerUrl(it) })
-            .distinct()
+        val servers = (
+            pins.all().map { it.serverUrl } +
+                sas.issuers().filter { now() - it.createdAt <= KEEP_CODES_MILLIS }.map { it.serverUrl } +
+                extraServers.mapNotNull { FriendCrypto.canonicalServerUrl(it) }
+            ).distinct()
         val incoming = mutableListOf<IncomingRequest>()
         val outgoing = mutableListOf<OutgoingRequest>()
         val friends = mutableListOf<FriendEntry>()
         val unpinned = mutableListOf<UnpinnedFriendship>()
         val dropped = mutableListOf<FriendPin>()
         val errors = mutableMapOf<String, SharingApiException>()
+        val mismatched = mutableListOf<FriendPin>()
         for (server in servers) {
             val (requests, friendships) = try {
                 identity.withSession(server) { token ->
@@ -245,6 +308,7 @@ class FriendConnections(
             }
             val pending = requests.filter { it.state == FriendRequest.State.PENDING }
             syncPins(server, friendships, pending, friends, dropped)
+            checkReveals(server, requests, friends, mismatched, errors)
             val pinnedPersons = pins.all().filter { it.serverUrl == server }
             for (friendship in friendships) {
                 if (friendship.active && pinnedPersons.none { it.friendshipId == friendship.friendshipId }) {
@@ -267,12 +331,144 @@ class FriendConnections(
                                     it.displayName?.trim().equals(name, ignoreCase = true)
                             }
                         }
-                        incoming.add(IncomingRequest(server, request, fingerprint, clash))
+                        val check = checkRequest(server, request, fingerprint, errors)
+                        incoming.add(IncomingRequest(server, request, fingerprint, clash, check))
                     }
                 }
             }
         }
-        return FriendOverview(incoming, outgoing, friends, unpinned, dropped, errors)
+        return FriendOverview(incoming, outgoing, friends, unpinned, dropped, errors, mismatched)
+    }
+
+    /**
+     * The emoji check of an incoming request (issuer rules of section 3.8): the
+     * commitment is locked to the requester before the value is revealed, and
+     * the emojis are only shown once the friend can compute them too.
+     */
+    private suspend fun checkRequest(
+        server: String,
+        request: FriendRequest,
+        fingerprint: String,
+        errors: MutableMap<String, SharingApiException>
+    ): SasCheck {
+        val own = identity.fingerprint()
+        if (fingerprint == own) return SasCheck.Reflection
+        val values = request.sas ?: return SasCheck.Digits(DigitsReason.NO_VERIFICATION)
+        val requesterNonce = values.requesterNonce
+        if (!EmojiVerification.isValue(requesterNonce) || requesterNonce == null) {
+            return SasCheck.Digits(DigitsReason.NO_REQUESTER_VALUE)
+        }
+        val record = try {
+            sas.lockOnce(values.commitment, fingerprint, requesterNonce)
+        } catch (e: IllegalStateException) {
+            return SasCheck.NotReady
+        }
+        if (record == null || record.serverUrl != server || record.ownFingerprint != own) {
+            return SasCheck.Digits(DigitsReason.UNKNOWN_COMMITMENT)
+        }
+        if (record.lockedFingerprint != fingerprint || record.lockedNonce != requesterNonce ||
+            (values.issuerNonce != null && values.issuerNonce != record.issuerNonce)
+        ) {
+            return SasCheck.Conflict
+        }
+        if (values.issuerNonce == null) {
+            try {
+                identity.withSession(server) { api.revealFriendRequest(server, it, request.requestId, record.issuerNonce) }
+            } catch (e: SharingApiException) {
+                if (e.friendsError == FriendsError.SAS_ALREADY_REVEALED) return SasCheck.Conflict
+                errors[server] = e
+                return SasCheck.NotReady
+            }
+        }
+        return SasCheck.Emojis(
+            EmojiVerification.indices(server, record.code, own, fingerprint, record.issuerNonce, requesterNonce)
+        )
+    }
+
+    /**
+     * Looks for the value the friend revealed, in pending and accepted outgoing
+     * requests (requester rules of section 3.8). Only a value that matches the
+     * commitment leads to emojis; any other ends the connection.
+     */
+    private suspend fun checkReveals(
+        server: String,
+        requests: List<FriendRequest>,
+        friends: MutableList<FriendEntry>,
+        mismatched: MutableList<FriendPin>,
+        errors: MutableMap<String, SharingApiException>
+    ) {
+        for (pin in pins.all().filter { it.serverUrl == server && it.emojiIndices == null }) {
+            val record = sas.requester(server, pin.fingerprint) ?: continue
+            val request = requests.firstOrNull {
+                it.direction == FriendRequest.Direction.OUTGOING &&
+                    it.sas?.commitment == record.commitment &&
+                    it.sas.requesterNonce == record.requesterNonce
+            }
+            if (request == null) {
+                // The server deletes decided requests after a while: then nothing can be revealed any more.
+                if (pin.friendshipId != null && pin.digitsReason == null) {
+                    val updated = pin.copy(digitsReason = DigitsReason.NOT_REVEALED)
+                    pins.put(updated)
+                    friends.replacePin(updated)
+                }
+                continue
+            }
+            val peer = request.peer
+            // The emojis cover the keys pinned from the code; other keys are reported as a key change.
+            if (FriendCrypto.fingerprintOfEncoded(peer.x25519PublicKey, peer.ed25519PublicKey) != record.issuerFingerprint) {
+                continue
+            }
+            val revealed = request.sas?.issuerNonce
+            val updated = when {
+                revealed == null ->
+                    if (request.state == FriendRequest.State.ACCEPTED) {
+                        pin.copy(digitsReason = DigitsReason.NOT_REVEALED)
+                    } else {
+                        pin
+                    }
+                !EmojiVerification.isValue(revealed) ||
+                    EmojiVerification.commitment(server, record.issuerFingerprint, revealed) != record.commitment -> {
+                    try {
+                        endConnection(pin, request)
+                        mismatched.add(pin)
+                        friends.removeAll { it.pin.serverUrl == server && it.pin.personId == pin.personId }
+                    } catch (e: SharingApiException) {
+                        errors[server] = e
+                    }
+                    continue
+                }
+                else -> pin.copy(
+                    emojiIndices = EmojiVerification.indices(
+                        server,
+                        record.code,
+                        record.issuerFingerprint,
+                        identity.fingerprint(),
+                        revealed,
+                        record.requesterNonce
+                    ),
+                    digitsReason = null
+                )
+            }
+            if (updated == pin) continue
+            pins.put(updated)
+            // The indices are kept with the pin, so the values are not needed any more.
+            if (updated.emojiIndices != null) sas.removeRequester(server, pin.fingerprint)
+            friends.replacePin(updated)
+        }
+    }
+
+    private fun MutableList<FriendEntry>.replacePin(pin: FriendPin) {
+        for (i in indices) {
+            if (this[i].pin.serverUrl == pin.serverUrl && this[i].pin.personId == pin.personId) this[i] = this[i].copy(pin = pin)
+        }
+    }
+
+    /** Cancels the request or removes the friendship behind [pin], and drops the pin. */
+    private suspend fun endConnection(pin: FriendPin, request: FriendRequest) {
+        if (pin.friendshipId == null && request.state == FriendRequest.State.PENDING) {
+            identity.withSession(pin.serverUrl) { api.cancelFriendRequest(pin.serverUrl, it, request.requestId) }
+        }
+        remove(pin)
     }
 
     private fun syncPins(
@@ -295,6 +491,7 @@ class FriendConnections(
                 } else {
                     // Declined, cancelled, expired, or the friendship's tombstone is gone.
                     pins.remove(server, pin.personId)
+                    sas.removeRequester(server, pin.fingerprint)
                     dropped.add(pin)
                 }
                 continue
@@ -317,15 +514,17 @@ class FriendConnections(
     }
 
     /**
-     * Accepts [incoming] after the user compared its fingerprint, and pins the
-     * requester's keys. [verified] says the user compared the fingerprint with
-     * the person in front of them.
+     * Accepts [incoming] and pins the requester's keys, the ones that went into
+     * the emojis. [verified] says the user's answer was that the emojis (or the
+     * safety numbers) match.
      *
      * @throws FriendsException with [FriendsError.PEER_KEY_CHANGED] if this
      *   person is a friend already with other keys.
      */
     suspend fun accept(incoming: IncomingRequest, verified: Boolean): FriendPin {
         val peer = incoming.request.peer
+        if (incoming.sas == SasCheck.Conflict) throw FriendsException(FriendsError.SAS_CONFLICT)
+        if (incoming.sas == SasCheck.Reflection) throw FriendsException(FriendsError.SAS_REFLECTION)
         if (incoming.fingerprint != peer.fingerprint) throw FriendsException(FriendsError.FINGERPRINT_MISMATCH)
         val existing = pins.find(incoming.serverUrl, peer.identityId)
         if (PinDecision.of(existing, incoming.fingerprint) == PinDecision.CHANGED) {
@@ -333,6 +532,10 @@ class FriendConnections(
         }
         val accepted = identity.withSession(incoming.serverUrl) {
             api.acceptFriendRequest(incoming.serverUrl, it, incoming.request.requestId)
+        }
+        val answered = accepted.peer
+        if (FriendCrypto.fingerprintOfEncoded(answered.x25519PublicKey, answered.ed25519PublicKey) != incoming.fingerprint) {
+            throw FriendsException(FriendsError.PEER_KEY_CHANGED)
         }
         val pin = FriendPin(
             serverUrl = incoming.serverUrl,
@@ -344,7 +547,9 @@ class FriendConnections(
             pinnedAt = now(),
             state = FriendPin.State.PINNED,
             friendshipId = accepted.friendshipId,
-            verified = verified
+            verified = verified,
+            emojiIndices = (incoming.sas as? SasCheck.Emojis)?.indices,
+            digitsReason = (incoming.sas as? SasCheck.Digits)?.reason
         )
         pins.put(pin)
         return pin
@@ -360,6 +565,7 @@ class FriendConnections(
             api.cancelFriendRequest(outgoing.serverUrl, it, outgoing.request.requestId)
         }
         pins.remove(outgoing.serverUrl, outgoing.request.peer.identityId)
+        sas.removeRequester(outgoing.serverUrl, outgoing.fingerprint)
     }
 
     /**
@@ -433,6 +639,10 @@ class FriendConnections(
         pins.put(pin.copy(mcp = mcp))
     }
 
+    /** Whether the emojis of [pin] can still appear: the friend has not revealed its value yet. */
+    fun awaitsEmojis(pin: FriendPin): Boolean =
+        pin.emojiIndices == null && sas.requester(pin.serverUrl, pin.fingerprint) != null
+
     /** Records that the user compared (or no longer vouches for) the fingerprint of [pin]. */
     fun setVerified(pin: FriendPin, verified: Boolean) {
         pins.put(pin.copy(verified = verified))
@@ -453,11 +663,31 @@ class FriendConnections(
             }
         }
         pins.remove(pin.serverUrl, pin.personId)
+        sas.removeRequester(pin.serverUrl, pin.fingerprint)
     }
 
-    /** Forgets all pins, e.g. together with the identity. */
+    /**
+     * The user's answer "they don't match" for a friend or a sent request: ends
+     * it and drops the pin and the stored values. Returns how often this person
+     * did not match; from the second time on, they should meet in person.
+     */
+    suspend fun mismatch(pin: FriendPin, outgoing: OutgoingRequest? = null): Int {
+        sas.addMismatch(pin.fingerprint)
+        if (pin.friendshipId == null && outgoing != null) cancel(outgoing) else remove(pin)
+        return sas.mismatches(pin.fingerprint)
+    }
+
+    /** The same answer to an incoming request: declines it. */
+    suspend fun mismatch(incoming: IncomingRequest): Int {
+        sas.addMismatch(incoming.fingerprint)
+        decline(incoming)
+        return sas.mismatches(incoming.fingerprint)
+    }
+
+    /** Forgets all pins and the values of the emoji check, e.g. together with the identity. */
     fun clear() {
         pins.clear()
+        sas.clear()
     }
 
     private fun canonical(serverUrl: String): String =
@@ -465,5 +695,6 @@ class FriendConnections(
 
     private companion object {
         const val MAX_NAME = 40
+        const val KEEP_CODES_MILLIS = 15 * 24 * 60 * 60 * 1000L
     }
 }

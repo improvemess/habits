@@ -28,7 +28,9 @@ config.set({
     plugins: (config.plugins || []).concat([
         { "middleware:saveFile": ["value", saveFileMiddleware] }
     ]),
-    browserNoActivityTimeout: 120000,
+    // The pure JS crypto of the sharing tests can keep the browser busy for minutes on a slow runner (#337).
+    browserNoActivityTimeout: 600000,
+    pingTimeout: 600000,
     browserDisconnectTimeout: 30000,
     browserDisconnectTolerance: 3,
     client: {

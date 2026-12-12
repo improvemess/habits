@@ -99,40 +99,42 @@ class HttpFriendsApi(
         serverUrl: String,
         sessionToken: String,
         displayName: String?,
-        ttlHours: Int?
+        ttlHours: Int?,
+        sasCommitment: String?
     ): FriendCode {
         val response = client.request(
             serverUrl,
             "POST",
             "/api/v1/friend-codes",
             token = sessionToken,
-            body = json.encodeToString(CodeBody.serializer(), CodeBody(displayName, ttlHours))
+            body = json.encodeToString(CodeBody.serializer(), CodeBody(displayName, ttlHours, sasCommitment))
         )
         val r = decode(serverUrl) { json.decodeFromString(CodeResponse.serializer(), response) }
-        return FriendCode(r.codeId, r.code, r.url, r.fingerprint, r.expiresAt)
+        return FriendCode(r.codeId, r.code, r.url, r.fingerprint, r.expiresAt, r.sasCommitment)
     }
 
     override suspend fun resolveFriendCode(serverUrl: String, code: String): ResolvedFriendCode {
         val response = client.request(serverUrl, "GET", "/api/v1/friend-codes/${segment(code)}")
         val r = decode(serverUrl) { json.decodeFromString(ResolvedResponse.serializer(), response) }
-        return ResolvedFriendCode(r.issuer.toPeer(), r.expiresAt)
+        return ResolvedFriendCode(r.issuer.toPeer(), r.expiresAt, r.sasCommitment)
     }
 
     override suspend fun sendFriendRequest(
         serverUrl: String,
         sessionToken: String,
         code: String,
-        displayName: String?
+        displayName: String?,
+        sasNonce: String?
     ): SentFriendRequest {
         val response = client.request(
             serverUrl,
             "POST",
             "/api/v1/friend-codes/${segment(code)}/requests",
             token = sessionToken,
-            body = json.encodeToString(RequestBody.serializer(), RequestBody(displayName))
+            body = json.encodeToString(FriendRequestBody.serializer(), FriendRequestBody(displayName, sasNonce))
         )
         val r = decode(serverUrl) { json.decodeFromString(SentResponse.serializer(), response) }
-        return SentFriendRequest(r.requestId, r.state, r.issuer.toPeer(), r.expiresAt)
+        return SentFriendRequest(r.requestId, r.state, r.issuer.toPeer(), r.expiresAt, r.sas?.toValues())
     }
 
     override suspend fun listFriendRequests(serverUrl: String, sessionToken: String): List<FriendRequest> {
@@ -146,9 +148,20 @@ class HttpFriendsApi(
                 FriendRequest.State.of(item.state),
                 item.peer.toPeer(),
                 item.createdAt,
-                item.expiresAt
+                item.expiresAt,
+                item.sas?.toValues()
             )
         }
+    }
+
+    override suspend fun revealFriendRequest(serverUrl: String, sessionToken: String, requestId: String, sasNonce: String) {
+        client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/friend-requests/${segment(requestId)}/reveal",
+            token = sessionToken,
+            body = json.encodeToString(RevealBody.serializer(), RevealBody(sasNonce))
+        )
     }
 
     override suspend fun acceptFriendRequest(
@@ -309,6 +322,8 @@ class HttpFriendsApi(
         return value
     }
 
+    private fun SasBody.toValues() = SasValues(commitment, requesterNonce, issuerNonce)
+
     private fun PeerBody.toPeer() = FriendPeer(identityId, x25519PublicKey, ed25519PublicKey, fingerprint, displayName)
 
     private inline fun <T> decode(serverUrl: String, block: () -> T): T = try {
@@ -353,7 +368,11 @@ class HttpFriendsApi(
     private data class OwnerResponse(val ownerId: String)
 
     @Serializable
-    private data class CodeBody(val displayName: String? = null, val ttlHours: Int? = null)
+    private data class CodeBody(
+        val displayName: String? = null,
+        val ttlHours: Int? = null,
+        val sasCommitment: String? = null
+    )
 
     @Serializable
     private data class CodeResponse(
@@ -361,7 +380,21 @@ class HttpFriendsApi(
         val code: String,
         val url: String,
         val fingerprint: String,
-        val expiresAt: String
+        val expiresAt: String,
+        val sasCommitment: String? = null
+    )
+
+    @Serializable
+    private data class FriendRequestBody(val displayName: String? = null, val sasNonce: String? = null)
+
+    @Serializable
+    private data class RevealBody(val sasNonce: String)
+
+    @Serializable
+    private data class SasBody(
+        val commitment: String,
+        val requesterNonce: String? = null,
+        val issuerNonce: String? = null
     )
 
     @Serializable
@@ -374,7 +407,7 @@ class HttpFriendsApi(
     )
 
     @Serializable
-    private data class ResolvedResponse(val issuer: PeerBody, val expiresAt: String)
+    private data class ResolvedResponse(val issuer: PeerBody, val expiresAt: String, val sasCommitment: String? = null)
 
     @Serializable
     private data class RequestBody(val displayName: String? = null)
@@ -384,7 +417,8 @@ class HttpFriendsApi(
         val requestId: String,
         val state: String,
         val issuer: PeerBody,
-        val expiresAt: String
+        val expiresAt: String,
+        val sas: SasBody? = null
     )
 
     @Serializable
@@ -394,7 +428,8 @@ class HttpFriendsApi(
         val state: String,
         val peer: PeerBody,
         val createdAt: String,
-        val expiresAt: String
+        val expiresAt: String,
+        val sas: SasBody? = null
     )
 
     @Serializable

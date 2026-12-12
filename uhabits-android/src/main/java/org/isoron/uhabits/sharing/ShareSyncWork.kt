@@ -91,9 +91,9 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         val inbox = component.grantInbox.sync()
         FriendsNotifications.newShares(applicationContext, inbox.pending.size)
         // The badge of the habit list: requests and offered habits that wait for an answer.
-        val overview = component.friendConnections.refresh()
-        FriendsStatus(applicationContext).waiting =
-            overview.incoming.size + overview.unpinned.size + inbox.pending.size
+        val overview = component.refreshFriends(applicationContext)
+        val status = FriendsStatus(applicationContext)
+        status.waiting = overview.incoming.size + overview.unpinned.size + inbox.pending.size
         val unreachable = inbox.errors.values.any { it.isTemporary }
         when (component.friendsService.sync()) {
             FriendsService.Result.DONE -> if (unreachable) Result.retry() else Result.success()

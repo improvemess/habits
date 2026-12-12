@@ -27,6 +27,9 @@ package org.isoron.uhabits.core.sharing
  * - Form A, hosted by habits-server: `https://<server><base-path>/friend/<code>#fp=<fp>&v=1`
  * - Form C, custom scheme: `improvemess-habits://friend?s=<server>&c=<code>&fp=<fp>&v=1`
  *
+ * `sas=1` in the parameters says that the code carries a commitment of the
+ * emoji check (section 3.8); it is passed on with the link.
+ *
  * Every form may add `kind=mcp` to its parameters: the issuer is an MCP server.
  * Without it the issuer is a person. It is only a hint for the display.
  */
@@ -36,7 +39,13 @@ object FriendLinks {
      * user compares by hand). [mcp] is the `kind=mcp` hint of the link: nothing
      * proves it, and no decision about trust depends on it.
      */
-    data class Parsed(val serverUrl: String, val code: String, val fingerprint: String?, val mcp: Boolean = false)
+    data class Parsed(
+        val serverUrl: String,
+        val code: String,
+        val fingerprint: String?,
+        val mcp: Boolean = false,
+        val sas: Boolean = false
+    )
 
     const val VERSION = 1
     const val SCHEME = "improvemess-habits"
@@ -93,7 +102,7 @@ object FriendLinks {
         if (!CODE.matches(code)) invalid()
         val fingerprint = params["fp"]
         if (fingerprint != null && !FriendCrypto.isCanonicalFingerprint(fingerprint)) invalid()
-        return Parsed(server, code, fingerprint, mcp = params["kind"] == KIND_MCP)
+        return Parsed(server, code, fingerprint, mcp = params["kind"] == KIND_MCP, sas = params["sas"] == "1")
     }
 
     /** Reads `a=b&c=d`, decoded; a name that occurs twice makes the link ambiguous, so it is invalid. */
@@ -138,18 +147,20 @@ object FriendLinks {
     }
 
     /** Form A: the link to show as QR code or send to a friend. [serverUrl] is canonicalized. */
-    fun hosted(serverUrl: String, code: String, fingerprint: String): String? {
+    fun hosted(serverUrl: String, code: String, fingerprint: String, sas: Boolean = false): String? {
         val server = FriendCrypto.canonicalServerUrl(serverUrl) ?: return null
         if (!CODE.matches(code) || !FriendCrypto.isCanonicalFingerprint(fingerprint)) return null
-        return "$server/friend/$code#fp=$fingerprint&v=$VERSION"
+        return "$server/friend/$code#fp=$fingerprint&v=$VERSION" + sasParameter(sas)
     }
 
     /** Form C, which needs no web host. */
-    fun customScheme(serverUrl: String, code: String, fingerprint: String): String? {
+    fun customScheme(serverUrl: String, code: String, fingerprint: String, sas: Boolean = false): String? {
         val server = FriendCrypto.canonicalServerUrl(serverUrl) ?: return null
         if (!CODE.matches(code) || !FriendCrypto.isCanonicalFingerprint(fingerprint)) return null
-        return "$SCHEME://friend?s=${formEncode(server)}&c=$code&fp=$fingerprint&v=$VERSION"
+        return "$SCHEME://friend?s=${formEncode(server)}&c=$code&fp=$fingerprint&v=$VERSION" + sasParameter(sas)
     }
+
+    private fun sasParameter(sas: Boolean) = if (sas) "&sas=1" else ""
 
     /** Percent-encoding as `application/x-www-form-urlencoded` (what `URLSearchParams` produces). */
     internal fun formEncode(text: String): String {

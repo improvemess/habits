@@ -144,6 +144,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
 
     private fun showCode(code: OwnFriendCode) {
         val view = column()
+        if (code.sasDropped) view.addView(text(getString(R.string.friends_sas_dropped)))
         view.addView(text(getString(R.string.fc_code_hint, formatDate(code.expiresAt))))
         view.addView(
             ImageView(this).apply {
@@ -208,7 +209,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             showStatus(getString(R.string.fc_server_invalid))
             return
         }
-        withName { busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.mcp == true)) } }
+        withName { busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.mcp == true, link?.sas == true)) } }
     }
 
     private fun showCandidate(candidate: FriendCandidate) {
@@ -238,9 +239,8 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             )
         )
         view.addView(safetyNumber(ui, R.string.fc_their_fingerprint, candidate.fingerprint))
-        view.addView(text(getString(if (candidate.matchesLink) R.string.fc_matches_link else R.string.fc_compare_by_hand)))
-        val compared = CheckBox(this).apply { text = getString(R.string.fc_compared) }
-        view.addView(compared)
+        if (candidate.matchesLink) view.addView(text(getString(R.string.fc_matches_link)))
+        if (candidate.sasCommitment == null) view.addView(text(getString(R.string.friends_digits_not_offered)))
         val mcp = CheckBox(this).apply {
             text = getString(R.string.fc_is_mcp)
             isChecked = candidate.mcp
@@ -252,7 +252,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             .setView(ScrollView(this).apply { addView(view) })
             .setPositiveButton(R.string.fc_send_request) { _, _ ->
                 busy(candidate.serverUrl) {
-                    friends.sendRequest(candidate, friends.ownDisplayName, compared.isChecked, mcp.isChecked)
+                    friends.sendRequest(candidate, friends.ownDisplayName, verified = false, mcp = mcp.isChecked)
                     Toast.makeText(
                         this,
                         getString(R.string.fc_request_sent, name ?: getString(R.string.fc_unnamed)),

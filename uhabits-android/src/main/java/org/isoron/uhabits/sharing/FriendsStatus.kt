@@ -19,6 +19,8 @@
 package org.isoron.uhabits.sharing
 
 import android.content.Context
+import org.isoron.uhabits.core.sharing.FriendOverview
+import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -61,6 +63,13 @@ class FriendsStatus(context: Context) {
             prefs.edit().putString(KEY_SHARED, json.toString()).apply()
         }
 
+    /** Friends whose emoji check failed, to warn about until the user has seen it. */
+    var warnings: Set<String>
+        get() = prefs.getStringSet(KEY_WARNINGS, null).orEmpty().toSet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_WARNINGS, value).apply()
+        }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -69,5 +78,21 @@ class FriendsStatus(context: Context) {
         const val FILE_NAME = "friends_status"
         private const val KEY_WAITING = "waiting"
         private const val KEY_SHARED = "shared"
+        private const val KEY_WARNINGS = "warnings"
     }
+}
+
+/**
+ * Refreshes the friends. A failed emoji check is reported only once, so it is
+ * kept here to warn about it on the friends screen, whichever screen found it.
+ */
+suspend fun HabitsApplicationComponent.refreshFriends(
+    context: Context,
+    extraServers: Collection<String> = emptyList()
+): FriendOverview {
+    val overview = friendConnections.refresh(extraServers)
+    if (overview.mismatched.isNotEmpty()) {
+        FriendsStatus(context).warnings += overview.mismatched.map { context.friendName(it) }
+    }
+    return overview
 }

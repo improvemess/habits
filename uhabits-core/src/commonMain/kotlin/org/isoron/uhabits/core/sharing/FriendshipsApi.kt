@@ -31,13 +31,30 @@ data class FriendPeer(
 )
 
 /** A friend code just created: [url] is form A of the friends link without fragment. */
-data class FriendCode(val codeId: String, val code: String, val url: String, val fingerprint: String, val expiresAt: String)
+data class FriendCode(
+    val codeId: String,
+    val code: String,
+    val url: String,
+    val fingerprint: String,
+    val expiresAt: String,
+    /** The commitment the server stored; null if it does not know the emoji check. */
+    val sasCommitment: String? = null
+)
+
+/** The values of the emoji check of a request, stored by the server unchanged (section 9.7). */
+data class SasValues(val commitment: String, val requesterNonce: String?, val issuerNonce: String?)
 
 /** What resolving a friend code reveals: the issuer's keys. Nothing changes on the server. */
-data class ResolvedFriendCode(val issuer: FriendPeer, val expiresAt: String)
+data class ResolvedFriendCode(val issuer: FriendPeer, val expiresAt: String, val sasCommitment: String? = null)
 
 /** A friend request just sent. */
-data class SentFriendRequest(val requestId: String, val state: String, val issuer: FriendPeer, val expiresAt: String)
+data class SentFriendRequest(
+    val requestId: String,
+    val state: String,
+    val issuer: FriendPeer,
+    val expiresAt: String,
+    val sas: SasValues? = null
+)
 
 /** A request in the lists of [FriendshipsApi.listFriendRequests]; [peer] is the other person. */
 data class FriendRequest(
@@ -46,7 +63,8 @@ data class FriendRequest(
     val state: State,
     val peer: FriendPeer,
     val createdAt: String,
-    val expiresAt: String
+    val expiresAt: String,
+    val sas: SasValues? = null
 ) {
     enum class Direction(val value: String) {
         INCOMING("incoming"),
@@ -119,7 +137,13 @@ data class FriendshipDetail(
  */
 interface FriendshipsApi {
     /** Creates a single-use friend code. [ttlHours] null means the server's default. */
-    suspend fun createFriendCode(serverUrl: String, sessionToken: String, displayName: String?, ttlHours: Int?): FriendCode
+    suspend fun createFriendCode(
+        serverUrl: String,
+        sessionToken: String,
+        displayName: String?,
+        ttlHours: Int?,
+        sasCommitment: String? = null
+    ): FriendCode
 
     /** Resolves a code without using it. No session needed. */
     suspend fun resolveFriendCode(serverUrl: String, code: String): ResolvedFriendCode
@@ -129,10 +153,14 @@ interface FriendshipsApi {
         serverUrl: String,
         sessionToken: String,
         code: String,
-        displayName: String?
+        displayName: String?,
+        sasNonce: String? = null
     ): SentFriendRequest
 
     suspend fun listFriendRequests(serverUrl: String, sessionToken: String): List<FriendRequest>
+
+    /** Reveals the value behind the commitment of the caller's code to the sender of [requestId]. */
+    suspend fun revealFriendRequest(serverUrl: String, sessionToken: String, requestId: String, sasNonce: String)
 
     suspend fun acceptFriendRequest(serverUrl: String, sessionToken: String, requestId: String): AcceptedFriendship
 

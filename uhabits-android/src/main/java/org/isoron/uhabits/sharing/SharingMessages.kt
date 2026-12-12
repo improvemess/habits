@@ -92,6 +92,9 @@ fun Context.friendScreenError(e: Exception, server: String): String = when (e) {
         FriendsError.PEER_KEY_CHANGED -> getString(R.string.fc_error_key_changed)
         FriendsError.INVALID_PUBLIC_KEY -> getString(R.string.fc_error_invalid_key)
         FriendsError.FRIEND_LINK_VERSION_UNSUPPORTED -> getString(R.string.fc_link_version)
+        FriendsError.SAS_DOWNGRADED -> getString(R.string.fc_error_sas_downgraded)
+        FriendsError.SAS_CONFLICT -> getString(R.string.friends_conflict)
+        FriendsError.SAS_REFLECTION -> getString(R.string.friends_reflection)
         else -> getString(R.string.fc_link_invalid)
     }
     is SharingApiException -> when (e.friendsError) {

@@ -578,8 +578,6 @@
     <string name="fc_candidate_message">%1$s über %2$s möchte dein Freund sein. Vergleiche die Sicherheitsnummer unten mit der auf dem Bildschirm deines Freundes, bevor du die Anfrage sendest.</string>
     <string name="fc_candidate_message_unnamed">Ein Freund auf %1$s. Vergleiche die Sicherheitsnummer unten mit der auf dem Bildschirm deines Freundes, bevor du die Anfrage sendest.</string>
     <string name="fc_matches_link">Die Sicherheitsnummer stimmt mit der im Link überein. Ein Link kann auf dem Weg zu dir verändert werden, vergleiche sie also auch mit deinem Freund.</string>
-    <string name="fc_compare_by_hand">Der Link enthält keinen Fingerabdruck. Vergleiche diesen mit dem Bildschirm deines Freundes.</string>
-    <string name="fc_compared">Ich habe den Fingerabdruck mit meinem Freund verglichen</string>
     <string name="fc_send_request">Anfrage senden</string>
     <string name="fc_key_changed_title">Der Schlüssel dieses Freundes hat sich geändert</string>
     <string name="fc_key_changed_message">Du bist mit dieser Person schon befreundet, aber mit einem anderen Schlüssel (%1$s). Es wurde nichts gesendet. Wenn du weißt, dass sich der Schlüssel geändert hat, entferne den Freund zuerst und füge ihn neu hinzu.</string>
@@ -603,7 +601,7 @@
     <string name="fc_is_mcp">Dieser Freund ist ein KI-Assistent</string>
     <string name="fc_mcp_explanation">Ein KI-Assistent kann die Gewohnheiten lesen, die du mit ihm teilst, während er eine Anfrage seines Nutzers verarbeitet, ebenso sein Betreiber. Teile nur, was sie sehen sollen, und entferne den Freund, um das zu beenden.</string>
     <string name="fc_unpinned">Auf diesem Handy nicht geprüft</string>
-    <string name="fc_unpinned_message">Diese Freundschaft ist auf einem anderen Handy entstanden. Übernimm sie hier und vergleicht dann eure Zahlen.</string>
+    <string name="fc_unpinned_message">Diese Freundschaft ist auf einem anderen Handy entstanden. Übernimm sie hier und vergleicht dann eure Sicherheitsnummern.</string>
     <string name="fc_pin">Hier übernehmen</string>
     <string name="fc_dropped">Die Anfrage an %1$s wurde nicht angenommen.</string>
     <string name="fc_server_unsupported">Dieser Server unterstützt noch keine Freunde.</string>
@@ -731,7 +729,7 @@
     <string name="friends_compare_question">Lest euch die Sicherheitsnummern vor. Sieht %1$s dieselben?</string>
     <string name="friends_they_match">Sie stimmen überein</string>
     <string name="friends_they_differ">Sie stimmen nicht überein</string>
-    <string name="friends_mismatch">Verschiedene Zahlen können bedeuten, dass jemand dazwischensteht. Entferne diesen Freund und fügt euch dann persönlich neu hinzu.</string>
+    <string name="friends_mismatch">Verschiedene Nummern können bedeuten, dass jemand dazwischensteht. Trefft euch oder nutzt einen anderen Weg für den Code und versucht es erneut.</string>
     <string name="friends_details">Details</string>
     <string name="friends_ai_title">Das ist ein KI-Assistent, keine Person</string>
     <string name="friends_nothing_shared">%1$s teilt noch nichts mit dir, und du teilst nichts mit %1$s.</string>
@@ -744,7 +742,7 @@
     <string name="friends_streak">Serie</string>
     <string name="friends_last_entry">Letzter Eintrag</string>
     <string name="friends_delete_from_phone">Von meinem Handy löschen</string>
-    <string name="friends_request_explanation">Nimm an und vergleicht dann eure Zahlen, um sicher zu sein, dass es wirklich %1$s ist.</string>
+    <string name="friends_request_explanation">Nimm an und vergleicht dann eure Emojis, um sicher zu sein, dass es wirklich %1$s ist.</string>
     <string name="friends_loading_step">Einen Moment …</string>
     <string name="friends_accepting">Wird angenommen</string>
     <string name="friends_declining">Wird abgelehnt</string>
@@ -762,4 +760,28 @@
     <string name="friends_scan_code">Code scannen</string>
     <string name="friends_far_apart">Weit voneinander entfernt?</string>
     <string name="friends_paste_link">Freundeslink einfügen</string>
+    <string name="friends_compare_emojis">Emojis vergleichen</string>
+    <string name="friends_emoji_question">Sieht %1$s dasselbe, in derselben Reihenfolge?</string>
+    <string name="friends_emoji_hint">Vergleicht persönlich oder in einem Anruf, bei dem ihr die Stimme kennt.</string>
+    <string name="friends_emoji_position">%1$d von 7: %2$s</string>
+    <string name="friends_waiting_for">Warten auf %1$s</string>
+    <string name="friends_waiting_emojis">Die Emojis erscheinen, sobald %1$s die App öffnet.</string>
+    <string name="friends_digits_not_offered">Der Emoji-Vergleich ist hier nicht verfügbar. Vergleicht stattdessen die Sicherheitsnummern.</string>
+    <string name="friends_digits_other_side">%1$s hat beim Emoji-Vergleich nicht mitgemacht, vielleicht mit einer älteren Version der App. Zeigt das Handy von %1$s Emojis, nimm nicht an.</string>
+    <string name="friends_digits_not_revealed">Der Emoji-Vergleich hat nicht stattgefunden. Vergleicht stattdessen die Sicherheitsnummern.</string>
+    <string name="friends_mismatch_emojis">Verschiedene Emojis können bedeuten, dass jemand dazwischensteht. Trefft euch oder nutzt einen anderen Weg für den Code und versucht es erneut.</string>
+    <string name="friends_nothing_was_shared">Es wurde nichts geteilt.</string>
+    <string name="friends_mismatch_shared">Was du schon geteilt hast (%1$s), bleibt dort. Für einen neuen Schlüssel beende das Teilen der Gewohnheit und teile sie erneut.</string>
+    <string name="friends_mismatch_meet">Das war nicht das erste Mal. Trefft euch und versucht es vor Ort.</string>
+    <string name="friends_not_added">%1$s wurde nicht hinzugefügt</string>
+    <string name="friends_done">Fertig</string>
+    <string name="friends_sas_failed">Der Emoji-Vergleich mit %1$s ist fehlgeschlagen: Unterwegs wurde etwas verändert. %1$s wurde nicht hinzugefügt. Trefft euch und versucht es erneut.</string>
+    <string name="friends_conflict">Dein Code wurde schon für einen Emoji-Vergleich mit jemand anderem benutzt. Nimm nicht an, sondern zeige einen neuen Code.</string>
+    <string name="friends_reflection">Diese Anfrage benutzt deine eigenen Schlüssel. Nimm sie nicht an.</string>
+    <string name="friends_not_ready">Der Emoji-Vergleich konnte noch nicht vorbereitet werden.</string>
+    <string name="fc_error_sas_downgraded">Der Emoji-Vergleich wurde unterwegs entfernt, deshalb wurde nichts gesendet. Bitte um einen neuen Code oder trefft euch.</string>
+    <string name="friends_sas_dropped">Dieser Server hat den Emoji-Vergleich früher angeboten, jetzt nicht mehr. Sei vorsichtig und vergleiche die Sicherheitsnummern mit deinem Freund.</string>
+    <string name="share_unchecked_title">%1$s ist noch nicht geprüft</string>
+    <string name="share_unchecked_message">Du hast noch nicht mit %1$s verglichen, es könnte also jemand dazwischenstehen. Trotzdem teilen?</string>
+    <string name="share_unchecked_confirm">Trotzdem teilen</string>
 </resources>

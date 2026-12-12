@@ -70,7 +70,7 @@ class FriendActivity : FriendsScreenActivity() {
     private fun refresh() {
         scope.launch {
             try {
-                val overview = component.friendConnections.refresh()
+                val overview = component.refreshFriends(this@FriendActivity)
                 // A friendship made final gets the person id of the server.
                 entry = overview.friends.firstOrNull { it.pin.serverUrl == server && it.pin.personId == personId }
                 error = overview.errors[server]
@@ -109,7 +109,7 @@ class FriendActivity : FriendsScreenActivity() {
                         layoutParams = android.widget.LinearLayout.LayoutParams(-2, -2)
                     }
                 ) { rename(pin) },
-                ui.row(getString(R.string.friends_compare_numbers), label = getString(R.string.friends_check), tail = ui.chevron()) {
+                ui.row(getString(compareTitle(pin)), label = getString(R.string.friends_check), tail = ui.chevron()) {
                     startActivity(CompareActivity.intent(this, server, personId))
                 }
             )
@@ -126,6 +126,13 @@ class FriendActivity : FriendsScreenActivity() {
         show(body = body, title = name)
         return true
     }
+
+    private fun compareTitle(pin: FriendPin) =
+        if (pin.emojiIndices != null || component.friendConnections.awaitsEmojis(pin)) {
+            R.string.friends_compare_emojis
+        } else {
+            R.string.friends_compare_numbers
+        }
 
     private fun messages(body: MutableList<View>) {
         val failed = error ?: return

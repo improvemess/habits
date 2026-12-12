@@ -37,7 +37,7 @@ class GrantUnsealException : Exception("The grant cannot be opened")
  * Checked against the spec's test vectors in `LinkLessSharingVectorsTest`.
  */
 object FriendCrypto {
-    private const val PREFIX = "improvemess-habits-share:v1"
+    internal const val PREFIX = "improvemess-habits-share:v1"
     private const val GRANT_VERSION = "g1."
     private const val GRANT_BYTES = 32 + 12 + 32 + 16
     private const val NONCE_BYTES = 12
