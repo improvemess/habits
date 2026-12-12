@@ -266,7 +266,7 @@ class ScreenshotsTest : BaseUserInterfaceTest() {
         shot("25-friends")
         val habit = shots.habitList.getByPosition(0)
         open(Intent(context, ShareHabitActivity::class.java).setData(android.net.Uri.parse(habit.uriString)))
-        tap("Share with a friend")
+        tap("SHARE WITH A FRIEND")
         tap("Bob")
         shot("26-share-unchecked")
         open(CompareActivity.intent(context, SERVER, "Alice"))
