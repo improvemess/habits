@@ -42,6 +42,7 @@ import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
@@ -60,7 +61,8 @@ class LoopDBImporter(
     @AppScope logging: Logging,
     @AppScope val fileOpener: FileOpener,
     @AppScope val ownerIdentityStore: OwnerIdentityStore,
-    @AppScope val shareStore: ShareStore
+    @AppScope val shareStore: ShareStore,
+    @AppScope val inboundWriteStore: InboundWriteStore
 ) : AbstractImporter() {
 
     private val logger = logging.getLogger("LoopDBImporter")
@@ -134,6 +136,7 @@ class LoopDBImporter(
         }
         habitList.resort()
         if (importOwnerIdentity(db)) importShares(db)
+        importInboundWrites(db)
         db.close()
     }
 
@@ -296,6 +299,15 @@ class LoopDBImporter(
                 shareStore.enqueue(OutboxItem(share.id, OutboxItem.Kind.META, null, 0))
             }
         }
+    }
+
+    /**
+     * Takes over the history of write requests of friends; known request ids are skipped. The
+     * write permissions (`ShareWriters`) are deliberately not imported, see
+     * [org.isoron.uhabits.core.sharing.ShareWriterStore].
+     */
+    private fun importInboundWrites(db: Database) {
+        InboundWriteStore(db).findAll().forEach { inboundWriteStore.insert(it) }
     }
 
     private fun loadHabits(db: Database): List<HabitData> {

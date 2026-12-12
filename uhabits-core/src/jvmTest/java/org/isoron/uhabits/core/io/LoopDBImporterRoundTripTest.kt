@@ -48,6 +48,7 @@ import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeeklyPlan
 import org.isoron.uhabits.core.models.WeeklyPlanChange
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -376,7 +377,8 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             StandardLogging(),
             fileOpener,
             OwnerIdentityStore(buildMemoryDatabase()),
-            ShareStore(buildMemoryDatabase())
+            ShareStore(buildMemoryDatabase()),
+            InboundWriteStore(buildMemoryDatabase())
         ).importHabitsFromFile(userFile)
     }
 }

@@ -27,6 +27,7 @@ import org.isoron.platform.io.run
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentity
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
@@ -182,7 +183,8 @@ class LoopDBImporterOwnerIdentityTest : BaseUnitTest() {
             StandardLogging(),
             fileOpener,
             ownerIdentityStore,
-            shareStore
+            shareStore,
+            InboundWriteStore(buildMemoryDatabase())
         )
         importer.importHabitsFromFile(userFile)
         userFile.delete()
