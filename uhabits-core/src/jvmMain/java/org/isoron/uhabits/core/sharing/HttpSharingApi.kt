@@ -67,12 +67,6 @@ class HttpSharingApi(
         return decode(serverUrl) { json.decodeFromString(CreatedShare.serializer(), response).shareId }
     }
 
-    override suspend fun createInvite(serverUrl: String, deviceToken: String, shareId: String): Invite {
-        val response = request(serverUrl, "POST", "/api/v1/shares/${path(shareId)}/invites", token = deviceToken)
-        val invite = decode(serverUrl) { json.decodeFromString(InviteResponse.serializer(), response) }
-        return Invite(invite.code, invite.url, invite.expiresAt)
-    }
-
     override suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader> {
         val response = request(serverUrl, "GET", "/api/v1/shares/${path(shareId)}/readers", token = deviceToken)
         val readers = decode(serverUrl) { json.decodeFromString(Readers.serializer(), response).readers }
@@ -113,17 +107,6 @@ class HttpSharingApi(
         )
         val r = decode(serverUrl) { json.decodeFromString(Rotated.serializer(), response) }
         return KeyRotated(r.keyRevision, r.revision)
-    }
-
-    override suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption {
-        val response = request(
-            serverUrl,
-            "POST",
-            "/api/v1/invites/${path(code)}/redeem",
-            body = json.encodeToString(Redeem.serializer(), Redeem(displayName))
-        )
-        val r = decode(serverUrl) { json.decodeFromString(Redeemed.serializer(), response) }
-        return Redemption(r.shareId, r.readerId, r.readerToken, r.status)
     }
 
     override suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent {
@@ -253,9 +236,6 @@ class HttpSharingApi(
     private data class CreatedShare(val shareId: String)
 
     @Serializable
-    private data class InviteResponse(val code: String, val url: String, val expiresAt: String)
-
-    @Serializable
     private data class ReaderResponse(
         val readerId: String,
         val displayName: String? = null,
@@ -272,12 +252,6 @@ class HttpSharingApi(
 
     @Serializable
     private data class Rotated(val keyRevision: Int, val revision: Long)
-
-    @Serializable
-    private data class Redeem(val displayName: String? = null)
-
-    @Serializable
-    private data class Redeemed(val shareId: String, val readerId: String, val readerToken: String, val status: String)
 
     @Serializable
     private data class ReadEntryResponse(val date: String, val data: String, val revision: Long)

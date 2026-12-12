@@ -109,14 +109,6 @@
                     android:text="@string/share_with_friend" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/inviteButton"
-                    style="@style/ShareTextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="end"
-                    android:text="@string/share_invite" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/mcpButton"
                     style="@style/ShareTextButton"
                     android:layout_width="wrap_content"
@@ -128,43 +120,6 @@
                     style="@style/About.Item"
                     android:text="@string/share_mcp_hint"
                     android:textColor="?contrast60" />
-
-                <LinearLayout
-                    android:id="@+id/invitePanel"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <ImageView
-                        android:id="@+id/inviteQr"
-                        android:layout_width="220dp"
-                        android:layout_height="220dp"
-                        android:layout_gravity="center"
-                        android:layout_margin="8dp"
-                        android:background="@android:color/white"
-                        android:contentDescription="@string/share_invite_qr"
-                        android:padding="8dp" />
-
-                    <TextView
-                        android:id="@+id/inviteLink"
-                        style="@style/About.Item"
-                        android:textIsSelectable="true"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/inviteHint"
-                        style="@style/About.Item"
-                        android:textColor="?contrast60" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/sendLinkButton"
-                        style="@style/ShareTextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end"
-                        android:text="@string/share_send_link" />
-                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout

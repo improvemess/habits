@@ -30,7 +30,6 @@ import org.isoron.uhabits.core.models.Entry
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -38,7 +37,6 @@ class FriendsServiceTest {
     private val today = LocalDate(2026, 11, 24)
     private val server = "https://h.example"
     private val key = ShareKey.generate()
-    private val link get() = "$server/invite/c1#k=${key.encode()}&v=1"
     private lateinit var db: Database
     private lateinit var store: FriendStore
     private lateinit var api: FakeSharingApi
@@ -68,7 +66,7 @@ class FriendsServiceTest {
         db = TestDatabaseHelper.createEmptyDatabase()
         store = FriendStore(db)
         api = FakeSharingApi()
-        service = FriendsService(store, api, { 1 }, StandardLogging())
+        service = FriendsService(store, api, StandardLogging())
     }
 
     private suspend fun content(vararg entries: Pair<LocalDate, SharedEntry>, revision: Long = 5, status: String = "active") =
@@ -84,38 +82,30 @@ class FriendsServiceTest {
 
     private val yes = SharedEntry(SharedEntry.State.YES)
 
-    @Test
-    fun testAcceptRedeemsAndFetches() = runTest {
-        init()
-        api.shareContents["share-of-c1"] = content(today to yes, today.minus(1) to yes)
-        val result = service.accept(link, " Anna ")
-        val share = assertIs<AcceptResult.Accepted>(result).friendShare
-        assertEquals("Run", share.metadata?.name)
-        assertEquals(5, share.revision)
-        assertEquals(mapOf(today to Entry.YES_MANUAL, today.minus(1) to Entry.YES_MANUAL), store.entries(share.id))
-        assertEquals(listOf("discover", "redeemInvite", "readShare"), api.calls)
+    /** A share received with an invite link of an older version: no friendship, key revision 1. */
+    private suspend fun follow(): FriendShare {
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        service.refresh(share)
+        return store.findById(share.id)!!
     }
 
     @Test
-    fun testAcceptRejectsBadLinksAndServers() = runTest {
+    fun testAShareFromAnInviteLinkStaysReadable() = runTest {
         init()
-        assertIs<AcceptResult.InvalidLink>(service.accept("no link here", null))
-        assertIs<AcceptResult.InsecureServer>(service.accept("http://h.example/invite/c1#k=${key.encode()}&v=1", null))
-        api.failNext("discover", null)
-        assertIs<AcceptResult.Unreachable>(service.accept(link, null))
-        api.apiVersions = listOf("v2")
-        assertIs<AcceptResult.Incompatible>(service.accept(link, null))
-        api.apiVersions = listOf("v1")
-        api.failNext("redeemInvite", 410)
-        assertIs<AcceptResult.InviteGone>(service.accept(link, null))
-        assertTrue(store.findAll().isEmpty())
+        api.shareContents["share-of-c1"] = content(today to yes, today.minus(1) to yes)
+        val share = follow()
+        assertNull(share.friendshipId)
+        assertEquals("Run", share.metadata?.name)
+        assertEquals(5, share.revision)
+        assertEquals(mapOf(today to Entry.YES_MANUAL, today.minus(1) to Entry.YES_MANUAL), store.entries(share.id))
+        assertEquals(listOf("readShare"), api.calls)
     }
 
     @Test
     fun testSyncIsIncremental() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
         api.shareContents["share-of-c1"] = content(
             today to SharedEntry(SharedEntry.State.UNKNOWN),
             today.minus(2) to SharedEntry(SharedEntry.State.SKIP),
@@ -131,7 +121,7 @@ class FriendsServiceTest {
     fun testStatusChanges() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
 
         api.shareContents["share-of-c1"] = content(status = "inactive")
         service.sync()
@@ -152,7 +142,7 @@ class FriendsServiceTest {
     fun testARenewedKeyMakesTheHabitStaleUntilANewGrantArrives() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
         api.failNext("readShare", 409, code = "key_rotated")
         assertEquals(FriendsService.Result.DONE, service.sync())
         assertEquals(FriendShare.Status.STALE, store.findById(share.id)!!.status)
@@ -165,7 +155,7 @@ class FriendsServiceTest {
     fun testUnreachableServerAsksForRetry() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
-        service.accept(link, null)
+        follow()
         api.failNext("readShare", 503)
         assertEquals(FriendsService.Result.RETRY, service.sync())
     }
@@ -174,7 +164,7 @@ class FriendsServiceTest {
     fun testLeaveForgetsEvenOffline() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
         api.failNext("leaveShare", null)
         service.leave(share)
         assertNull(store.findById(share.id))
@@ -191,7 +181,7 @@ class FriendsServiceTest {
             // Before the history start: never shown.
             today.minus(5) to yes
         )
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
         val habit = service.habitOf(share)!!
         assertEquals("Run", habit.name)
         assertEquals(Entry.YES_MANUAL, habit.computedEntries.get(today).value)
@@ -212,7 +202,7 @@ class FriendsServiceTest {
             },
             revision = 1
         )
-        val share = (service.accept(link, null) as AcceptResult.Accepted).friendShare
+        val share = follow()
         val habit = service.habitOf(share)!!
         assertTrue(habit.pauses.isPaused(today.minus(1)))
         assertEquals(Entry.SKIP, habit.computedEntries.get(today.minus(1)).value)

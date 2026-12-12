@@ -18,8 +18,6 @@
  */
 package org.isoron.uhabits.sharing
 
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -64,7 +62,6 @@ import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.GrantInbox
 import org.isoron.uhabits.core.sharing.InboxSync
 import org.isoron.uhabits.core.sharing.IncomingGrant
-import org.isoron.uhabits.core.sharing.InviteLinks
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SuspiciousGrant
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
@@ -138,17 +135,12 @@ class FriendsActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(Menu.NONE, MENU_ACCEPT, Menu.NONE, R.string.accept_invite)
         menu.add(Menu.NONE, MENU_CONNECTIONS, Menu.NONE, R.string.friend_connections_manage)
         menu.add(Menu.NONE, MENU_REFRESH, Menu.NONE, R.string.refresh)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        MENU_ACCEPT -> {
-            acceptFromClipboard()
-            true
-        }
         MENU_CONNECTIONS -> {
             startActivity(Intent(this, FriendConnectionsActivity::class.java))
             true
@@ -367,16 +359,6 @@ class FriendsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun acceptFromClipboard() {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (text == null || InviteLinks.parse(text) == null) {
-            Toast.makeText(this, R.string.accept_invite_no_link, Toast.LENGTH_LONG).show()
-            return
-        }
-        startActivity(Intent(this, AcceptInviteActivity::class.java).putExtra(Intent.EXTRA_TEXT, text))
-    }
-
     private fun checkmarkPanels() =
         CheckmarkPanelViewFactory(this, preferences, CheckmarkButtonViewFactory(this, preferences))
 
@@ -398,7 +380,6 @@ class FriendsActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val MENU_ACCEPT = 1
         const val MENU_REFRESH = 2
         const val MENU_CONNECTIONS = 3
         const val MAX_BUTTONS = 7

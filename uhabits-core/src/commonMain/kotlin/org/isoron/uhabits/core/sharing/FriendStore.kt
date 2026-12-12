@@ -38,7 +38,7 @@ data class FriendShare(
     val revision: Long,
     /** Null until the first sync received the metadata. */
     val metadata: SharedHabitMetadata?,
-    /** The key revision of [key] (link-less sharing); invites always carry revision 1. */
+    /** The key revision of [key] (link-less sharing); invite links always carried revision 1. */
     val keyRevision: Int = 1,
     /** The friendship the share came through, null for an invite link. */
     val friendshipId: String? = null
