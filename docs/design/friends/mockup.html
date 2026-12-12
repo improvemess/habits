@@ -128,6 +128,17 @@ input::placeholder{color:var(--muted)}
 .emojis .e{display:block;font-size:40px;line-height:1.25}
 .emojis figcaption{font-size:12px;color:var(--muted)}
 
+/* Recording entries */
+.sub-row{padding-left:70px}
+.step{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent-soft);color:var(--accent-soft-ink);font:700 18px Roboto,system-ui,sans-serif;cursor:pointer;flex:none}
+.step:disabled{background:var(--line);color:var(--muted);cursor:default}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.chips button{border:0;border-radius:999px;padding:6px 14px;font:700 13px Roboto,system-ui,sans-serif;background:var(--card);color:var(--text);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.shade{background:#111;flex:1;padding:48px 8px}
+.note-card{background:var(--card);border-radius:20px;padding:14px 16px;margin-bottom:8px}
+.note-card .btn.inline{margin:0}
+
 /* Bottom sheet */
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
 .sheet{width:100%;background:var(--card);border-radius:28px 28px 0 0;padding:20px 20px 16px}
@@ -288,7 +299,7 @@ def('list', 'Friends', 'Habit list (entry point)', function (s) {
 def('friends', 'Friends', 'Friends', function (s) {
   var right = '<button class="icon" data-go="name" aria-label="Your name">' + avatar('Oli') + '</button>';
   var body;
-  if (s === 'empty') body = hero('🤝', 'No friends yet', 'Friends can follow the habits you choose. Only you can check them off. Everything is end-to-end encrypted.');
+  if (s === 'empty') body = hero('🤝', 'No friends yet', 'Friends can follow the habits you choose. They record entries only if you allow it. Everything is end-to-end encrypted.');
   else if (s === 'loading') body = skeletonCards(4);
   else if (s === 'offline') body = offline() + requests(true) + '<h3>Friends</h3>' + friendCards();
   else if (s === 'error') body = serverError('friends') + '<h3>Friends</h3>' + friendCards();
@@ -306,7 +317,8 @@ def('friend', 'Friends', 'Friend details', function (s) {
     back: 'friends', title: 'Anna',
     pill: '<span class="chip ok" style="margin-bottom:12px">Checked</span>',
     body: (s === 'offline' ? offline() : '') + (s === 'error' ? serverError('friend') : '') + shares +
-      card(row('', 'Name on this phone', 'Anna', '<span class="muted">Edit</span>', 'friend') + row('', 'Check', 'Compare emojis', '<span class="muted">&rsaquo;</span>', 'compare')) +
+      card(row('', 'Name on this phone', 'Anna', '<span class="muted">Edit</span>', 'friend') + row('', 'Check', 'Compare emojis', '<span class="muted">&rsaquo;</span>', 'compare') +
+        '<div class="row"><span class="grow"><span class="value">Tell me about entries</span><span class="label">A notification when Anna records one</span></span>' + toggle(notify, 'data-notify="1"', 'Tell me about entries from Anna') + '</div>') +
       safety() + btn('Remove friend', 'remove', 'danger', s === 'offline')
   });
 });
@@ -319,7 +331,7 @@ def('remove', 'Friends', 'Remove a friend', function (s) {
 });
 
 def('offer', 'Friends', 'New habit from a friend', function (s) {
-  var body = card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b> shares "Meditate"</span><span class="label">Checked</span></span></div><div class="sub muted">You can look, not change it. Anna can stop sharing at any time.</div>');
+  var body = card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b> shares "Meditate"</span><span class="label">Checked</span></span></div><div class="sub muted">You can look. Anna decides whether you can record entries, and can stop sharing at any time.</div>');
   if (s === 'loading') body = waiting('Getting "Meditate"', '');
   if (s === 'empty') body = hero('📭', 'Nothing to accept', 'Anna took this offer back.');
   if (s === 'offline') body = offline('Accept it when you are online again.') + body;
@@ -334,7 +346,7 @@ def('followed', 'Friends', "A friend's habit", function (s) {
   if (s === 'empty') body = hero('🌱', 'No entries yet', 'Anna shares from 12 Dec on. New entries appear here.');
   if (s === 'offline') body = offline() + body;
   if (s === 'error') body = banner('warn', 'Anna stopped sharing this habit', 'You see what you received before.') + body;
-  return screen({ back: 'friends', title: 'Running', pill: '<span class="pill">From Anna &middot; read only</span>', body: body, foot: btn(s === 'error' ? 'Delete from my phone' : 'Stop following', 'friends', 'text') });
+  return screen({ back: 'friends', title: 'Running', pill: '<span class="pill">From Anna &middot; read only</span>', body: body, foot: (s === 'normal' ? btn('Demo: Anna allows recording', 'record', 'text') : '') + btn(s === 'error' ? 'Delete from my phone' : 'Stop following', 'friends', 'text') });
 }, '"Error" shows an ended share.');
 
 /* Adding a friend */
@@ -459,6 +471,9 @@ def('detail', 'Share a habit', 'Habit screen', function (s) {
   var body = card(days() + habit('Running', 'teal', [1, 1, 0, 1], 80, 'detail'));
   if (s === 'loading') body = skeletonCards(2);
   else body += card(row('<span style="width:24px">' + I.share + '</span>', 'Sharing', who, '<span class="muted">&rsaquo;</span>', s === 'empty' ? 'share' : 'access')) + card(row('', 'Frequency', '3 times per week') + row('', 'Reminder', '07:00'));
+  if (s === 'normal') body += '<h3>Recorded by friends</h3>' + card(
+    '<div class="row"><span class="grow"><span class="value">Today: done</span><span class="label">Recorded by Anna, 14:02</span></span><button class="btn inline text" data-go="detail">Undo</button></div>' +
+    '<div class="row"><span class="grow"><span class="value">Wed 9 Dec: done</span><span class="label">Recorded by AI assistant, 21:10</span></span><button class="btn inline text" data-go="detail">Undo</button></div>');
   if (s === 'offline') body = offline('New entries are sent later.') + body;
   if (s === 'error') body = banner('err', 'Friends do not see your latest entries', 'Sending failed.', 'Try again', 'detail') + body;
   return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'list', title: 'Running', pill: '<span class="pill">Build &middot; Yes or no</span>', body: body }) + '</div>';
@@ -466,6 +481,19 @@ def('detail', 'Share a habit', 'Habit screen', function (s) {
 
 var switches = { Anna: true, Ben: false, ai: false };
 var period = 'today';
+var can = { Anna: false, Ben: false, ai: false };
+var daysBack = { Anna: 2, Ben: 2, ai: 2 };
+var notify = true;
+function toggle(on, data, label, off) {
+  return '<button class="switch" role="switch" aria-label="' + label + '" aria-checked="' + on + '" ' + data + (off ? ' disabled' : '') + '></button>';
+}
+function recordRows(who, name, off) {
+  var n = daysBack[who];
+  var out = '<div class="row sub-row"><span class="grow"><span class="value">Can record entries</span></span>' + toggle(can[who], 'data-can="' + who + '"', name + ' can record entries', off) + '</div>';
+  if (!can[who]) return out;
+  function step(by, sign, label) { return '<button class="step" data-days="' + who + '" data-by="' + by + '" aria-label="' + label + '"' + (off || n + by < 2 || n + by > 7 ? ' disabled' : '') + '>' + sign + '</button>'; }
+  return out + '<div class="row sub-row"><span class="grow"><span class="label">How far back</span><span class="value" role="status">' + (n === 2 ? 'Today and yesterday' : 'The last ' + n + ' days') + '</span></span>' + step(-1, '&minus;', 'One day less') + step(1, '+', 'One day more') + '</div>';
+}
 function pick(who, name, sub, off) {
   return '<div class="row">' + avatar(who) + '<span class="grow"><span class="value">' + name + '</span><span class="label">' + sub + '</span></span><button class="switch" role="switch" aria-label="Share with ' + name + '" aria-checked="' + (!off && switches[who]) + '" data-switch="' + who + '"' + (off ? ' disabled' : '') + '></button></div>';
 }
@@ -473,10 +501,11 @@ function periodRow(id, title, sub) {
   return '<button class="row" role="radio" aria-checked="' + (period === id) + '" data-period="' + id + '"><span class="radio" aria-hidden="true"></span><span class="grow"><span class="value">' + title + '</span><span class="label">' + sub + '</span></span></button>';
 }
 def('share', 'Share a habit', 'Share (one screen)', function (s) {
-  var list = card(pick('Anna', 'Anna', 'Checked') + pick('Ben', 'Ben', 'Not checked yet') + pick('ai', 'AI assistant', 'Can read it while answering you') +
+  function friend(who, name, sub) { return pick(who, name, sub) + (switches[who] ? recordRows(who, name) : ''); }
+  var list = card(friend('Anna', 'Anna', 'Checked') + friend('Ben', 'Ben', 'Not checked yet') + friend('ai', 'AI assistant', 'Can read it while answering you') +
     pick('Carla', 'Carla', 'Uses another server, cannot be shared with', true) + '<button class="row" data-go="add"><span class="dot">+</span><span class="grow"><span class="value">Add a friend</span></span></button>');
   var rest = '<h3>How much can they see?</h3>' + card('<div role="radiogroup">' + periodRow('today', 'From today', 'Older entries stay private') + periodRow('all', 'Whole history', 'Everything you ever entered') + '</div>') +
-    '<p class="small muted">Notes are never shared. Friends can look, not change.</p>' +
+    '<p class="small muted">Notes are never shared. Friends can only look, unless you allow them to record entries.</p>' +
     (switches.ai ? banner('ai', 'You are sharing with an AI assistant', 'It and the people who run it can read this habit while it answers you.') : '');
   var n = Object.keys(switches).filter(function (k) { return switches[k]; }).length;
   var body = '<h3>Who can see it?</h3>' + list + rest, foot = btn('Share', 'shared', '', !n);
@@ -498,7 +527,9 @@ def('shared', 'Share a habit', 'Shared', function (s) {
 
 def('access', 'Manage access', 'Who can see this habit', function (s) {
   function who(av, name, since) { return '<div class="row">' + avatar(av) + '<span class="grow"><span class="value">' + name + '</span><span class="label">Since ' + since + '</span></span><button class="btn inline text" data-go="stop"' + (s === 'offline' ? ' disabled' : '') + '>Stop sharing</button></div>'; }
-  var body = card(who('Anna', 'Anna', '3 Dec') + who('ai', 'AI assistant', 'today'));
+  var off = s === 'offline';
+  var body = card(who('Anna', 'Anna', '3 Dec') + recordRows('Anna', 'Anna', off) + who('ai', 'AI assistant', 'today') + recordRows('ai', 'AI assistant', off)) +
+    '<p class="small muted">Your own entries always win. You see every entry a friend records, and can undo it.</p>';
   if (s === 'loading') body = skeletonCards(2);
   if (s === 'empty') body = hero('🔒', 'Only you', 'Nobody else can see this habit.');
   if (s === 'offline') body = offline('This list may be out of date. Changes need a connection.') + body;
@@ -526,6 +557,63 @@ def('stopped', 'Manage access', 'Result', function (s) {
   if (s === 'error') body = banner('err', 'Anna was removed, but Ben did not get the new key', 'Ben cannot see new entries until you send it again.', 'Send to Ben again', 'access') + body;
   return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'access', close: true, body: body, foot: btn('Done', 'access') }) + '</div>';
 }, '"Error": the removal worked, one remaining friend still needs the new key.');
+
+/* Recording entries */
+def('warnrecord', 'Record entries', 'Friend not checked', function (s) {
+  var content = '<h2>Let Ben record entries?</h2><p>You have not compared emojis with Ben, so it is not certain that this really is Ben.</p>' +
+    btn('Compare emojis', 'compare') + '<button class="btn tonal" data-go="share" data-allow="Ben"' + (s === 'offline' ? ' disabled' : '') + '>Allow anyway</button>' + btn('Cancel', 'share', 'text');
+  if (s === 'loading') content = '<h2>Allowing</h2>' + waiting('One moment', '');
+  if (s === 'offline') content = offline('Allowing needs a connection.') + content;
+  if (s === 'error') content = banner('err', 'Ben cannot record entries yet', 'The server did not answer. Please try again.') + content;
+  return '<div style="display:contents;' + habitVars('teal') + '">' + SCREENS.share.render('normal') + '<div class="scrim"><div class="sheet" role="dialog" aria-label="Let Ben record entries?">' + content + '</div></div></div>';
+}, 'Also shown for an AI assistant that is not checked. "Allow anyway" turns the switch on.');
+
+def('notification', 'Record entries', 'Owner: notification', function (s) {
+  function note(title, text, undo) {
+    return '<div class="note-card"><span class="label">Improvemess Habits &middot; Changes by friends</span><span class="value"><b>' + title + '</b></span>' +
+      (text ? '<span class="muted">' + text + '</span><br>' : '') + (undo ? '<button class="btn inline text" data-go="notification" data-undo="1">Undo</button>' : '') + '</div>';
+  }
+  var one = note('Anna marked "Meditate" as done for today', '', true);
+  var body = one + note('AI assistant recorded 2 entries', 'Read pages: added 5 pages today<br>Go to bed: 22:45 yesterday', true);
+  if (s === 'empty') body = note('Nothing to undo', 'The entry was changed since.', false);
+  if (s === 'loading') body = note('Undoing', '', false);
+  if (s === 'offline') body = note('Undone', 'Anna learns about it when you are online.', false);
+  if (s === 'error') body = note('Not undone', 'Open the habit and try again.', false) + one;
+  return '<div class="shade">' + body + '</div>';
+}, '"Empty" is Undo after the entry was changed. A tap opens the habit screen; the group of two opens to one Undo per entry.');
+
+var kind = 'check';
+var KINDS = { check: ['Yes or no', 'Running', 'done'], amount: ['Amount', 'Read pages', '5 pages'], duration: ['Duration', 'Meditate', '30 min'], time: ['Time of day', 'Go to bed', '22:45'] };
+def('record', 'Record entries', "Friend's view: record", function (s) {
+  var k = KINDS[kind], off = s === 'loading';
+  function input(label, value) { return card('<div class="row"><span class="grow"><span class="label">' + label + '</span><input type="text" aria-label="' + label + '" value="' + value + '"></span></div>'); }
+  var control = {
+    check: btn('Done', 'recordstatus', '', off) + btn('Not done', 'recordstatus', 'tonal', off),
+    amount: input('Pages', '5') + btn('Add', 'recordstatus', '', off) + btn('Set as total', 'recordstatus', 'tonal', off),
+    duration: input('Duration', '30 min') + btn('Save', 'recordstatus', '', off),
+    time: input('Time', '22:45') + btn('Save', 'recordstatus', '', off)
+  }[kind];
+  var chooser = '<div class="chips" role="group" aria-label="Demo: kind of habit">' + Object.keys(KINDS).map(function (id) { return '<button data-kind="' + id + '" aria-pressed="' + (kind === id) + '">' + KINDS[id][0] + '</button>'; }).join('') + '</div>';
+  var body = '<h3>Day</h3>' + card('<div role="radiogroup">' + periodRow('today', 'Today', 'Sat 12 Dec') + periodRow('all', 'Yesterday', 'Fri 11 Dec') + '</div>') + control;
+  if (s === 'loading') body = banner('info', 'Waiting for Anna\'s phone', 'Today: ' + k[2] + '. Usually within 15 minutes.') + body;
+  if (s === 'empty') body = banner('warn', 'Anna does not let you record entries any more', 'You can still look.');
+  if (s === 'offline') body = offline('Your entry is kept and sent later.') + body;
+  if (s === 'error') body = banner('warn', 'Not saved', 'Anna already has an entry for this day.') + body;
+  return screen({ back: 'friends', title: k[1], pill: '<span class="pill">From Anna &middot; you can record</span>', body: chooser + body });
+}, 'One control per kind of habit; the chips at the top are only for this mockup. "Empty": permission taken back.');
+
+def('recordstatus', 'Record entries', "Friend's view: states", function (s) {
+  function entry(day, value, chip, cls, why) {
+    return '<div class="row"><span class="grow"><span class="value">' + day + ': ' + value + '</span>' + (why ? '<span class="label">' + why + '</span>' : '') + '</span><span class="chip ' + cls + '">' + chip + '</span></div>';
+  }
+  var body = card(entry('Today', 'done', 'Waiting', 'off', 'For Anna\'s phone') + entry('Fri 11 Dec', 'done', 'Saved', 'ok') +
+    entry('Thu 10 Dec', 'done', 'Not saved', 'warn', 'Anna already has an entry for this day') + entry('Wed 9 Dec', 'done', 'Undone', 'warn', 'Anna undid it'));
+  if (s === 'loading') body = skeletonCards(2);
+  if (s === 'empty') body = hero('🌱', 'Nothing recorded yet', 'What you record for Anna shows up here.');
+  if (s === 'offline') body = offline('Your entry is kept and sent later.') + body;
+  if (s === 'error') body = serverError('recordstatus') + body;
+  return screen({ back: 'record', title: 'Your entries', pill: '<span class="pill">Running &middot; from Anna</span>', body: body });
+}, 'The states as a list. In the app they sit on the habit screen below the control.');
 
 /* ---------- web pages (AI assistant) ---------- */
 function web(path, title, body, foot) {
@@ -665,13 +753,21 @@ function render() {
   history.replaceState(null, '', '#screen=' + current.screen + '&state=' + current.state + '&theme=' + current.theme + (current.bare ? '&bare=1' : ''));
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest('[data-go],[data-set],[data-switch],[data-period],[data-lock]');
+  var t = e.target.closest('[data-go],[data-set],[data-switch],[data-period],[data-lock],[data-can],[data-days],[data-notify],[data-kind],[data-allow]');
   if (!t || t.disabled) return;
+  if (t.dataset.allow) { can[t.dataset.allow] = true; switches[t.dataset.allow] = true; }
   if (t.dataset.set) current[t.dataset.set] = t.dataset.value;
   else if (t.dataset.switch) switches[t.dataset.switch] = !switches[t.dataset.switch];
   else if (t.dataset.period) period = t.dataset.period;
   else if (t.dataset.lock) lock = !lock;
-  else if (SCREENS[t.dataset.go]) { current.screen = t.dataset.go; current.state = 'normal'; }
+  else if (t.dataset.can) {
+    if (!can[t.dataset.can] && t.dataset.can === 'Ben') { current.screen = 'warnrecord'; current.state = 'normal'; }
+    else can[t.dataset.can] = !can[t.dataset.can];
+  }
+  else if (t.dataset.days) daysBack[t.dataset.days] += Number(t.dataset.by);
+  else if (t.dataset.notify) notify = !notify;
+  else if (t.dataset.kind) kind = t.dataset.kind;
+  else if (SCREENS[t.dataset.go]) { current.screen = t.dataset.go; current.state = t.dataset.undo ? 'offline' : 'normal'; }
   else return;
   render();
 });
