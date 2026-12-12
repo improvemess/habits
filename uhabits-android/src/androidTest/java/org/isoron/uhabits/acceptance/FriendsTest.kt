@@ -157,7 +157,8 @@ class FriendsTest : BaseUserInterfaceTest() {
     }
 
     private fun shareHabit() = context.startActivity(
-        ShareHabitActivity.intent(context, component.habitList.getByPosition(0)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ShareHabitActivity.intent(context, component.habitList.getByPosition(0))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     )
 
     private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
