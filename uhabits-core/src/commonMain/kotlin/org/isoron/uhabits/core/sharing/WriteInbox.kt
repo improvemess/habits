@@ -67,7 +67,8 @@ class WriteInbox(
     private val habitList: HabitList,
     private val commandRunner: CommandRunner,
     private val entryWriter: ExternalEntryWriter,
-    private val now: () -> Long
+    private val now: () -> Long,
+    private val maxAppliedPerDay: Int = MAX_APPLIED_PER_DAY
 ) {
     /** A request whose sender is verified and whose content could be opened. */
     private class Candidate(
@@ -309,7 +310,7 @@ class WriteInbox(
         val days = minOf(writer.maxDaysBack, ShareWriter.MAX_DAYS_BACK)
         val earliest = maxOf(share.historyStart, today.minus(days - 1))
         if (request.date.isNewerThan(today) || request.date.isOlderThan(earliest)) return rejected(WriteAck.Reason.DATE)
-        if (history.countAppliedSince(friendshipId, now() - 1.days.inWholeMilliseconds) >= MAX_APPLIED_PER_DAY) {
+        if (history.countAppliedSince(friendshipId, now() - 1.days.inWholeMilliseconds) >= maxAppliedPerDay) {
             return rejected(WriteAck.Reason.LIMIT_REACHED)
         }
         if (Instant.fromEpochMilliseconds(now()) > request.expiresAt) return Decision(InboundWrite.Status.EXPIRED)

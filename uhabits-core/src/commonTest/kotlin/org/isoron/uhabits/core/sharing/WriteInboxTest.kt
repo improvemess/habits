@@ -106,6 +106,7 @@ class WriteInboxTest : BaseUnitTest() {
     private lateinit var writers: ShareWriterStore
     private lateinit var history: InboundWriteStore
     private lateinit var inbox: WriteInbox
+    private lateinit var identity: IdentityService
     private val pins = InMemoryFriendPinStore()
     private val friendshipsApi = FakeFriendshipsApi()
     private val writesApi = FakeInboxWritesApi()
@@ -125,27 +126,31 @@ class WriteInboxTest : BaseUnitTest() {
                 if (command is CreateRepetitionCommand) events.add(command)
             }
         })
-        val identity = IdentityService(
+        identity = IdentityService(
             InMemoryIdentityKeyStorage().apply { keys = me },
             InMemoryIdentityRegistrations(),
             FakeFriendsApi()
         ) { 1_000_000L }
-        inbox = WriteInbox(
-            identity,
-            friendshipsApi,
-            writesApi,
-            pins,
-            shares,
-            writers,
-            history,
-            FakeDeviceTokens(),
-            habitList,
-            commandRunner,
-            ExternalEntryWriter(habitList, commandRunner, mock())
-        ) { now }
+        inbox = inbox()
         befriend(alice, "fs-1")
         befriend(carol, "fs-2")
     }
+
+    private fun inbox(maxAppliedPerDay: Int = WriteInbox.MAX_APPLIED_PER_DAY) = WriteInbox(
+        identity,
+        friendshipsApi,
+        writesApi,
+        pins,
+        shares,
+        writers,
+        history,
+        FakeDeviceTokens(),
+        habitList,
+        commandRunner,
+        ExternalEntryWriter(habitList, commandRunner, mock()),
+        now = { now },
+        maxAppliedPerDay = maxAppliedPerDay
+    )
 
     private fun befriend(person: TestPerson, friendshipId: String) {
         pins.put(
@@ -641,13 +646,16 @@ class WriteInboxTest : BaseUnitTest() {
         init()
         val habit = shared(HabitType.NUMERICAL)
         allow(habit.share, "fs-2", carol)
-        repeat(WriteInbox.MAX_APPLIED_PER_DAY) { request(habit, value(1.0), op = WriteRequest.Op.ADD) }
+        // A small limit: signing 50 requests takes too long with the JS crypto of the browser tests.
+        val limit = 3
+        inbox = inbox(maxAppliedPerDay = limit)
+        repeat(limit) { request(habit, value(1.0), op = WriteRequest.Op.ADD) }
         val tooMuch = request(habit, value(1.0), op = WriteRequest.Op.ADD)
         val otherFriend = request(habit, value(1.0), op = WriteRequest.Op.ADD, sender = carol)
         inbox.sync()
         assertStatus(tooMuch, WriteAck.Status.REJECTED, WriteAck.Reason.LIMIT_REACHED)
         assertEquals(WriteAck.Status.APPLIED, answer(otherFriend, carol).status)
-        assertEquals((WriteInbox.MAX_APPLIED_PER_DAY + 1) * 1000, habit.entry().value)
+        assertEquals((limit + 1) * 1000, habit.entry().value)
 
         now += 25.hours.inWholeMilliseconds
         val later = request(habit, value(1.0), op = WriteRequest.Op.ADD)
