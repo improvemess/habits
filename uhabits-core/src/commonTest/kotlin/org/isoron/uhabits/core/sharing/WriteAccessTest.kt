@@ -28,12 +28,14 @@ class WriteAccessTest : BaseUnitTest() {
         if (::db.isInitialized) db.close()
     }
 
+    private var scheduled = 0
+
     private suspend fun init() {
         db = buildMemoryDatabase()
         shares = ShareStore(db)
         writers = ShareWriterStore(db)
         share = shares.insert("s1", "habit-uuid", server, ShareKey.generate(), LocalDate(2026, 1, 1), 1)
-        access = WriteAccess(writers, sharingApi, writesApi, FakeDeviceTokens()) { 99 }
+        access = WriteAccess(writers, sharingApi, writesApi, FakeDeviceTokens(), { scheduled++ }) { 99 }
     }
 
     @Test
@@ -50,6 +52,7 @@ class WriteAccessTest : BaseUnitTest() {
         access.allow(share, friend)
         assertEquals(listOf("allow s1 fs-1"), writesApi.calls)
         assertEquals(ShareWriter(server, "s1", "fs-1", "bob-1", 99, 2), access.find(share, "fs-1"))
+        assertEquals(1, scheduled)
     }
 
     @Test
@@ -58,6 +61,7 @@ class WriteAccessTest : BaseUnitTest() {
         writesApi.failure = SharingApiException(410, "friendship ended")
         assertFailsWith<SharingApiException> { access.allow(share, friend) }
         assertNull(access.find(share, "fs-1"))
+        assertEquals(0, scheduled)
     }
 
     @Test

@@ -28,6 +28,7 @@ class WriteAccess(
     private val sharing: SharingApi,
     private val api: WritesApi,
     private val tokens: DeviceTokenSource,
+    private val onAllowed: () -> Unit = {},
     private val now: () -> Long
 ) {
     /** Whether the server can relay entries (`writes-v1`). Needs a connection. */
@@ -49,6 +50,7 @@ class WriteAccess(
         writers.put(
             ShareWriter(share.serverUrl, share.shareId, friendshipId, friend.personId, now(), days(maxDaysBack))
         )
+        onAllowed()
     }
 
     /** Changes how far back an allowed friend may write; only this device knows the number. */

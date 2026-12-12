@@ -136,7 +136,10 @@ class WriteInboxTest : BaseUnitTest() {
         befriend(carol, "fs-2")
     }
 
-    private fun inbox(maxAppliedPerDay: Int = WriteInbox.MAX_APPLIED_PER_DAY) = WriteInbox(
+    private fun inbox(
+        maxAppliedPerDay: Int = WriteInbox.MAX_APPLIED_PER_DAY,
+        publish: suspend () -> Unit = {}
+    ) = WriteInbox(
         identity,
         friendshipsApi,
         writesApi,
@@ -149,7 +152,8 @@ class WriteInboxTest : BaseUnitTest() {
         commandRunner,
         ExternalEntryWriter(habitList, commandRunner, mock()),
         now = { now },
-        maxAppliedPerDay = maxAppliedPerDay
+        maxAppliedPerDay = maxAppliedPerDay,
+        publish = publish
     )
 
     private fun befriend(person: TestPerson, friendshipId: String) {
@@ -910,6 +914,44 @@ class WriteInboxTest : BaseUnitTest() {
         inbox.sync()
         assertStatus(id, WriteAck.Status.UNDONE)
         assertEquals(now, history.find(id)?.ackedAt)
+    }
+
+    // Publishing and scheduling
+
+    @Test
+    fun testEntriesArePublishedBeforeTheyAreAcknowledged() = runTest {
+        init()
+        val habit = shared()
+        val id = request(habit, yes())
+        val published = mutableListOf<Pair<Int, Long?>>()
+        inbox = inbox(publish = { published.add(habit.entry().value to history.find(id)?.ackedAt) })
+        inbox.sync()
+        assertTrue(inbox.undo(id))
+        assertEquals(listOf<Pair<Int, Long?>>(Entry.YES_MANUAL to null, Entry.UNKNOWN to null), published)
+    }
+
+    @Test
+    fun testNeededWhileAFriendMayWrite() = runTest {
+        init()
+        assertFalse(inbox.isNeeded())
+        val habit = shared()
+        assertTrue(inbox.isNeeded())
+        writers.removeShare(server, habit.share.shareId)
+        assertFalse(inbox.isNeeded())
+    }
+
+    @Test
+    fun testNeededWhileAnAnswerIsNotSent() = runTest {
+        init()
+        val habit = shared()
+        writesApi.failAck = SharingApiException(null, "offline")
+        request(habit, yes())
+        inbox.sync()
+        writers.removeShare(server, habit.share.shareId)
+        assertTrue(inbox.isNeeded())
+        writesApi.failAck = null
+        inbox.sync()
+        assertFalse(inbox.isNeeded())
     }
 
     // The server

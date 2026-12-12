@@ -102,6 +102,35 @@ fun ShareSyncWork.scheduleFriendsWaiting(context: Context) {
     )
 }
 
+/**
+ * To call on app start and resume: fetches the write requests of friends right
+ * away and keeps looking every 15 minutes, as long as [needed].
+ */
+fun ShareSyncWork.updateWriteInbox(context: Context, needed: Boolean) {
+    if (!needed) {
+        WorkManager.getInstance(context).cancelUniqueWork(WRITE_INBOX)
+        return
+    }
+    schedulePeriodicWriteInbox(context)
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        "write-inbox-now",
+        ExistingWorkPolicy.KEEP,
+        OneTimeWorkRequestBuilder<WriteInboxWorker>().setConstraints(onlineConstraints()).build()
+    )
+}
+
+/** Only the periodic part of [updateWriteInbox]; does nothing if it is scheduled already. */
+fun ShareSyncWork.schedulePeriodicWriteInbox(context: Context) {
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        WRITE_INBOX,
+        ExistingPeriodicWorkPolicy.KEEP,
+        PeriodicWorkRequestBuilder<WriteInboxWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(onlineConstraints())
+            .build()
+    )
+}
+
+private const val WRITE_INBOX = "write-inbox"
 private const val FRIENDS_WAITING = "friends-waiting"
 private const val KEY_WAITING_RUN = "waiting"
 
@@ -134,6 +163,20 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     } catch (e: Exception) {
         Log.e("ShareSyncWork", "Syncing friends' habits failed", e)
         Result.retry()
+    }
+}
+
+/** Applies the write requests of friends and answers them. */
+class WriteInboxWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        val inbox = HabitsApplication.component.writeInbox
+        // No retry: servers that failed are asked again by the next periodic run.
+        inbox.sync()
+        if (!inbox.isNeeded()) ShareSyncWork.updateWriteInbox(applicationContext, needed = false)
+        Result.success()
+    } catch (e: Exception) {
+        Log.e("ShareSyncWork", "Fetching write requests failed", e)
+        Result.failure()
     }
 }
 

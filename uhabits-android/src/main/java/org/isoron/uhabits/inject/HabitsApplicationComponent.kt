@@ -95,6 +95,7 @@ import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
+import org.isoron.uhabits.sharing.schedulePeriodicWriteInbox
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -316,7 +317,8 @@ abstract class HabitsApplicationComponent(
         deviceIdentity: DeviceIdentity,
         habitList: HabitList,
         commandRunner: CommandRunner,
-        notificationTray: NotificationTray
+        notificationTray: NotificationTray,
+        shareSyncer: ShareSyncer
     ): WriteInbox = WriteInbox(
         identity,
         friendships,
@@ -328,7 +330,8 @@ abstract class HabitsApplicationComponent(
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
         habitList,
         commandRunner,
-        ExternalEntryWriter(habitList, commandRunner, notificationTray)
+        ExternalEntryWriter(habitList, commandRunner, notificationTray),
+        publish = { shareSyncer.sync() }
     ) { System.currentTimeMillis() }
 
     @AppScope
@@ -365,7 +368,8 @@ abstract class HabitsApplicationComponent(
         writers,
         sharingApi,
         writesApi,
-        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity)
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        onAllowed = { ShareSyncWork.schedulePeriodicWriteInbox(appContext) }
     ) { System.currentTimeMillis() }
 
     @AppScope
