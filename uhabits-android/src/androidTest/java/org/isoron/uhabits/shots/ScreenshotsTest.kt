@@ -1,3 +1,5 @@
+@file:Suppress("ktlint")
+
 package org.isoron.uhabits.shots
 
 import android.content.Context
