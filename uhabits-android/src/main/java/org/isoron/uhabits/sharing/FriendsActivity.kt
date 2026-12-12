@@ -19,6 +19,7 @@
 package org.isoron.uhabits.sharing
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.util.Log
 import android.view.Menu
@@ -54,7 +55,9 @@ import org.isoron.uhabits.activities.habits.list.views.NumberButtonViewFactory
 import org.isoron.uhabits.activities.habits.list.views.NumberPanelViewFactory
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.sharing.FriendConnections
 import org.isoron.uhabits.core.sharing.FriendCrypto
+import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendShare
 import org.isoron.uhabits.core.sharing.FriendsError
 import org.isoron.uhabits.core.sharing.FriendsException
@@ -64,6 +67,7 @@ import org.isoron.uhabits.core.sharing.InboxSync
 import org.isoron.uhabits.core.sharing.IncomingGrant
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SuspiciousGrant
+import org.isoron.uhabits.core.sharing.friendIn
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -84,6 +88,7 @@ class FriendsActivity : AppCompatActivity() {
 
     private lateinit var service: FriendsService
     private lateinit var inbox: GrantInbox
+    private lateinit var connections: FriendConnections
     private var incoming: InboxSync? = null
     private lateinit var preferences: Preferences
     private lateinit var header: HeaderView
@@ -100,6 +105,7 @@ class FriendsActivity : AppCompatActivity() {
         AndroidThemeSwitcher(this, component.preferences).apply()
         service = component.friendsService
         inbox = component.grantInbox
+        connections = component.friendConnections
         preferences = component.preferences
 
         // Inflated for its dark action bar theme, like the toolbar of the habit list.
@@ -195,10 +201,12 @@ class FriendsActivity : AppCompatActivity() {
             content.addView(note(getString(R.string.friends_empty)))
             return
         }
+        val pins = connections.pins()
         for (share in shares) {
+            content.addView(ownerLabel(ownerOf(share, pins)))
             val habit = service.habitOf(share)
             if (habit == null) {
-                content.addView(note(getString(R.string.friends_loading, host(share.serverUrl))))
+                content.addView(note(statusText(share) ?: getString(R.string.friends_loading, host(share.serverUrl))))
                 continue
             }
             val card = HabitCardView(this, checkmarkPanels(), numberPanels(), readOnly)
@@ -218,6 +226,18 @@ class FriendsActivity : AppCompatActivity() {
             content.addView(card, MATCH_PARENT, WRAP_CONTENT)
             statusText(share)?.let { content.addView(note(it)) }
         }
+    }
+
+    /** Whose habit this is, so that equally named habits of two friends can be told apart. */
+    private fun ownerOf(share: FriendShare, pins: List<FriendPin>): String {
+        if (share.friendshipId == null) return getString(R.string.friends_from_invite_link, host(share.serverUrl))
+        val friend = share.friendIn(pins) ?: return getString(R.string.friends_unknown_friend, host(share.serverUrl))
+        return nameOf(friend.displayName)
+    }
+
+    private fun ownerLabel(name: String) = note(name).apply {
+        setTypeface(typeface, Typeface.BOLD)
+        setPadding(paddingLeft, content.dp(12f).toInt(), paddingRight, 0)
     }
 
     private fun renderInbox() {

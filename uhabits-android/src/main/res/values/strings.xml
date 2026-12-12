@@ -587,6 +587,8 @@
     <string name="friends">Friends</string>
     <string name="friends_empty">No friend shares a habit with you yet. Connect with a friend under \"Friend connections\"; habits they share with you appear here.</string>
     <string name="friends_loading">Loading a habit from %1$s…</string>
+    <string name="friends_from_invite_link">Received by invite link (%1$s)</string>
+    <string name="friends_unknown_friend">Unknown friend (%1$s)</string>
     <string name="friends_status_inactive">Your friend has not been active for a while.</string>
     <string name="friends_status_ended">Your friend stopped sharing this habit.</string>
     <string name="friends_status_removed">Your friend removed you from this habit.</string>
