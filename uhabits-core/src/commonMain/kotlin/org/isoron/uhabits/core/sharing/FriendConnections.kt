@@ -639,6 +639,10 @@ class FriendConnections(
         pins.put(pin.copy(mcp = mcp))
     }
 
+    /** Whether the emojis of [pin] can still appear: the friend has not revealed its value yet. */
+    fun awaitsEmojis(pin: FriendPin): Boolean =
+        pin.emojiIndices == null && sas.requester(pin.serverUrl, pin.fingerprint) != null
+
     /** Records that the user compared (or no longer vouches for) the fingerprint of [pin]. */
     fun setVerified(pin: FriendPin, verified: Boolean) {
         pins.put(pin.copy(verified = verified))

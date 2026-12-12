@@ -649,8 +649,6 @@
     <string name="fc_candidate_message">%1$s via %2$s wants to be your friend. Compare the safety number below with the one on your friend’s screen before you send the request.</string>
     <string name="fc_candidate_message_unnamed">A friend on %1$s. Compare the safety number below with the one on your friend’s screen before you send the request.</string>
     <string name="fc_matches_link">The safety number matches the one in the link. A link can be changed on its way to you, so compare it with your friend as well.</string>
-    <string name="fc_compare_by_hand">The link has no fingerprint. Compare this one with the screen of your friend.</string>
-    <string name="fc_compared">I compared the fingerprint with my friend</string>
     <string name="fc_send_request">Send request</string>
     <string name="fc_key_changed_title">The key of this friend changed</string>
     <string name="fc_key_changed_message">You are friends with this person already, but with another key (%1$s). Nothing was sent. If you know the key changed, remove the friend first and add them again.</string>
@@ -674,7 +672,7 @@
     <string name="fc_is_mcp">This friend is an AI assistant</string>
     <string name="fc_mcp_explanation">An AI assistant can read the habits you share with it while it processes a request of its user, and so can its operator. Share only what you want them to see, and remove the friend to stop.</string>
     <string name="fc_unpinned">Not checked on this phone</string>
-    <string name="fc_unpinned_message">This friendship was made on another phone. Add it here, then compare numbers with your friend.</string>
+    <string name="fc_unpinned_message">This friendship was made on another phone. Add it here, then compare safety numbers with your friend.</string>
     <string name="fc_pin">Add here</string>
     <string name="fc_dropped">The request to %1$s was not accepted.</string>
     <string name="fc_server_unsupported">This server does not support friends yet.</string>
@@ -802,7 +800,7 @@
     <string name="friends_compare_question">Read the safety numbers to each other. Does %1$s see the same ones?</string>
     <string name="friends_they_match">They match</string>
     <string name="friends_they_differ">They don\'t match</string>
-    <string name="friends_mismatch">Different numbers can mean that somebody is in between. Remove this friend, then add each other again in person.</string>
+    <string name="friends_mismatch">Different numbers can mean that somebody is in between. Meet in person or use another way to send the code, then try again.</string>
     <string name="friends_details">Details</string>
     <string name="friends_ai_title">This is an AI assistant, not a person</string>
     <string name="friends_nothing_shared">%1$s shares nothing with you yet, and you share nothing with %1$s.</string>
@@ -815,7 +813,7 @@
     <string name="friends_streak">Streak</string>
     <string name="friends_last_entry">Last entry</string>
     <string name="friends_delete_from_phone">Delete from my phone</string>
-    <string name="friends_request_explanation">Accept, then compare numbers to be sure it really is %1$s.</string>
+    <string name="friends_request_explanation">Accept, then compare emojis to be sure it really is %1$s.</string>
     <string name="friends_loading_step">One moment…</string>
     <string name="friends_accepting">Accepting</string>
     <string name="friends_declining">Declining</string>
@@ -833,4 +831,28 @@
     <string name="friends_scan_code">Scan a code</string>
     <string name="friends_far_apart">Far apart?</string>
     <string name="friends_paste_link">Paste a friend link</string>
+    <string name="friends_compare_emojis">Compare emojis</string>
+    <string name="friends_emoji_question">Does %1$s see the same, in the same order?</string>
+    <string name="friends_emoji_hint">Compare in person or on a call where you know each other’s voice.</string>
+    <string name="friends_emoji_position">%1$d of 7: %2$s</string>
+    <string name="friends_waiting_for">Waiting for %1$s</string>
+    <string name="friends_waiting_emojis">The emojis appear as soon as %1$s opens the app.</string>
+    <string name="friends_digits_not_offered">The emoji check is not available here. Compare the safety numbers instead.</string>
+    <string name="friends_digits_other_side">%1$s did not take part in the emoji check, perhaps with an older version of the app. If the phone of %1$s shows emojis, do not accept.</string>
+    <string name="friends_digits_not_revealed">The emoji check did not happen. Compare the safety numbers instead.</string>
+    <string name="friends_mismatch_emojis">Different emojis can mean that somebody is in between. Meet in person or use another way to send the code, then try again.</string>
+    <string name="friends_nothing_was_shared">Nothing was shared.</string>
+    <string name="friends_mismatch_shared">What you already shared (%1$s) stays with them. For a new key, stop sharing the habit and share it again.</string>
+    <string name="friends_mismatch_meet">This was not the first time. Meet in person and try again there.</string>
+    <string name="friends_not_added">%1$s was not added</string>
+    <string name="friends_done">Done</string>
+    <string name="friends_sas_failed">The emoji check with %1$s failed: something was changed on the way. %1$s was not added. Meet in person and try again.</string>
+    <string name="friends_conflict">Your code was already used for an emoji check with somebody else. Do not accept; show a new code.</string>
+    <string name="friends_reflection">This request uses your own keys. Do not accept it.</string>
+    <string name="friends_not_ready">The emoji check could not be prepared yet.</string>
+    <string name="fc_error_sas_downgraded">The emoji check was removed on the way, so nothing was sent. Ask for a new code, or meet in person.</string>
+    <string name="friends_sas_dropped">This server offered the emoji check before, but not now. Be careful and compare the safety numbers with your friend.</string>
+    <string name="share_unchecked_title">%1$s is not checked yet</string>
+    <string name="share_unchecked_message">You have not compared with %1$s yet, so somebody could be in between. Share anyway?</string>
+    <string name="share_unchecked_confirm">Share anyway</string>
 </resources>

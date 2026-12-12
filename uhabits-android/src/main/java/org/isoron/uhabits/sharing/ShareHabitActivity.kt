@@ -182,7 +182,21 @@ class ShareHabitActivity : AppCompatActivity() {
         val names = friends.map { friendName(it) }
         AlertDialog.Builder(this)
             .setTitle(if (mcpOnly) R.string.share_mcp_pick_title else R.string.share_friend_pick_title)
-            .setItems(names.toTypedArray()) { _, index -> confirmShareWithFriend(current, friends[index], names[index]) }
+            .setItems(names.toTypedArray()) { _, index -> shareWithChecked(current, friends[index], names[index]) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    /** Sharing with a friend who was not checked needs an explicit yes first (section 3.8 of the spec). */
+    private fun shareWithChecked(current: Share, friend: FriendPin, name: String) {
+        if (friend.verified) {
+            confirmShareWithFriend(current, friend, name)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_unchecked_title, name))
+            .setMessage(getString(R.string.share_unchecked_message, name))
+            .setPositiveButton(R.string.share_unchecked_confirm) { _, _ -> confirmShareWithFriend(current, friend, name) }
             .setNegativeButton(R.string.no, null)
             .show()
     }

@@ -27,6 +27,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.IncomingRequest
+import org.isoron.uhabits.core.sharing.SasCheck
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.UnpinnedFriendship
 import org.isoron.uhabits.sharing.ui.ButtonKind
@@ -99,16 +100,20 @@ class RequestActivity : FriendsScreenActivity() {
                 incoming.sameNameAs?.let {
                     body.add(ui.banner(Tone.WARN, null, getString(R.string.fc_same_name_warning, friendName(it))))
                 }
-                body.add(ui.paragraph(getString(R.string.friends_request_explanation, name)))
+                val check = incoming.sas
+                checkWarning(check, name)?.let { body.add(it) }
+                if (check !is SasCheck.Digits) body.add(ui.paragraph(getString(R.string.friends_request_explanation, name)))
                 body.add(details(incoming.fingerprint))
-                screen(
-                    body,
-                    listOf(
-                        ui.button(getString(R.string.fc_accept)) { accept { component.friendConnections.accept(incoming, false) } },
-                        ui.button(getString(R.string.fc_decline), ButtonKind.TEXT) { decline(incoming) }
-                    ),
-                    getString(R.string.fc_review_title)
-                )
+                val decline = ui.button(getString(R.string.fc_decline), ButtonKind.TEXT) { decline(incoming) }
+                val first = when (check) {
+                    // Nothing to accept: somebody else used the code, or the request is our own.
+                    SasCheck.Conflict, SasCheck.Reflection -> null
+                    SasCheck.NotReady -> ui.button(getString(R.string.friends_try_again)) { load() }
+                    else -> ui.button(getString(R.string.fc_accept)) {
+                        accept { component.friendConnections.accept(incoming, false) }
+                    }
+                }
+                screen(body, listOfNotNull(first, decline), getString(R.string.fc_review_title))
             }
             known != null -> {
                 val name = friendName(known.friendship.peer.displayName)
@@ -134,6 +139,15 @@ class RequestActivity : FriendsScreenActivity() {
                 listOf(ui.button(getString(R.string.friends_back_to_friends)) { finish() })
             )
         }
+    }
+
+    /** What the user has to know about the emoji check before answering; null if it is ready. */
+    private fun checkWarning(check: SasCheck, name: String): View? = when (check) {
+        is SasCheck.Emojis -> null
+        is SasCheck.Digits -> ui.banner(Tone.INFO, null, getString(R.string.friends_digits_other_side, name))
+        SasCheck.Conflict -> ui.banner(Tone.DANGER, null, getString(R.string.friends_conflict))
+        SasCheck.Reflection -> ui.banner(Tone.DANGER, null, getString(R.string.friends_reflection))
+        SasCheck.NotReady -> ui.banner(Tone.WARN, null, getString(R.string.friends_not_ready))
     }
 
     private fun details(fingerprint: String) = ui.details(

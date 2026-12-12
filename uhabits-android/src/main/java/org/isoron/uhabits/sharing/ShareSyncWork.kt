@@ -92,8 +92,10 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         FriendsNotifications.newShares(applicationContext, inbox.pending.size)
         // The badge of the habit list: requests and offered habits that wait for an answer.
         val overview = component.friendConnections.refresh()
-        FriendsStatus(applicationContext).waiting =
-            overview.incoming.size + overview.unpinned.size + inbox.pending.size
+        val status = FriendsStatus(applicationContext)
+        status.waiting = overview.incoming.size + overview.unpinned.size + inbox.pending.size
+        // A failed emoji check is shown on the friends screen, also if it was found here.
+        status.warnings += overview.mismatched.map { applicationContext.friendName(it) }
         val unreachable = inbox.errors.values.any { it.isTemporary }
         when (component.friendsService.sync()) {
             FriendsService.Result.DONE -> if (unreachable) Result.retry() else Result.success()

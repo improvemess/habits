@@ -61,6 +61,13 @@ class FriendsStatus(context: Context) {
             prefs.edit().putString(KEY_SHARED, json.toString()).apply()
         }
 
+    /** Friends whose emoji check failed, to warn about until the user has seen it. */
+    var warnings: Set<String>
+        get() = prefs.getStringSet(KEY_WARNINGS, null).orEmpty().toSet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_WARNINGS, value).apply()
+        }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -69,5 +76,6 @@ class FriendsStatus(context: Context) {
         const val FILE_NAME = "friends_status"
         private const val KEY_WAITING = "waiting"
         private const val KEY_SHARED = "shared"
+        private const val KEY_WARNINGS = "warnings"
     }
 }

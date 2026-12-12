@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names of the emojis of the friend check, from the SAS emoji table of the Matrix specification
+     (matrix-org/matrix-spec, data-definitions/sas-emoji.json), Copyright The Matrix.org Foundation
+     C.I.C. and contributors, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+     Unmodified; only converted to Android string resources. -->
+<resources>
+    <string name="sas_emoji_dog">Hund</string>
+    <string name="sas_emoji_cat">Katze</string>
+    <string name="sas_emoji_lion">Löwe</string>
+    <string name="sas_emoji_horse">Pferd</string>
+    <string name="sas_emoji_unicorn">Einhorn</string>
+    <string name="sas_emoji_pig">Schwein</string>
+    <string name="sas_emoji_elephant">Elefant</string>
+    <string name="sas_emoji_rabbit">Hase</string>
+    <string name="sas_emoji_panda">Panda</string>
+    <string name="sas_emoji_rooster">Hahn</string>
+    <string name="sas_emoji_penguin">Pinguin</string>
+    <string name="sas_emoji_turtle">Schildkröte</string>
+    <string name="sas_emoji_fish">Fisch</string>
+    <string name="sas_emoji_octopus">Oktopus</string>
+    <string name="sas_emoji_butterfly">Schmetterling</string>
+    <string name="sas_emoji_flower">Blume</string>
+    <string name="sas_emoji_tree">Baum</string>
+    <string name="sas_emoji_cactus">Kaktus</string>
+    <string name="sas_emoji_mushroom">Pilz</string>
+    <string name="sas_emoji_globe">Globus</string>
+    <string name="sas_emoji_moon">Mond</string>
+    <string name="sas_emoji_cloud">Wolke</string>
+    <string name="sas_emoji_fire">Feuer</string>
+    <string name="sas_emoji_banana">Banane</string>
+    <string name="sas_emoji_apple">Apfel</string>
+    <string name="sas_emoji_strawberry">Erdbeere</string>
+    <string name="sas_emoji_corn">Mais</string>
+    <string name="sas_emoji_pizza">Pizza</string>
+    <string name="sas_emoji_cake">Kuchen</string>
+    <string name="sas_emoji_heart">Herz</string>
+    <string name="sas_emoji_smiley">Lächeln</string>
+    <string name="sas_emoji_robot">Roboter</string>
+    <string name="sas_emoji_hat">Hut</string>
+    <string name="sas_emoji_glasses">Brille</string>
+    <string name="sas_emoji_spanner">Schraubenschlüssel</string>
+    <string name="sas_emoji_santa">Weihnachtsmann</string>
+    <string name="sas_emoji_thumbs_up">Daumen Hoch</string>
+    <string name="sas_emoji_umbrella">Regenschirm</string>
+    <string name="sas_emoji_hourglass">Sanduhr</string>
+    <string name="sas_emoji_clock">Uhr</string>
+    <string name="sas_emoji_gift">Geschenk</string>
+    <string name="sas_emoji_light_bulb">Glühbirne</string>
+    <string name="sas_emoji_book">Buch</string>
+    <string name="sas_emoji_pencil">Bleistift</string>
+    <string name="sas_emoji_paperclip">Büroklammer</string>
+    <string name="sas_emoji_scissors">Schere</string>
+    <string name="sas_emoji_lock">Schloss</string>
+    <string name="sas_emoji_key">Schlüssel</string>
+    <string name="sas_emoji_hammer">Hammer</string>
+    <string name="sas_emoji_telephone">Telefon</string>
+    <string name="sas_emoji_flag">Flagge</string>
+    <string name="sas_emoji_train">Zug</string>
+    <string name="sas_emoji_bicycle">Fahrrad</string>
+    <string name="sas_emoji_aeroplane">Flugzeug</string>
+    <string name="sas_emoji_rocket">Rakete</string>
+    <string name="sas_emoji_trophy">Pokal</string>
+    <string name="sas_emoji_ball">Ball</string>
+    <string name="sas_emoji_guitar">Gitarre</string>
+    <string name="sas_emoji_trumpet">Trompete</string>
+    <string name="sas_emoji_bell">Glocke</string>
+    <string name="sas_emoji_anchor">Anker</string>
+    <string name="sas_emoji_headphones">Kopfhörer</string>
+    <string name="sas_emoji_folder">Ordner</string>
+    <string name="sas_emoji_pin">Stecknadel</string>
+</resources>

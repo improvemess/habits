@@ -111,6 +111,7 @@ class FriendsActivity : FriendsScreenActivity() {
             Toast.makeText(this, getString(R.string.fc_dropped, friendName(it)), Toast.LENGTH_LONG).show()
         }
         status.waiting = result.incoming.size + result.unpinned.size + found.pending.size
+        status.warnings += result.mismatched.map { friendName(it) }
         status.sharedByFriendship = component.sharedByMe.load(status.sharedByFriendship.orEmpty())
     }
 
@@ -161,6 +162,14 @@ class FriendsActivity : FriendsScreenActivity() {
     }
 
     private fun messages(body: MutableList<View>) {
+        for (name in status.warnings) {
+            body.add(
+                ui.banner(Tone.DANGER, null, getString(R.string.friends_sas_failed, name), getString(android.R.string.ok)) {
+                    status.warnings -= name
+                    render()
+                }
+            )
+        }
         val failed = errors.entries.firstOrNull() ?: return
         if (offline) {
             body.add(ui.banner(Tone.WARN, getString(R.string.friends_no_connection), getString(R.string.friends_no_connection_text)))
@@ -242,9 +251,13 @@ class FriendsActivity : FriendsScreenActivity() {
         val cancel = ui.rowButton(getString(android.R.string.cancel), ButtonKind.TEXT) { cancel(pin) }
         cancel.isEnabled = !offline
         cancel.contentDescription = getString(R.string.fc_cancel_request) + ": " + name
-        return ui.card(
+        val header =
             ui.row(name, sublabel = getString(R.string.friends_not_accepted_yet), lead = avatar(pin), tail = cancel, bold = true)
-        )
+        if (pin.emojiIndices == null) return ui.card(header)
+        val compare = ui.row(getString(R.string.friends_compare_emojis), tail = ui.chevron()) {
+            startActivity(CompareActivity.intent(this, pin.serverUrl, pin.personId))
+        }
+        return ui.card(header, compare)
     }
 
     private fun avatar(pin: FriendPin) = ui.avatar(friendName(pin), pin.fingerprint, pin.mcp)
