@@ -148,6 +148,30 @@ object FriendCrypto {
     ): String = "$PREFIX:grant-sig\n$serverUrl\n$shareId\n$keyRevision\n$senderFingerprint\n" +
         "$recipientFingerprint\n$grant"
 
+    /** Signed by the sending device; [ownerFingerprint] is that of the owner's person (the pinned root). */
+    fun writeSignatureMessage(
+        serverUrl: String,
+        shareId: String,
+        keyRevision: Int,
+        senderFingerprint: String,
+        ownerFingerprint: String,
+        requestId: String,
+        payload: String
+    ): String = "$PREFIX:write-sig\n$serverUrl\n$shareId\n$keyRevision\n$senderFingerprint\n" +
+        "$ownerFingerprint\n$requestId\n$payload"
+
+    /** Signed by an owner device; [senderFingerprint] is that of the device that sent the request. */
+    fun writeAckSignatureMessage(
+        serverUrl: String,
+        shareId: String,
+        keyRevision: Int,
+        ownerDeviceFingerprint: String,
+        senderFingerprint: String,
+        requestId: String,
+        payload: String
+    ): String = "$PREFIX:write-ack-sig\n$serverUrl\n$shareId\n$keyRevision\n$ownerDeviceFingerprint\n" +
+        "$senderFingerprint\n$requestId\n$payload"
+
     /** Verifies [signature] (base64url) of the UTF-8 [message] against a base64url Ed25519 key. */
     fun verify(ed25519PublicKey: String, message: String, signature: String): Boolean {
         val key = decodePublicKeyOrNull(ed25519PublicKey) ?: return false

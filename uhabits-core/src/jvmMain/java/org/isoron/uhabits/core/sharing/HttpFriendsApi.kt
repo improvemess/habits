@@ -23,14 +23,14 @@ import kotlinx.serialization.json.Json
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
 
 /**
- * [FriendsApi], [FriendshipsApi], [GrantsApi] and [InboxApi] over HTTP(S), for the JVM and
- * Android. Talks to the identity, friend and grant endpoints of habits-server API v1 (see its
- * `/docs`).
+ * [FriendsApi], [FriendshipsApi], [GrantsApi], [InboxApi] and [WritesApi] over HTTP(S), for the
+ * JVM and Android. Talks to the identity, friend, grant and write request endpoints of
+ * habits-server API v1 (see its `/docs`).
  */
 class HttpFriendsApi(
     connectTimeoutMillis: Int = 15_000,
     readTimeoutMillis: Int = 30_000
-) : FriendsApi, FriendshipsApi, GrantsApi, InboxApi {
+) : FriendsApi, FriendshipsApi, GrantsApi, InboxApi, WritesApi {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = HttpJsonClient(connectTimeoutMillis, readTimeoutMillis)
@@ -316,6 +316,96 @@ class HttpFriendsApi(
         client.request(serverUrl, "DELETE", "/api/v1/inbox/${segment(grantId)}", token = sessionToken)
     }
 
+    // Write requests
+
+    override suspend fun allowWrite(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+        client.request(serverUrl, "PUT", writePermissionPath(shareId, friendshipId), token = deviceToken)
+    }
+
+    override suspend fun forbidWrite(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+        client.request(serverUrl, "DELETE", writePermissionPath(shareId, friendshipId), token = deviceToken)
+    }
+
+    private fun writePermissionPath(shareId: String, friendshipId: String) =
+        "/api/v1/shares/${segment(shareId)}/friends/${segment(friendshipId)}/write"
+
+    override suspend fun submitWriteRequest(
+        serverUrl: String,
+        sessionToken: String,
+        shareId: String,
+        request: WriteRequestUpload
+    ): SentWriteRequest {
+        val body = WriteRequestBody(request.requestId, request.keyRevision, request.payload, request.signature)
+        val response = client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/shares/${segment(shareId)}/write-requests",
+            token = sessionToken,
+            body = json.encodeToString(WriteRequestBody.serializer(), body)
+        )
+        return decode(serverUrl) { json.decodeFromString(SentWriteRequestBody.serializer(), response) }.toRequest()
+    }
+
+    override suspend fun listSentWriteRequests(
+        serverUrl: String,
+        sessionToken: String,
+        shareId: String
+    ): List<SentWriteRequest> {
+        val response = client.request(
+            serverUrl,
+            "GET",
+            "/api/v1/shares/${segment(shareId)}/write-requests",
+            token = sessionToken
+        )
+        val r = decode(serverUrl) { json.decodeFromString(SentWriteRequestsResponse.serializer(), response) }
+        return r.writeRequests.map { it.toRequest() }
+    }
+
+    override suspend fun listPendingWriteRequests(serverUrl: String, deviceToken: String): List<PendingWriteRequest> {
+        val response = client.request(serverUrl, "GET", "/api/v1/write-requests?state=pending", token = deviceToken)
+        val r = decode(serverUrl) { json.decodeFromString(PendingWriteRequestsResponse.serializer(), response) }
+        return r.writeRequests.map {
+            PendingWriteRequest(
+                it.writeRequestId,
+                it.requestId,
+                it.shareId,
+                it.friendshipId,
+                it.senderIdentityId,
+                it.keyRevision,
+                it.payload,
+                it.signature,
+                it.createdAt
+            )
+        }
+    }
+
+    override suspend fun acknowledgeWriteRequest(
+        serverUrl: String,
+        deviceToken: String,
+        writeRequestId: String,
+        ack: WriteAckUpload
+    ) {
+        val body = WriteAckRequestBody(ack.signerIdentityId, ack.keyRevision, ack.payload, ack.signature)
+        client.request(
+            serverUrl,
+            "POST",
+            "/api/v1/write-requests/${segment(writeRequestId)}/ack",
+            token = deviceToken,
+            body = json.encodeToString(WriteAckRequestBody.serializer(), body)
+        )
+    }
+
+    private fun SentWriteRequestBody.toRequest() = SentWriteRequest(
+        writeRequestId,
+        requestId,
+        shareId,
+        keyRevision,
+        payload,
+        signature,
+        createdAt,
+        ack?.let { SealedWriteAck(it.keyRevision, it.signerIdentityId, it.payload, it.signature, it.ackedAt) }
+    )
+
     /** A path segment: codes and ids are base64url or UUIDs, anything else would change the path. */
     private fun segment(value: String): String {
         if (!SEGMENT.matches(value)) throw SharingApiException(null, "Invalid id", null, Kind.INVALID_URL)
@@ -538,6 +628,62 @@ class HttpFriendsApi(
         val readerToken: String,
         val keyRevision: Int = 1,
         val status: String = "active"
+    )
+
+    @Serializable
+    private data class WriteRequestBody(
+        val requestId: String,
+        val keyRevision: Int,
+        val payload: String,
+        val signature: String
+    )
+
+    @Serializable
+    private data class SealedWriteAckBody(
+        val keyRevision: Int,
+        val signerIdentityId: String,
+        val payload: String,
+        val signature: String,
+        val ackedAt: String
+    )
+
+    @Serializable
+    private data class SentWriteRequestBody(
+        val writeRequestId: String,
+        val requestId: String,
+        val shareId: String,
+        val keyRevision: Int,
+        val payload: String,
+        val signature: String,
+        val createdAt: String,
+        val ack: SealedWriteAckBody? = null
+    )
+
+    @Serializable
+    private data class SentWriteRequestsResponse(val writeRequests: List<SentWriteRequestBody>)
+
+    @Serializable
+    private data class PendingWriteRequestBody(
+        val writeRequestId: String,
+        val requestId: String,
+        val shareId: String,
+        val friendshipId: String,
+        val senderIdentityId: String,
+        val keyRevision: Int,
+        val payload: String,
+        val signature: String,
+        val createdAt: String
+    )
+
+    @Serializable
+    private data class PendingWriteRequestsResponse(val writeRequests: List<PendingWriteRequestBody>)
+
+    @Serializable
+    private data class WriteAckRequestBody(
+        val signerIdentityId: String,
+        val keyRevision: Int,
+        val payload: String,
+        val signature: String
     )
 
     private companion object {

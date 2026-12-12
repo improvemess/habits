@@ -51,6 +51,17 @@ class ShareContext private constructor(
             val suffix = "entry:$shareId:${date.toCSVString()}"
             return ShareContext("$PREFIX:$suffix", "$LEGACY_PREFIX:$suffix")
         }
+
+        /** A friend's write request [requestId] (section 17 of the spec). */
+        fun write(shareId: String, keyRevision: Int, requestId: String) =
+            current("write:$shareId:$keyRevision:$requestId")
+
+        /** The owner's acknowledgement of the write request [requestId]. */
+        fun writeAck(shareId: String, keyRevision: Int, requestId: String) =
+            current("write-ack:$shareId:$keyRevision:$requestId")
+
+        /** For payloads newer than the rename: they never had the legacy prefix. */
+        private fun current(suffix: String) = ShareContext("$PREFIX:$suffix", "$PREFIX:$suffix")
     }
 }
 
@@ -68,14 +79,18 @@ class ShareDecryptionException(message: String, cause: Throwable? = null) : Exce
  * rename to Improvemess Habits and now starts with `improvemess-habits-share:v1`.
  * [open] accepts both. [seal] still writes the legacy form, so that friends on
  * app versions that only know it can keep reading; it switches to the new
- * prefix in a later release (improvemess/habits#318).
+ * prefix in a later release (improvemess/habits#318). Write requests and their
+ * acknowledgements only ever use the new prefix.
  */
 object ShareCipher {
     private const val VERSION_PREFIX = "v1."
     private const val NONCE_BYTES = 12
 
-    suspend fun seal(key: ShareKey, plaintext: ByteArray, context: ShareContext): String {
-        val nonce = secureRandomBytes(NONCE_BYTES)
+    suspend fun seal(key: ShareKey, plaintext: ByteArray, context: ShareContext): String =
+        seal(key, plaintext, context, secureRandomBytes(NONCE_BYTES))
+
+    /** Like [seal], with the nonce given, for the test vectors. */
+    internal suspend fun seal(key: ShareKey, plaintext: ByteArray, context: ShareContext, nonce: ByteArray): String {
         val ciphertext = AesGcm.encrypt(key.toByteArray(), nonce, plaintext, context.sealAad())
         return VERSION_PREFIX + ShareKey.BASE64.encode(nonce + ciphertext)
     }

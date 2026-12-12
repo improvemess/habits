@@ -256,7 +256,7 @@ object SharePayloads {
 
     private val DATE_REGEX = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
 
-    private fun parseDate(s: String): LocalDate {
+    internal fun parseDate(s: String): LocalDate {
         val (y, m, d) = DATE_REGEX.matchEntire(s)?.destructured
             ?: throw IllegalArgumentException("invalid date")
         val date = LocalDate(y.toInt(), m.toInt(), d.toInt())

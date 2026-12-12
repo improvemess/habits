@@ -34,6 +34,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /**
  * Runs the owner side of sharing against a real uhabits-server. Skipped unless
@@ -140,6 +143,127 @@ class SharingServerEndToEndTest : BaseUnitTest() {
         friendDb.close()
         db.close()
     }
+
+    @Test
+    fun testFriendRequestsAWriteAndOwnerAnswers() = runTest {
+        assumeTrue("UHABITS_SERVER_URL not set", server != null)
+        val url = server!!
+        val api = HttpFriendsApi()
+        val sharing = HttpSharingApi()
+        assumeTrue("server without writes-v1", api.discover(url).supportsWrites)
+        val serverUrl = FriendCrypto.canonicalServerUrl(url)!!
+
+        val owner = OwnerIdentity.generate()
+        sharing.createOwner(url, owner)
+        val deviceToken = sharing.registerDevice(url, owner, randomUuidV4())
+        val ownerKeys = IdentityKeys.generate()
+        val friendKeys = IdentityKeys.generate()
+        val (ownerId, ownerSession) = signIn(api, url, ownerKeys, deviceToken)
+        val (friendId, friendSession) = signIn(api, url, friendKeys, null)
+
+        val code = api.createFriendCode(url, ownerSession, "Owner", null)
+        val request = api.sendFriendRequest(url, friendSession, code.code, "Friend")
+        val friendshipId = api.acceptFriendRequest(url, ownerSession, request.requestId).friendshipId
+
+        val key = ShareKey.generate()
+        val shareId = sharing.createShare(url, deviceToken, "v1.meta")
+        val grant = FriendCrypto.sealGrant(key, shareId, 1, friendKeys.x25519PublicKey, friendKeys.fingerprint)
+        val grantMessage = FriendCrypto.grantSignatureMessage(
+            serverUrl,
+            shareId,
+            1,
+            ownerKeys.fingerprint,
+            friendKeys.fingerprint,
+            grant
+        )
+        api.uploadGrants(
+            url,
+            deviceToken,
+            friendshipId,
+            shareId,
+            1,
+            ownerId,
+            listOf(GrantUpload(friendId, grant, ownerKeys.sign(grantMessage)))
+        )
+        api.redeemGrant(url, friendSession, api.listInbox(url, friendSession).single().grantId, "Friend")
+
+        api.allowWrite(url, deviceToken, shareId, friendshipId)
+        val now = Instant.fromEpochMilliseconds(System.currentTimeMillis())
+        val write = WriteRequest(
+            randomUuidV4(),
+            shareId,
+            1,
+            LocalDate(2026, 11, 24),
+            WriteRequest.Op.SET,
+            SharedEntry(SharedEntry.State.YES),
+            now,
+            now + 1.days
+        )
+        val payload = WritePayloads.sealRequest(key, write)
+        val signature = friendKeys.sign(
+            FriendCrypto.writeSignatureMessage(
+                serverUrl,
+                shareId,
+                1,
+                friendKeys.fingerprint,
+                ownerKeys.fingerprint,
+                write.requestId,
+                payload
+            )
+        )
+        val upload = WriteRequestUpload(write.requestId, 1, payload, signature)
+        val sent = api.submitWriteRequest(url, friendSession, shareId, upload)
+
+        val pending = api.listPendingWriteRequests(url, deviceToken).single()
+        assertEquals(sent.writeRequestId, pending.writeRequestId)
+        assertEquals(friendId, pending.senderIdentityId)
+        assertEquals(write, WritePayloads.openRequest(key, shareId, 1, pending.requestId, pending.payload))
+
+        val answer = WriteAck(write.requestId, WriteAck.Status.APPLIED)
+        val ackPayload = WritePayloads.sealAck(key, shareId, 1, answer)
+        val ackMessage = FriendCrypto.writeAckSignatureMessage(
+            serverUrl,
+            shareId,
+            1,
+            ownerKeys.fingerprint,
+            friendKeys.fingerprint,
+            write.requestId,
+            ackPayload
+        )
+        api.acknowledgeWriteRequest(
+            url,
+            deviceToken,
+            pending.writeRequestId,
+            WriteAckUpload(ownerId, 1, ackPayload, ownerKeys.sign(ackMessage))
+        )
+        assertEquals(emptyList(), api.listPendingWriteRequests(url, deviceToken))
+        val ack = api.listSentWriteRequests(url, friendSession, shareId).single().ack!!
+        assertEquals(answer, WritePayloads.openAck(key, shareId, ack.keyRevision, write.requestId, ack.payload))
+
+        api.forbidWrite(url, deviceToken, shareId, friendshipId)
+        val refused = assertFailsWith<SharingApiException> {
+            api.submitWriteRequest(url, friendSession, shareId, upload.copy(requestId = randomUuidV4()))
+        }
+        assertEquals(FriendsError.WRITE_NOT_ALLOWED, refused.friendsError)
+    }
+
+    /** Registers [keys] and opens a session; returns the identity id and the session token. */
+    private suspend fun signIn(
+        api: HttpFriendsApi,
+        url: String,
+        keys: IdentityKeys,
+        deviceToken: String?
+    ): Pair<String, String> {
+        val serverUrl = FriendCrypto.canonicalServerUrl(url)!!
+        val x = keys.x25519PublicKeyEncoded
+        val e = keys.ed25519PublicKeyEncoded
+        val proof = keys.sign(FriendCrypto.registrationMessage(serverUrl, x, e))
+        val id = api.registerIdentity(url, x, e, proof, null, deviceToken).identityId
+        val challenge = api.createChallenge(url, id)
+        val answer = keys.sign(FriendCrypto.authMessage(serverUrl, id, challenge.challengeId, challenge.nonce))
+        return id to api.createSession(url, id, challenge.challengeId, answer).sessionToken
+    }
+
     private fun redeemInvite(url: String, deviceToken: String, shareId: String, name: String): JsonObject {
         val invite = post(url, "/api/v1/shares/$shareId/invites", deviceToken, "{}")
         val code = invite["code"]!!.jsonPrimitive.content

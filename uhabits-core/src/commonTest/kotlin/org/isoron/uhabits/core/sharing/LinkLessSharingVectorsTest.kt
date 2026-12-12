@@ -32,6 +32,7 @@ import org.isoron.platform.crypto.AesGcm
 import org.isoron.platform.crypto.AesGcmException
 import org.isoron.platform.crypto.HkdfSha256
 import org.isoron.platform.crypto.X25519
+import org.isoron.platform.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -45,8 +46,9 @@ import kotlin.test.assertTrue
  * `docs/link-less-sharing-vectors.json`, copied in [LinkLessSharingVectors])
  * against our own implementation: fingerprints, the grant seal with every
  * intermediate value, the six negative grant cases, the sender signature, the
- * challenge and registration signatures and the endorsement. The implementation
- * must pass them before a release.
+ * challenge and registration signatures, the endorsement, and write requests and
+ * acknowledgements with their negative cases. The implementation must pass them
+ * before a release.
  */
 class LinkLessSharingVectorsTest {
     private val root: JsonObject = Json.parseToJsonElement(LinkLessSharingVectors.JSON).jsonObject
@@ -272,6 +274,93 @@ class LinkLessSharingVectorsTest {
         assertEquals(device2.fingerprint, e.str("endorsedFingerprint"))
         assertEquals(e.str("signature"), recipient.sign(message))
         assertTrue(FriendCrypto.verify(e.str("endorserEd25519PublicKey"), message, e.str("signature")))
+    }
+
+    @Test
+    fun testWriteRequestVectors() = runTest {
+        val w = root.obj("writeRequest")
+        val context = ShareContext.write(w.str("shareId"), w.revision(), w.str("requestId"))
+        checkWriteVector(w, context)
+        assertEquals(
+            w.str("message"),
+            FriendCrypto.writeSignatureMessage(
+                w.str("server"),
+                w.str("shareId"),
+                w.revision(),
+                w.str("signerFingerprint"),
+                w.str("peerFingerprint"),
+                w.str("requestId"),
+                w.str("payload")
+            )
+        )
+        assertEquals(w.str("signature"), recipient.sign(w.str("message")))
+        val request = WritePayloads.openRequest(
+            ShareKey(hex(w.str("shareKeyHex"))),
+            w.str("shareId"),
+            w.revision(),
+            w.str("requestId"),
+            w.str("payload")
+        )
+        assertEquals(LocalDate(2026, 12, 12), request.date)
+        assertEquals(WriteRequest.Op.ADD, request.op)
+        assertEquals(SharedEntry(SharedEntry.State.VALUE, 1.5), request.entry)
+        assertEquals(435, request.timeOfDay)
+    }
+
+    @Test
+    fun testWriteAckVectors() = runTest {
+        val w = root.obj("writeAck")
+        val context = ShareContext.writeAck(w.str("shareId"), w.revision(), w.str("requestId"))
+        checkWriteVector(w, context)
+        assertEquals(
+            w.str("message"),
+            FriendCrypto.writeAckSignatureMessage(
+                w.str("server"),
+                w.str("shareId"),
+                w.revision(),
+                w.str("signerFingerprint"),
+                w.str("peerFingerprint"),
+                w.str("requestId"),
+                w.str("payload")
+            )
+        )
+        assertEquals(w.str("signature"), sharer.sign(w.str("message")))
+        val ack = WritePayloads.openAck(
+            ShareKey(hex(w.str("shareKeyHex"))),
+            w.str("shareId"),
+            w.revision(),
+            w.str("requestId"),
+            w.str("payload")
+        )
+        assertEquals(WriteAck(w.str("requestId"), WriteAck.Status.APPLIED, appliedValue = 2.5), ack)
+    }
+
+    /** AAD, seal, open, signature and the negative cases of a write request or acknowledgement. */
+    private suspend fun checkWriteVector(w: JsonObject, context: ShareContext) {
+        val key = ShareKey(hex(w.str("shareKeyHex")))
+        assertEquals(w.str("aad"), context.value)
+        val plaintext = w.str("plaintext").encodeToByteArray()
+        assertEquals(w.str("payload"), ShareCipher.seal(key, plaintext, context, hex(w.str("nonceHex"))))
+        assertEquals(w.str("plaintext"), ShareCipher.openText(key, w.str("payload"), context))
+        val signer = w.str("signerEd25519PublicKey")
+        assertTrue(FriendCrypto.verify(signer, w.str("message"), w.str("signature")))
+        for (case in w.array("negativeSignature")) {
+            assertFalse(FriendCrypto.verify(signer, case.str("message"), case.str("signature")), case.str("name"))
+        }
+        for (case in w.array("negativeOpen")) {
+            // The other side of the open: the AAD of the case, as the client would build it.
+            val parts = case.str("aad").split(":")
+            val (shareId, revision, requestId) = parts.takeLast(3)
+            val other = if (parts[parts.size - 4] == "write") {
+                ShareContext.write(shareId, revision.toInt(), requestId)
+            } else {
+                ShareContext.writeAck(shareId, revision.toInt(), requestId)
+            }
+            assertEquals(case.str("aad"), other.value, case.str("name"))
+            assertFailsWith<ShareDecryptionException>(case.str("name")) {
+                ShareCipher.open(ShareKey(hex(case.str("shareKeyHex"))), case.str("payload"), other)
+            }
+        }
     }
 
     @Test
