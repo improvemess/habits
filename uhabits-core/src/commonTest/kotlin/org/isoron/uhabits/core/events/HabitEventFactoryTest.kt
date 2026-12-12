@@ -26,7 +26,9 @@ import org.isoron.uhabits.core.events.HabitEvent.EntryState
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
+import org.isoron.uhabits.core.models.UnitKind
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,5 +160,21 @@ class HabitEventFactoryTest : BaseUnitTest() {
         val unknown = HabitEventFactory.entryChanged(numericalHabit(), today, EntrySource.APP)
         assertEquals(EntryState.UNKNOWN, unknown.state)
         assertNull(unknown.value)
+    }
+
+    @Test
+    fun testKindOfEveryHabit() {
+        assertEquals(HabitEvent.Kind.YES_NO, HabitEventFactory.snapshot(yesNoHabit()).kind)
+
+        val habit = numericalHabit()
+        assertEquals(HabitEvent.Kind.MEASURABLE, HabitEventFactory.snapshot(habit).kind)
+        habit.recordOnly = true
+        assertEquals(HabitEvent.Kind.RECORD_ONLY, HabitEventFactory.snapshot(habit).kind)
+        habit.unitKind = UnitKind.DURATION
+        assertEquals(HabitEvent.Kind.DURATION, HabitEventFactory.snapshot(habit).kind)
+        habit.recordOnly = false
+        assertEquals(HabitEvent.Kind.DURATION, HabitEventFactory.snapshot(habit).kind)
+        habit.type = HabitType.TIME_OF_DAY
+        assertEquals(HabitEvent.Kind.TIME_OF_DAY, HabitEventFactory.snapshot(habit).kind)
     }
 }

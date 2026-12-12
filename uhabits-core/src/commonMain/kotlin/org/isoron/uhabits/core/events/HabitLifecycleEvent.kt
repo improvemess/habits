@@ -75,7 +75,8 @@ data class HabitSnapshot(
     /** [IntervalMode] id: 0 for the plain frequency, see [Habit.intervalMode]. */
     val intervalMode: Int = 0,
     /** Paused periods; their titles are private and left out. */
-    val pauses: List<PausePeriod> = emptyList()
+    val pauses: List<PausePeriod> = emptyList(),
+    val kind: HabitEvent.Kind = HabitEvent.Kind.of(habitType)
 )
 
 /** A paused period of a habit, both days inclusive. */

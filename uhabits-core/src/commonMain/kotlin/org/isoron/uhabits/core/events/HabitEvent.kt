@@ -71,6 +71,23 @@ data class HabitEvent(
         NUMERICAL
     }
 
+    /** What a friend can record for a habit; finer than [Type], which only says how values are stored. */
+    enum class Kind {
+        YES_NO,
+        MEASURABLE,
+        DURATION,
+        TIME_OF_DAY,
+        RECORD_ONLY;
+
+        companion object {
+            /** For data that does not say more than the [type]. */
+            fun of(type: Type): Kind = when (type) {
+                Type.YES_NO -> YES_NO
+                Type.NUMERICAL -> MEASURABLE
+            }
+        }
+    }
+
     enum class TargetType {
         AT_LEAST,
         AT_MOST,

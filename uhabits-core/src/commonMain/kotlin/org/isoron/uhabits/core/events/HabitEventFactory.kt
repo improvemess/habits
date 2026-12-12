@@ -73,8 +73,18 @@ object HabitEventFactory {
         calendarPeriod = habit.calendarPeriod,
         countDays = habit.countDays,
         recordOnly = habit.recordOnly,
-        pauses = habit.pauses.getAll().map { PausePeriod(it.start, it.end) }
+        pauses = habit.pauses.getAll().map { PausePeriod(it.start, it.end) },
+        kind = kindOf(habit)
     )
+
+    /** A time of day or a duration stays one without a target: it decides how a value is entered. */
+    private fun kindOf(habit: Habit): HabitEvent.Kind = when {
+        !habit.isNumerical -> HabitEvent.Kind.YES_NO
+        habit.isTimeOfDay -> HabitEvent.Kind.TIME_OF_DAY
+        habit.isDuration -> HabitEvent.Kind.DURATION
+        habit.isRecordOnly -> HabitEvent.Kind.RECORD_ONLY
+        else -> HabitEvent.Kind.MEASURABLE
+    }
 
     private fun stateOf(habit: Habit, raw: Int): EntryState = when {
         raw == Entry.UNKNOWN -> EntryState.UNKNOWN
