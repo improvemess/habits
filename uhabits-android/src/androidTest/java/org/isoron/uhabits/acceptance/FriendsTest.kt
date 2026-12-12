@@ -20,18 +20,21 @@ package org.isoron.uhabits.acceptance
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import org.hamcrest.CoreMatchers.allOf
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.HabitsApplication
@@ -153,7 +156,8 @@ class FriendsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Who can see it?")
         verifyDisplaysText("From today")
         onView(withContentDescription("Share with Alice")).perform(click())
-        onView(withText("Share")).check(matches(isEnabled()))
+        // "Share" is the title of the screen as well.
+        onView(allOf(withText("Share"), isAssignableFrom(Button::class.java))).check(matches(isEnabled()))
     }
 
     private fun shareHabit() = context.startActivity(
