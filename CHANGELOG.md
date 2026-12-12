@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.1.0](https://github.com/improvemess/habits/compare/v4.0.0...v4.1.0) (2026-12-12)
+
+* design the friends and AI assistant experience ([#356](https://github.com/improvemess/habits/issues/356)) ([9bb49b7](https://github.com/improvemess/habits/commit/9bb49b7303f5052761985c81b06e327241965613)), closes [#344](https://github.com/improvemess/habits/issues/344), references [#353](https://github.com/improvemess/habits/issues/353) [improvemess/habits-server#46](https://github.com/improvemess/habits-server/issues/46)
+* **release:** dev → main ([#341](https://github.com/improvemess/habits/issues/341)) ([6967f3c](https://github.com/improvemess/habits/commit/6967f3c2dd821d53c966a730904864e42cfb6278))
+* **release:** merge main into dev ([437c778](https://github.com/improvemess/habits/commit/437c778fc1ae6c2e4155ba648953b73c421c05f1))
+
+### Features
+
+* **sharing:** a short flow for adding a friend ([#359](https://github.com/improvemess/habits/issues/359)) ([5b1f88c](https://github.com/improvemess/habits/commit/5b1f88c7f3e4727237c1d31621e7066e9ad9e37d)), closes [#347](https://github.com/improvemess/habits/issues/347)
+* **sharing:** check friends by comparing emojis ([#358](https://github.com/improvemess/habits/issues/358)) ([419fdea](https://github.com/improvemess/habits/commit/419fdea2715fb97d968b6f076495836751974d8b)), closes [#345](https://github.com/improvemess/habits/issues/345)
+* **sharing:** manage who can see a habit in plain words ([#363](https://github.com/improvemess/habits/issues/363)) ([2e543df](https://github.com/improvemess/habits/commit/2e543df8b630acd350adfd97d329e34362b8e2dc)), closes [#351](https://github.com/improvemess/habits/issues/351)
+* **sharing:** notify about friend requests and accepted requests ([#361](https://github.com/improvemess/habits/issues/361)) ([8e25f71](https://github.com/improvemess/habits/commit/8e25f71ec69b25262371be52579df81d7e301fd7)), closes [#349](https://github.com/improvemess/habits/issues/349)
+* **sharing:** one friends screen ([#357](https://github.com/improvemess/habits/issues/357)) ([e2da754](https://github.com/improvemess/habits/commit/e2da7545bd9683e333c53b8c740b0bc72078ed06)), closes [#346](https://github.com/improvemess/habits/issues/346) [#337](https://github.com/improvemess/habits/issues/337)
+* **sharing:** scan friend codes with a live preview ([#360](https://github.com/improvemess/habits/issues/360)) ([7234579](https://github.com/improvemess/habits/commit/72345793cec2bc44547029e709332a63e821f02e)), closes [#348](https://github.com/improvemess/habits/issues/348)
+* **sharing:** share a habit in one step, also with several friends ([#362](https://github.com/improvemess/habits/issues/362)) ([d68be75](https://github.com/improvemess/habits/commit/d68be7563055b2bf312422c703778ef718010200)), closes [#350](https://github.com/improvemess/habits/issues/350)
+* **sharing:** show which habits are shared ([#364](https://github.com/improvemess/habits/issues/364)) ([c7384e5](https://github.com/improvemess/habits/commit/c7384e5e0030b75538818a42ca76a7ffb6c51872)), closes [#352](https://github.com/improvemess/habits/issues/352)
+
+### Bug Fixes
+
+* say "AI assistant" instead of a product name or "MCP server" ([#354](https://github.com/improvemess/habits/issues/354)) ([d78f629](https://github.com/improvemess/habits/commit/d78f6293e3682f9cab9ab8ee06a7e65d4fc73198)), closes [#343](https://github.com/improvemess/habits/issues/343)
+* show whose habit a friend shares ([#355](https://github.com/improvemess/habits/issues/355)) ([9f45448](https://github.com/improvemess/habits/commit/9f4544802340361850deabd1b7c7f6319ff5bf35)), closes [#342](https://github.com/improvemess/habits/issues/342)
+
 ## [4.0.0](https://github.com/improvemess/habits/compare/v3.4.0...v4.0.0) (2026-12-12)
 
 ### ⚠ BREAKING CHANGES
