@@ -172,14 +172,14 @@ class ShareHabitActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(if (mcpOnly) R.string.share_mcp_none else R.string.share_friend_none)
-                .setPositiveButton(R.string.friend_connections) { _, _ ->
+                .setPositiveButton(R.string.fc_add_friend) { _, _ ->
                     startActivity(Intent(this, FriendConnectionsActivity::class.java))
                 }
                 .setNegativeButton(R.string.no, null)
                 .show()
             return
         }
-        val names = friends.map { it.displayName?.takeIf { name -> name.isNotBlank() } ?: getString(R.string.fc_unnamed) }
+        val names = friends.map { friendName(it) }
         AlertDialog.Builder(this)
             .setTitle(if (mcpOnly) R.string.share_mcp_pick_title else R.string.share_friend_pick_title)
             .setItems(names.toTypedArray()) { _, index -> confirmShareWithFriend(current, friends[index], names[index]) }

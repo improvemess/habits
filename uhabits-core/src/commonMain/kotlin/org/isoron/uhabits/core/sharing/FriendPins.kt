@@ -45,8 +45,13 @@ data class FriendPin(
      * user is processed, so the app says so. Chosen by the user; a friends link
      * with `kind=mcp` only preselects it.
      */
-    val mcp: Boolean = false
+    val mcp: Boolean = false,
+    /** The name the user gave this friend on this device; [displayName] is what the friend chose. */
+    val localName: String? = null
 ) {
+    /** The name to show: the user's own label first, else what the friend chose; null without either. */
+    val shownName: String? get() = localName?.takeIf { it.isNotBlank() } ?: displayName?.takeIf { it.isNotBlank() }
+
     enum class State(val value: String) {
         /** A request was sent; the issuer's keys are pinned for now and dropped if the request fails. */
         PROVISIONAL("provisional"),

@@ -45,6 +45,15 @@
     <attr name="createQuitSoft" format="reference|color"/>
     <attr name="createQuitInk" format="reference|color"/>
 
+    <!-- Friends screens (docs/design/friends) -->
+    <attr name="onAccent" format="reference|color"/>
+    <attr name="accentSoft" format="reference|color"/>
+    <attr name="accentSoftInk" format="reference|color"/>
+    <attr name="warnSoft" format="reference|color"/>
+    <attr name="warnInk" format="reference|color"/>
+    <attr name="dangerSoft" format="reference|color"/>
+    <attr name="dangerInk" format="reference|color"/>
+
     <attr name="iconAdd" format="reference"/>
     <attr name="iconArchive" format="reference"/>
     <attr name="iconChangeColor" format="reference"/>
