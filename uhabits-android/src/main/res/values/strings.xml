@@ -550,8 +550,8 @@
     <string name="share_start">Share</string>
     <string name="share_with_mcp">Share with Claude / MCP</string>
     <string name="share_mcp_pick_title">Share with which MCP server?</string>
-    <string name="share_mcp_none">No MCP server is among your friends on the server of this habit. Create a friends link on the /friend page of your MCP server, add it under Friend connections and mark it as MCP server.</string>
-    <string name="share_mcp_hint">Gives your MCP server (for example for Claude) access to this one habit. Connect it once as a friend: create a friends link on its /friend page, add it under \"Friend connections\" and mark it as MCP server. It can then read the habit, and its operator can read it while a request is processed. To revoke access, remove it under \"Friends\" below or tap \"Stop sharing\".</string>
+    <string name="share_mcp_none">No MCP server is among your friends on the server of this habit. Create a friends link on the /friend page of your MCP server and add it under Friend connections. If it is your friend already, open it there and mark it as MCP server.</string>
+    <string name="share_mcp_hint">Gives your MCP server (for example for Claude) access to this one habit. Connect it once as a friend: create a friends link on its /friend page and add it under \"Friend connections\", marked as MCP server. It can then read the habit, and its operator can read it while a request is processed. To revoke access, remove it under \"Friends\" below or tap \"Stop sharing\".</string>
     <string name="share_friends">Friends</string>
     <string name="share_no_friends">No friend has joined yet.</string>
     <string name="share_unnamed_friend">Unnamed friend</string>

@@ -26,17 +26,21 @@ package org.isoron.uhabits.core.sharing
  *
  * - Form A, hosted by habits-server: `https://<server><base-path>/friend/<code>#fp=<fp>&v=1`
  * - Form C, custom scheme: `improvemess-habits://friend?s=<server>&c=<code>&fp=<fp>&v=1`
+ *
+ * Every form may add `kind=mcp` to its parameters: the issuer is an MCP server.
+ * Without it the issuer is a person. It is only a hint for the display.
  */
 object FriendLinks {
     /**
      * What a friends link says; [fingerprint] is null if the link has none (the
-     * user compares by hand). [hostedBy] is the origin of the page that hosts
-     * the link when it is not habits-server itself (form B), e.g. an MCP server.
+     * user compares by hand). [mcp] is the `kind=mcp` hint of the link: nothing
+     * proves it, and no decision about trust depends on it.
      */
-    data class Parsed(val serverUrl: String, val code: String, val fingerprint: String?, val hostedBy: String? = null)
+    data class Parsed(val serverUrl: String, val code: String, val fingerprint: String?, val mcp: Boolean = false)
 
     const val VERSION = 1
     const val SCHEME = "improvemess-habits"
+    private const val KIND_MCP = "mcp"
 
     /** The friend code alphabet and length of the spec. */
     internal val CODE = Regex("^[A-Za-z0-9_-]{16,64}$")
@@ -67,11 +71,7 @@ object FriendLinks {
             val server = match.groupValues[1].lowercase() + "://" + match.groupValues[2] + hosted.groupValues[1]
             return fromParameters(params, server to hosted.groupValues[2], allowInsecure)
         }
-        if (THIRD_PARTY_PATH.matches(path)) {
-            val parsed = fromParameters(params, null, allowInsecure)
-            val page = match.groupValues[1].lowercase() + "://" + match.groupValues[2].lowercase()
-            return parsed.copy(hostedBy = page)
-        }
+        if (THIRD_PARTY_PATH.matches(path)) return fromParameters(params, null, allowInsecure)
         invalid()
     }
 
@@ -93,7 +93,7 @@ object FriendLinks {
         if (!CODE.matches(code)) invalid()
         val fingerprint = params["fp"]
         if (fingerprint != null && !FriendCrypto.isCanonicalFingerprint(fingerprint)) invalid()
-        return Parsed(server, code, fingerprint)
+        return Parsed(server, code, fingerprint, mcp = params["kind"] == KIND_MCP)
     }
 
     /** Reads `a=b&c=d`, decoded; a name that occurs twice makes the link ambiguous, so it is invalid. */

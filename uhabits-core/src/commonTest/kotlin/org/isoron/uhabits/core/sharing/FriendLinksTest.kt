@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -79,7 +80,7 @@ class FriendLinksTest {
     @Test
     fun testParsesEveryFormOfTheVectors() {
         assertEquals(parsed(), FriendLinks.parse(vector("habitsServerHosted")))
-        assertEquals(parsed().copy(hostedBy = "https://mcp.example.org"), FriendLinks.parse(vector("thirdPartyHosted")))
+        assertEquals(parsed(), FriendLinks.parse(vector("thirdPartyHosted")))
         assertEquals(parsed(), FriendLinks.parse(vector("customScheme")))
     }
 
@@ -163,11 +164,19 @@ class FriendLinksTest {
     }
 
     @Test
-    fun testOnlyThirdPartyLinksSayWhoHostsThem() {
-        assertNull(FriendLinks.parse(vector("habitsServerHosted")).hostedBy)
-        assertNull(FriendLinks.parse(vector("customScheme")).hostedBy)
-        val third = vector("thirdPartyHosted").replace("https://mcp.example.org", "https://MCP.Example.org:8443/app")
-        assertEquals("https://mcp.example.org:8443", FriendLinks.parse(third).hostedBy)
+    fun testKindMcpMarksAnMcpServerInEveryForm() {
+        for (name in listOf("habitsServerHosted", "thirdPartyHosted", "customScheme")) {
+            assertEquals(parsed().copy(mcp = true), FriendLinks.parse(vector(name) + "&kind=mcp"), name)
+        }
+    }
+
+    @Test
+    fun testWithoutKindMcpTheIssuerIsAPerson() {
+        // Where a link is hosted says nothing, and neither does a kind this version does not know.
+        for (name in listOf("habitsServerHosted", "thirdPartyHosted", "customScheme")) {
+            assertFalse(FriendLinks.parse(vector(name)).mcp, name)
+            assertFalse(FriendLinks.parse(vector(name) + "&kind=other").mcp, name)
+        }
     }
 
     @Test

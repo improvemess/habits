@@ -420,11 +420,11 @@ class FriendConnectionsTest {
     }
 
     @Test
-    fun testLinkHostedElsewhereSuggestsAnMcpFriend() = runTest {
+    fun testLinkOfKindMcpPreselectsAnMcpFriend() = runTest {
         api.issuer = alice.peer()
-        val candidate = friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint, "https://mcp.example.org")
-        assertTrue(candidate.mcpSuggested)
-        assertFalse(friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint).mcpSuggested)
+        val candidate = friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint, mcp = true)
+        assertTrue(candidate.mcp)
+        assertFalse(friends.resolve(server, FakeFriendshipsApi.CODE, alice.fingerprint).mcp)
         val pin = friends.sendRequest(candidate, null, verified = false, mcp = true)
         assertTrue(pin.mcp)
     }

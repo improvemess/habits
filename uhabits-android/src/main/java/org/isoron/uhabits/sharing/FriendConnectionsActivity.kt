@@ -363,7 +363,7 @@ class FriendConnectionsActivity : AppCompatActivity() {
             showStatus(getString(R.string.fc_server_invalid))
             return
         }
-        busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.hostedBy)) }
+        busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.mcp == true)) }
     }
 
     private fun showCandidate(candidate: FriendCandidate) {
@@ -400,7 +400,7 @@ class FriendConnectionsActivity : AppCompatActivity() {
         view.addView(compared)
         val mcp = CheckBox(this).apply {
             text = getString(R.string.fc_is_mcp)
-            isChecked = candidate.mcpSuggested
+            isChecked = candidate.mcp
         }
         view.addView(mcp)
         view.addView(text(getString(R.string.fc_mcp_explanation)))
