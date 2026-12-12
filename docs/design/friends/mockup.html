@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Improvemess Habits: friends mockup</title>
+<!-- Self-contained design mockup for docs/design/friends/README.md. No external resources. -->
+<style>
+/* Tokens. Names and values match the tables in README.md. */
+.t-light{--bg:#F2F3F8;--card:#FFFFFF;--line:#E4E7F0;--text:#424242;--muted:#5C657B;--accent:#1565C0;--on-accent:#FFFFFF;--accent-soft:#DEE9F6;--accent-soft-ink:#0D4A91;--ok-soft:#DCF2EE;--ok-ink:#09594F;--ai-soft:#E8E5F6;--ai-ink:#3E3382;--warn-soft:#FFF1D6;--warn-ink:#7A4A00;--danger-soft:#FCE4E8;--danger-ink:#B00020}
+.t-dark{--bg:#121212;--card:#212121;--line:#333333;--text:#F5F5F5;--muted:#B0B6C3;--accent:#64B5F6;--on-accent:#101010;--accent-soft:#263C4F;--accent-soft-ink:#A8D4FA;--ok-soft:#1F3B37;--ok-ink:#7FD4C4;--ai-soft:#2D2A4A;--ai-ink:#B8B0F0;--warn-soft:#3D3118;--warn-ink:#FFD27A;--danger-soft:#44242B;--danger-ink:#FF9AA8}
+.t-black{--bg:#000000;--card:#1A1A1A;--line:#2E2E2E;--text:#EEEEEE;--muted:#B0B6C3;--accent:#64B5F6;--on-accent:#101010;--accent-soft:#263C4F;--accent-soft-ink:#A8D4FA;--ok-soft:#1F3B37;--ok-ink:#7FD4C4;--ai-soft:#2D2A4A;--ai-ink:#B8B0F0;--warn-soft:#3D3118;--warn-ink:#FFD27A;--danger-soft:#44242B;--danger-ink:#FF9AA8}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:15px/1.4 Roboto,system-ui,sans-serif;background:#d9dbe3;color:#222}
+.tool{display:flex;gap:24px;padding:16px;align-items:flex-start;flex-wrap:wrap}
+nav{width:230px;background:#fff;border-radius:12px;padding:12px}
+nav h2{font-size:12px;text-transform:uppercase;color:#5C657B;margin:12px 0 4px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;padding:4px 8px;border-radius:6px;cursor:pointer;color:#222}
+nav button[aria-current=true]{background:#1565C0;color:#fff}
+.stage{display:flex;flex-direction:column;gap:12px;align-items:center}
+.switches{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;background:#fff;border-radius:999px;padding:3px}
+.seg button{border:0;background:none;font:inherit;padding:5px 12px;border-radius:999px;cursor:pointer;color:#222}
+.seg button[aria-pressed=true]{background:#363636;color:#fff}
+.note{max-width:380px;font-size:13px;color:#333;margin:0;text-align:center}
+
+/* Device */
+.bare{background:none}
+.bare nav,.bare .switches,.bare .note{display:none}
+.bare .tool{padding:0}
+.device{width:360px;height:760px;border:8px solid #222;border-radius:32px;overflow:hidden;display:flex;flex-direction:column;position:relative;background:var(--bg);color:var(--text)}
+.bar{display:flex;align-items:center;gap:4px;min-height:56px;padding:0 8px}
+.bar .grow{flex:1}
+.icon{width:48px;height:48px;border:0;background:none;color:var(--text);display:inline-flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;position:relative;padding:0}
+.icon svg{width:24px;height:24px}
+.badge{position:absolute;top:6px;right:4px;min-width:17px;height:17px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:700;line-height:17px;text-align:center}
+.url{margin:8px 12px;flex:1;background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--muted);overflow:hidden;white-space:nowrap}
+.body{flex:1;overflow:auto;padding:0 16px 16px}
+.foot{padding:4px 16px 16px;display:flex;flex-direction:column}
+
+/* Type */
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h3{font-size:12px;color:var(--muted);margin:16px 4px 8px;font-weight:700}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.center{text-align:center}
+.pill{display:inline-block;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;background:var(--card);margin-bottom:12px}
+
+/* Cards and rows, as in the habit editor */
+.card{background:var(--card);border-radius:20px;margin-bottom:12px;overflow:hidden}
+.card.pad{padding:16px 18px}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 18px;border:0;background:none;width:100%;text-align:left;font:inherit;color:inherit}
+.row+.row,.row+.days,.card>.sub{border-top:1px solid var(--line)}
+button.row{cursor:pointer}
+.row .grow{flex:1;min-width:0}
+.label{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.value{display:block;font-size:17px}
+.sub{padding:8px 18px 12px}
+
+/* Avatars and chips */
+.avatar{width:40px;height:40px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;background:var(--accent-soft);color:var(--accent-soft-ink)}
+.avatar.b{background:var(--ok-soft);color:var(--ok-ink)}
+.avatar.ai{background:var(--ai-soft);color:var(--ai-ink);border-radius:14px}
+.avatar.ai svg{width:22px;height:22px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.chip.warn{background:var(--warn-soft);color:var(--warn-ink)}
+.chip.ai{background:var(--ai-soft);color:var(--ai-ink)}
+.chip.off{background:var(--line);color:var(--text)}
+
+/* Buttons */
+.btn{display:block;width:100%;min-height:54px;border-radius:27px;border:0;font:700 16px Roboto,system-ui,sans-serif;background:var(--accent);color:var(--on-accent);cursor:pointer;padding:0 20px}
+.btn.tonal{min-height:48px;background:var(--accent-soft);color:var(--accent-soft-ink)}
+.btn.text{min-height:48px;background:none;color:var(--accent)}
+.btn.danger{min-height:48px;background:var(--danger-soft);color:var(--danger-ink)}
+.btn:disabled{background:var(--line);color:var(--muted);cursor:default}
+.btn+.btn{margin-top:8px}
+.btn.inline{width:auto;display:inline-block;min-height:40px;font-size:14px;padding:0 14px}
+.btn.text.inline{padding:0 4px}
+.btn+p{margin-top:8px}
+.btn+.card,.btn+h3{margin-top:12px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Messages */
+.banner{border-radius:16px;padding:12px 16px;margin-bottom:12px;background:var(--warn-soft);color:var(--warn-ink)}
+.banner.err{background:var(--danger-soft);color:var(--danger-ink)}
+.banner.info{background:var(--accent-soft);color:var(--accent-soft-ink)}
+.banner.ai{background:var(--ai-soft);color:var(--ai-ink)}
+.banner.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.banner strong{display:block}
+.banner .btn{margin-top:8px}
+details{margin:0 4px 12px}
+summary{cursor:pointer;min-height:40px;line-height:40px;color:var(--muted);font-weight:700;font-size:13px}
+.digits{font:16px/1.7 ui-monospace,monospace;word-spacing:.3em}
+.hero{text-align:center;padding:40px 12px 16px}
+.hero .big{font-size:56px;line-height:1;margin-bottom:12px}
+.skel{height:14px;border-radius:7px;background:var(--line);margin:6px 0;animation:pulse 1.2s ease-in-out infinite alternate}
+.skel.round{width:40px;height:40px;border-radius:50%;flex:none}
+@keyframes pulse{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.spin{width:36px;height:36px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);margin:8px auto 16px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+input[type=text],input[type=password]{width:100%;border:0;background:none;color:var(--text);font:17px Roboto,system-ui,sans-serif;padding:2px 0}
+input::placeholder{color:var(--muted)}
+.switch{width:44px;height:26px;border-radius:13px;border:0;background:var(--line);position:relative;flex:none;cursor:pointer;padding:0}
+.switch::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;top:3px;left:3px;background:var(--muted)}
+.switch[aria-checked=true]{background:var(--accent)}
+.switch[aria-checked=true]::after{left:21px;background:var(--on-accent)}
+.switch:disabled{opacity:.4}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);flex:none}
+[aria-checked=true] .radio{border:6px solid var(--accent)}
+
+/* Habit rows */
+.days{display:flex;justify-content:flex-end;padding:6px 12px 0;font-size:11px;font-weight:700;color:var(--muted)}
+.days span,.marks span{width:32px;text-align:center}
+.habit{display:flex;align-items:center;gap:8px;padding:0 12px 0 18px;min-height:48px;border:0;background:none;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.habit .name{flex:1;font-weight:700;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.marks{display:flex;font-weight:700}
+.ring{width:16px;height:16px;border-radius:50%;flex:none}
+
+/* Emojis */
+.emojis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:16px 8px}
+.emojis figure{margin:0;text-align:center}
+.emojis figure:nth-child(n+5){transform:translateX(50%)}
+.emojis .e{display:block;font-size:40px;line-height:1.25}
+.emojis figcaption{font-size:12px;color:var(--muted)}
+
+/* Bottom sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+.sheet{width:100%;background:var(--card);border-radius:28px 28px 0 0;padding:20px 20px 16px}
+.sheet h2{font-size:20px;margin:0 0 8px}
+.qr{display:block;width:208px;height:208px;margin:4px auto 12px;background:#fff;padding:12px;border-radius:16px}
+.camera{height:300px;border-radius:20px;background:#111;position:relative;margin-bottom:12px}
+.camera::after{content:"";position:absolute;inset:50px 60px;border:3px solid #fff;border-radius:16px}
+.dot{width:28px;height:28px;border-radius:50%;background:var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.dot.on{background:var(--accent);color:var(--on-accent)}
+.steps{display:flex;gap:6px;align-items:center;margin:0 0 16px}
+.steps i{flex:1;height:2px;background:var(--line)}
+</style>
+</head>
+<body>
+<div class="tool">
+  <nav id="nav" aria-label="Screens"></nav>
+  <div class="stage">
+    <div class="switches">
+      <div class="seg" id="states" role="group" aria-label="State"></div>
+      <div class="seg" id="themes" role="group" aria-label="Theme"></div>
+    </div>
+    <div class="device" id="device"></div>
+    <p class="note" id="note"></p>
+  </div>
+</div>
+<script>
+(function () {
+'use strict';
+
+var STATES = { normal: 'Normal', empty: 'Empty', loading: 'Loading', offline: 'Offline', error: 'Error' };
+var THEMES = { light: 'Light', dark: 'Dark', black: 'Pure black' };
+
+/* ---------- icons ---------- */
+function svg(path) { return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + path + '</svg>'; }
+var I = {
+  back: svg('<path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/>'),
+  close: svg('<path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/>'),
+  people: svg('<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm7.5 1h-1c1.5.9 2.5 2 2.5 3.4V20h5v-2.5c0-2.3-4.1-3.5-6.5-3.5z"/>'),
+  add: svg('<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/>'),
+  share: svg('<path d="M18 16a3 3 0 0 0-2.1.9l-7-4.1a3 3 0 0 0 0-1.6l7-4.1A3 3 0 1 0 15 5v.8l-7 4.1a3 3 0 1 0 0 4.2l7.100 4.2-.1.7a3 3 0 1 0 3-3z"/>'),
+  spark: svg('<path d="M12 2l2.2 6.3L20.5 10.5 14.2 12.7 12 19l-2.2-6.3L3.5 10.5l6.3-2.2zM19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/>')
+};
+
+/* ---------- building blocks ---------- */
+function bar(opts) {
+  var left = opts.back ? '<button class="icon" data-go="' + opts.back + '" aria-label="Back">' + (opts.close ? I.close : I.back) + '</button>' : '';
+  return '<div class="bar">' + left + '<span class="grow"></span>' + (opts.right || '') + '</div>';
+}
+function screen(opts) {
+  return bar(opts) + '<div class="body">' + (opts.title ? '<h1>' + opts.title + '</h1>' : '') + (opts.pill || '') + opts.body + '</div>' +
+    (opts.foot ? '<div class="foot">' + opts.foot + '</div>' : '') + (opts.over || '');
+}
+function btn(label, go, kind, off) {
+  return '<button class="btn ' + (kind || '') + '"' + (go ? ' data-go="' + go + '"' : '') + (off ? ' disabled' : '') + '>' + label + '</button>';
+}
+function banner(kind, title, text, action, go) {
+  return '<div class="banner ' + kind + '" role="' + (kind === 'err' ? 'alert' : 'status') + '"><strong>' + title + '</strong>' + text +
+    (action ? '<br>' + '<button class="btn inline tonal" data-go="' + (go || '') + '">' + action + '</button>' : '') + '</div>';
+}
+function offline(text) { return banner('', 'No connection', text || 'You see what was last received.'); }
+function serverError(retry) { return banner('err', 'That did not work', 'The server did not answer. Nothing was changed.', 'Try again', retry) + details('Details', '<p class="small muted">habits.example.com did not answer in time.</p>'); }
+function details(summary, html) { return '<details><summary>' + summary + '</summary>' + html + '</details>'; }
+function avatar(who) {
+  if (who === 'ai') return '<span class="avatar ai" aria-hidden="true">' + I.spark + '</span>';
+  return '<span class="avatar ' + (who === 'Ben' ? 'b' : '') + '" aria-hidden="true">' + who.charAt(0) + '</span>';
+}
+function row(lead, label, value, tail, go) {
+  var tag = go ? 'button' : 'div';
+  return '<' + tag + ' class="row"' + (go ? ' data-go="' + go + '"' : '') + '>' + (lead || '') + '<span class="grow">' +
+    (label ? '<span class="label">' + label + '</span>' : '') + '<span class="value">' + value + '</span></span>' + (tail || '') + '</' + tag + '>';
+}
+function card(html, cls) { return '<div class="card ' + (cls || '') + '">' + html + '</div>'; }
+function skeletonCards(n) {
+  var one = card('<div class="row"><span class="skel round"></span><span class="grow"><div class="skel" style="width:45%"></div><div class="skel" style="width:70%"></div></span></div>');
+  return '<div role="status" aria-label="Loading">' + new Array(n + 1).join(one) + '</div>';
+}
+function waiting(title, text) { return '<div class="hero" role="status"><div class="spin"></div><h3>' + title + '</h3><p class="muted">' + (text || '') + '</p></div>'; }
+function hero(emoji, title, text) { return '<div class="hero"><div class="big" aria-hidden="true">' + emoji + '</div><h1 style="font-size:22px">' + title + '</h1><p class="muted">' + text + '</p></div>'; }
+
+/* Habit colors: the light and dark palette of the app. */
+var COLORS = { teal: ['#00897B', '#80CBC4'], orange: ['#E64A19', '#FFAB91'], purple: ['#5E35B1', '#B39DDB'] };
+function habitColor(key) { return COLORS[key][theme() === 'light' ? 0 : 1]; }
+function days() { return '<div class="days" aria-hidden="true"><span>SAT<br>12</span><span>FRI<br>11</span><span>THU<br>10</span><span>WED<br>9</span></div>'; }
+function habit(name, key, marks, pct, go) {
+  var c = habitColor(key);
+  var m = marks.map(function (v) { return v === 1 ? '<span style="color:' + c + '">&#10003;</span>' : v === 0 ? '<span class="muted">&#10005;</span>' : '<span style="color:' + c + '">' + v + '</span>'; }).join('');
+  return '<button class="habit" data-go="' + (go || 'followed') + '"><span class="ring" aria-hidden="true" style="background:conic-gradient(' + c + ' ' + pct + '%, var(--line) 0)"></span><span class="name" style="color:' + c + '">' + name + '</span><span class="marks">' + m + '</span></button>';
+}
+
+/* The same derivation as HabitColorScheme in uhabits-core. */
+function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+function hex(a) { return '#' + a.map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join(''); }
+function lum(h) { var c = rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function mix(a, b, w) { var x = rgb(a), y = rgb(b); return hex(x.map(function (v, i) { return v * (1 - w) + y[i] * w; })); }
+function habitVars(key) {
+  var main = habitColor(key), surface = { light: '#FFFFFF', dark: '#212121', black: '#1A1A1A' }[theme()], dark = theme() !== 'light';
+  var ink = main, w = 0;
+  while (contrast(ink, surface) < 4.5 && w < 1) { w = Math.min(1, w + 0.05); ink = mix(main, dark ? '#FFFFFF' : '#000000', w); }
+  return '--accent:' + main + ';--on-accent:' + (contrast(main, '#FFFFFF') >= contrast(main, '#000000') ? '#FFFFFF' : '#000000') +
+    ';--accent-soft:' + (dark ? mix(surface, main, 0.28) : mix(main, '#FFFFFF', 0.86)) + ';--accent-soft-ink:' + (dark ? '#FFFFFF' : mix(main, '#000000', 0.55));
+}
+function habitPill() { return '<span class="pill">Running</span>'; }
+
+/* ---------- emojis and digits ---------- */
+var EMOJIS = [['🐶', 'Dog'], ['🌵', 'Cactus'], ['🚲', 'Bicycle'], ['🍎', 'Apple'], ['🎸', 'Guitar'], ['🌙', 'Moon'], ['🔑', 'Key']];
+function emojiCard() {
+  return card('<div class="emojis">' + EMOJIS.map(function (e) { return '<figure><span class="e" aria-hidden="true">' + e[0] + '</span><figcaption>' + e[1] + '</figcaption></figure>'; }).join('') + '</div>');
+}
+var DIGITS = '<p class="digits">08472 38883 08934 70857<br>50066 57291 59840 96930<br>60654 27271 14814 12300</p>';
+function safety() { return details('Details', '<p class="small muted">Safety number</p>' + DIGITS); }
+
+/* A drawing that looks like a QR code; it encodes nothing. */
+function qr() {
+  var s = '', n = 25, x, y;
+  function finder(px, py) { return '<rect x="' + px + '" y="' + py + '" width="7" height="7"/><rect x="' + (px + 1) + '" y="' + (py + 1) + '" width="5" height="5" fill="#fff"/><rect x="' + (px + 2) + '" y="' + (py + 2) + '" width="3" height="3"/>'; }
+  for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+    if ((x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16)) continue;
+    if ((x * 7 + y * 13 + x * y) % 5 < 2) s += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+  }
+  return '<svg class="qr" viewBox="0 0 25 25" role="img" aria-label="QR code of your friend code">' + s + finder(0, 0) + finder(18, 0) + finder(0, 18) + '</svg>';
+}
+
+/* ---------- app screens ---------- */
+function friendCard(name, chip, habits, mine) {
+  return card('<button class="row" data-go="friend">' + avatar(name === 'AI assistant' ? 'ai' : name) + '<span class="grow"><span class="value"><b>' + name + '</b></span></span>' + chip + '</button>' +
+    (habits ? days() + habits : '') + '<div class="sub small muted">' + mine + '</div>');
+}
+function friendCards() {
+  return friendCard('Anna', '<span class="chip ok">Checked</span>', habit('Running', 'teal', [1, 1, 0, 1], 72) + habit('Read pages', 'orange', [20, 15, 0, 30], 55), 'You share: Running') +
+    friendCard('Ben', '<span class="chip warn">Not checked</span>', habit('Running', 'purple', [0, 1, 1, 0], 40), 'You share nothing with Ben') +
+    friendCard('AI assistant', '<span class="chip ai">AI assistant</span>', '', 'You share: Running, Meditate') +
+    card('<div class="row">' + avatar('Carla') + '<span class="grow"><span class="value"><b>Carla</b></span><span class="label">Has not accepted yet</span></span><button class="btn inline text" data-go="friends">Cancel</button></div>') +
+    card('<div class="sub" style="border:0"><span class="label">From an old invite link</span></div>' + habit('Stretching', 'orange', [1, 0, 1, 1], 60) + '<div class="sub small muted">Add this person as a friend to see their name.</div>');
+}
+function requests(off) {
+  return '<h3>Waiting for you</h3>' +
+    card('<div class="row">' + avatar('Dana') + '<span class="grow"><span class="value"><b>Dana</b></span><span class="label">Wants to be your friend</span></span><button class="btn inline" data-go="incoming"' + (off ? ' disabled' : '') + '>Look</button></div>') +
+    card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b></span><span class="label">Wants to share "Meditate" with you</span></span><button class="btn inline" data-go="offer"' + (off ? ' disabled' : '') + '>Look</button></div>');
+}
+
+var SCREENS = {};
+function def(id, group, label, render, note) { SCREENS[id] = { group: group, label: label, render: render, note: note }; }
+
+def('list', 'Friends', 'Habit list (entry point)', function (s) {
+  var badge = s === 'normal' ? '<span class="badge">2</span>' : '';
+  var shared = '<span class="muted" role="img" aria-label="Shared" style="width:16px;height:16px;display:inline-block;vertical-align:-3px">' + I.share + '</span>';
+  var body = s === 'loading' ? skeletonCards(3) : s === 'empty' ? hero('🌱', 'No habits yet', 'Create your first habit.') :
+    days() + [['Running', 'teal', [1, 1, 0, 1], 80, true], ['Meditate', 'purple', [1, 1, 1, 1], 92, true], ['Drink water', 'orange', [0, 1, 1, 0], 45, false]].map(function (h) {
+      var name = h[0] + (h[4] ? ' ' + shared : '');
+      return '<div class="card" style="margin-bottom:6px;border-radius:12px">' + habit(name, h[1], h[2], h[3], 'detail') + '</div>';
+    }).join('');
+  return bar({ right: '<button class="icon" aria-label="New habit">' + I.add + '</button><button class="icon" data-go="friends" aria-label="Friends' + (badge ? ', 2 waiting' : '') + '">' + I.people + badge + '</button>' }) +
+    '<div class="body"><h1>Habits</h1>' + (s === 'offline' ? offline('Your habits work as usual. Sharing waits for a connection.') : '') +
+    (s === 'error' ? banner('err', 'Sharing paused', 'New entries of shared habits could not be sent.', 'Try again', 'list') : '') + body + '</div>';
+}, 'Friends get their own toolbar button with a count of what waits for you. Shared habits carry a small share icon.');
+
+def('friends', 'Friends', 'Friends', function (s) {
+  var right = '<button class="icon" data-go="name" aria-label="Your name">' + avatar('Oli') + '</button>';
+  var body;
+  if (s === 'empty') body = hero('🤝', 'No friends yet', 'Friends can follow the habits you choose. Only you can check them off. Everything is end-to-end encrypted.');
+  else if (s === 'loading') body = skeletonCards(4);
+  else if (s === 'offline') body = offline() + requests(true) + '<h3>Friends</h3>' + friendCards();
+  else if (s === 'error') body = serverError('friends') + '<h3>Friends</h3>' + friendCards();
+  else body = requests() + '<h3>Friends</h3>' + friendCards();
+  return screen({ back: 'list', right: right, title: 'Friends', body: body, foot: btn('Add a friend', 'add', '', s === 'offline') });
+}, 'One card per friend: what they share with you and what you share with them. Pull down to refresh; old content stays while loading again.');
+
+def('friend', 'Friends', 'Friend details', function (s) {
+  var shares;
+  if (s === 'loading') shares = skeletonCards(2);
+  else if (s === 'empty') shares = card('<p class="muted" style="margin:0">Anna shares nothing with you yet, and you share nothing with Anna.</p>', 'pad') + btn('Share a habit with Anna', 'share', 'tonal');
+  else shares = '<h3>Anna shares with you</h3>' + card(days() + habit('Running', 'teal', [1, 1, 0, 1], 72) + habit('Read pages', 'orange', [20, 15, 0, 30], 55)) +
+    '<h3>You share with Anna</h3>' + card(row('', '', 'Running', '<span class="chip off">since 3 Dec</span>', 'access'));
+  return screen({
+    back: 'friends', title: 'Anna',
+    pill: '<span class="chip ok" style="margin-bottom:12px">Checked</span>',
+    body: (s === 'offline' ? offline() : '') + (s === 'error' ? serverError('friend') : '') + shares +
+      card(row('', 'Name on this phone', 'Anna', '<span class="muted">Edit</span>', 'friend') + row('', 'Check', 'Compare emojis', '<span class="muted">&rsaquo;</span>', 'compare')) +
+      safety() + btn('Remove friend', 'remove', 'danger', s === 'offline')
+  });
+});
+
+def('remove', 'Friends', 'Remove a friend', function (s) {
+  var extra = s === 'offline' ? offline('Removing needs a connection.') : s === 'error' ? banner('err', 'Anna was not removed', 'The server did not answer.') : s === 'loading' ? waiting('Removing Anna', '') : '';
+  return SCREENS.friend.render('normal') + '<div class="scrim"><div class="sheet" role="dialog" aria-label="Remove Anna?"><h2>Remove Anna?</h2>' + extra +
+    '<p>You stop sharing with each other.</p><p class="muted">What Anna already received stays with her.</p>' +
+    (s === 'loading' ? '' : btn(s === 'error' ? 'Try again' : 'Remove friend', 'friends', 'danger', s === 'offline')) + btn('Cancel', 'friend', 'text') + '</div></div>';
+});
+
+def('offer', 'Friends', 'New habit from a friend', function (s) {
+  var body = card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b> shares "Meditate"</span><span class="label">Checked</span></span></div><div class="sub muted">You can look, not change it. Anna can stop sharing at any time.</div>');
+  if (s === 'loading') body = waiting('Getting "Meditate"', '');
+  if (s === 'empty') body = hero('📭', 'Nothing to accept', 'Anna took this offer back.');
+  if (s === 'offline') body = offline('Accept it when you are online again.') + body;
+  if (s === 'error') body = banner('err', 'This offer is no longer valid', 'Ask Anna to share the habit again.') + body;
+  return screen({ back: 'friends', close: true, title: 'New habit', body: body, foot: s === 'empty' ? btn('Back to friends', 'friends') : btn('Accept', 'friends', '', s !== 'normal') + btn('Not now', 'friends', 'text') });
+});
+
+def('followed', 'Friends', "A friend's habit", function (s) {
+  var body = card(days() + habit('Running', 'teal', [1, 1, 0, 1], 72)) +
+    card(row('', 'Streak', '2 days') + row('', 'Frequency', '3 times per week') + row('', 'Last entry', 'Today'));
+  if (s === 'loading') body = skeletonCards(3);
+  if (s === 'empty') body = hero('🌱', 'No entries yet', 'Anna shares from 12 Dec on. New entries appear here.');
+  if (s === 'offline') body = offline() + body;
+  if (s === 'error') body = banner('warn', 'Anna stopped sharing this habit', 'You see what you received before.') + body;
+  return screen({ back: 'friends', title: 'Running', pill: '<span class="pill">From Anna &middot; read only</span>', body: body, foot: btn(s === 'error' ? 'Delete from my phone' : 'Stop following', 'friends', 'text') });
+}, '"Error" shows an ended share.');
+
+/* Adding a friend */
+def('add', 'Add a friend', '1. Choose a way', function (s) {
+  if (s === 'loading') return screen({ back: 'friends', close: true, title: 'Add a friend', body: waiting('Looking up the link', ''), foot: btn('Cancel', 'add', 'text') });
+  var msg = s === 'offline' ? offline('Adding a friend needs a connection.') : s === 'error' ? banner('err', 'That is not a friend link', 'Check that you copied the whole link.') : '';
+  return screen({
+    back: 'friends', close: true, title: 'Add a friend',
+    body: msg + '<p class="muted">Are you together? One shows a code, the other scans it.</p>' +
+      btn('Show my code', 'mycode', '', s === 'offline') + btn('Scan a code', 'scan', 'tonal', s === 'offline') +
+      '<h3>Far apart?</h3>' + card('<div class="row"><span class="grow"><span class="label">Paste a friend link</span><input type="text" aria-label="Friend link" placeholder="https://..." ' + (s === 'error' ? 'value="hello"' : '') + '></span></div>') +
+      btn('Continue', 'confirm', 'text', s === 'offline') + (s === 'empty' ? '<p class="small muted center">First time? You are asked for your name once.</p>' : '')
+  });
+}, 'Sending your own link happens on the "Show my code" screen.');
+
+def('name', 'Add a friend', 'Your name (asked once)', function (s) {
+  var msg = s === 'offline' ? offline('Your name is sent with your next request.') : s === 'error' ? banner('err', 'Name not saved', 'Please try again.') : '';
+  return screen({ back: 'add', title: 'What is your name?', body: msg + '<p class="muted">Your friends see it.</p>' + card('<div class="row"><span class="grow"><span class="label">Name</span><input type="text" aria-label="Name" placeholder="e.g. Sam"' + (s === 'empty' ? '' : ' value="Oli"') + '></span></div>') + (s === 'loading' ? waiting('Saving', '') : ''), foot: btn('Save', 'mycode', '', s === 'empty' || s === 'loading') });
+});
+
+def('mycode', 'Add a friend', '2a. Show my code', function (s) {
+  var body = '<p class="muted center">Let your friend scan this with their phone.</p>' + qr() +
+    '<p class="small muted center">Works once, until 19 Dec.</p><p class="center" role="status"><span class="chip off">Waiting for your friend...</span></p>';
+  var foot = btn('Send as link', 'mycode', 'tonal');
+  if (s === 'loading') { body = waiting('Making your code', ''); foot = ''; }
+  if (s === 'empty') { body = hero('👋', 'First, your name', 'Your friend needs to know who is asking.'); foot = btn('Enter name', 'name'); }
+  if (s === 'offline') { body = offline('A new code needs a connection.'); foot = btn('Try again', 'mycode'); }
+  if (s === 'error') { body = banner('err', 'This code has expired', 'Make a new one.'); foot = btn('New code', 'mycode'); }
+  if (s === 'normal') foot += btn('Demo: Anna scans the code', 'incoming', 'text');
+  return screen({ back: 'add', title: 'My code', body: body + details('Details', '<p class="small muted">Server: habits.example.com<br>https://habits.example.com/friend#...</p>'), foot: foot });
+}, 'The screen changes by itself when the request arrives. The server appears only under Details.');
+
+def('scan', 'Add a friend', '2b. Scan a code', function (s) {
+  var body = '<div class="camera" role="img" aria-label="Camera preview"></div><p class="muted center">Point the camera at your friend\'s code.</p>';
+  if (s === 'empty') body = hero('📷', 'No camera access', 'You can still pick a picture of the code or paste the link. The camera is only used to read codes; nothing is stored.');
+  if (s === 'loading') body = waiting('Code found', 'Looking it up');
+  if (s === 'offline') body = offline('Adding a friend needs a connection.') + body;
+  if (s === 'error') body = banner('err', 'This code was used already', 'Ask your friend for a new one.') + body;
+  return screen({ back: 'add', title: 'Scan a code', body: body, foot: btn('Pick a picture', 'confirm', 'tonal') + btn(s === 'empty' ? 'Paste a link' : 'Demo: code found', s === 'empty' ? 'add' : 'confirm', 'text') });
+});
+
+def('confirm', 'Add a friend', '3. Send the request', function (s) {
+  var body = card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b></span><span class="label">Wants to connect with you</span></span></div>') +
+    '<p>Anna has to accept. Then you both compare a row of emojis.</p>' + details('Details', '<p class="small muted">Server: friends.example.org (not your own)</p>' + DIGITS);
+  if (s === 'loading') body = waiting('Sending', '');
+  if (s === 'empty') body = card('<div class="row">' + avatar('?') + '<span class="grow"><span class="value"><b>Friend without a name</b></span><span class="label">Compare emojis before you share</span></span></div>');
+  if (s === 'offline') body = offline('Send the request when you are online again.') + body;
+  if (s === 'error') body = banner('err', 'You are friends already', 'Anna is on your friends screen.') + body;
+  return screen({ back: 'add', title: 'Send a request?', body: body, foot: s === 'error' ? btn('Show friends', 'friends') : btn('Send request', 'sent', '', s === 'offline' || s === 'loading') + btn('Cancel', 'friends', 'text') });
+});
+
+def('confirmai', 'Add a friend', '3. Connect an AI assistant', function (s) {
+  var body = card('<div class="row">' + avatar('ai') + '<span class="grow"><span class="value"><b>AI assistant</b></span><span class="label">assistant.example.org</span></span></div>') +
+    banner('ai', 'This is an AI assistant, not a person', 'It reads only the habits you share with it. It and the people who run it can read them while it answers you.');
+  if (s === 'loading') body = waiting('Connecting', '');
+  if (s === 'empty') body = body + '<p class="muted">Nothing is shared with it until you choose a habit.</p>';
+  if (s === 'offline') body = offline('Connect when you are online again.') + body;
+  if (s === 'error') body = banner('err', 'This link has expired', 'Make a new one on the assistant page.') + body;
+  return screen({ back: 'add', title: 'Connect assistant?', body: body, foot: btn('Connect', 'sent', '', s !== 'normal' && s !== 'empty') + btn('Cancel', 'friends', 'text') });
+}, 'Recognised from the link itself; there is no checkbox.');
+
+def('sent', 'Add a friend', '4. Request sent', function (s) {
+  var body = hero('📨', 'Request sent', 'Now it is Anna\'s turn: she opens the app and accepts. You get a notification.');
+  if (s === 'loading') body = waiting('Checking for an answer', '');
+  if (s === 'empty') body = hero('🤷', 'Request not accepted', 'You can ask Anna for a new code.');
+  if (s === 'offline') body = offline('You are notified once you are online.') + body;
+  if (s === 'error') body = serverError('sent') + body;
+  return screen({ back: 'friends', close: true, body: body, foot: btn('Done', 'friends') + (s === 'normal' ? btn('Demo: Anna accepts', 'compare', 'text') : btn('Cancel request', 'friends', 'text', s === 'offline')) });
+});
+
+def('incoming', 'Add a friend', 'Incoming request', function (s) {
+  var body = card('<div class="row">' + avatar('Anna') + '<span class="grow"><span class="value"><b>Anna</b></span><span class="label">Wants to be your friend</span></span></div>') +
+    '<p>Accept, then compare emojis to be sure it really is Anna.</p>' + safety();
+  if (s === 'loading') body = waiting('Accepting', '');
+  if (s === 'empty') body = hero('📭', 'Request withdrawn', 'There is nothing to accept any more.');
+  if (s === 'offline') body = offline('Answer when you are online again.') + body;
+  if (s === 'error') body = banner('warn', 'You already have a friend called Anna', 'This is a different phone or person. Check before you accept.') + body;
+  return screen({ back: 'friends', close: true, title: 'Friend request', body: body, foot: s === 'empty' ? btn('Back to friends', 'friends') : btn('Accept', 'compare', '', s === 'offline' || s === 'loading') + btn('Decline', 'friends', 'text') });
+}, '"Error" shows the warning for a second friend with the same name.');
+
+/* Comparing */
+def('compare', 'Compare emojis', 'Compare', function (s) {
+  var body = '<p>Does Anna see the same, in the same order?</p>' + emojiCard() + safety();
+  var foot = btn('They match', 'done') + btn("They don't match", 'mismatch', 'danger') + btn('Later', 'friends', 'text');
+  if (s === 'empty') { body = waiting('Waiting for Anna\'s phone', 'Ask her to open the app. You can also do this later.'); foot = btn('Later', 'friends', 'tonal'); }
+  if (s === 'loading') { body = waiting('Preparing the emojis', ''); foot = btn('Later', 'friends', 'text'); }
+  if (s === 'offline') { body = offline('The emojis are saved on your phone, so you can compare them now.') + body; }
+  if (s === 'error') { body = serverError('compare'); foot = btn('Later', 'friends', 'text'); }
+  return screen({ back: 'friends', close: true, title: 'Compare emojis', body: body, foot: foot });
+}, 'Seven emojis with names. No checkbox: the two buttons are the answer.');
+
+def('oldversion', 'Compare emojis', 'Fallback: older version', function (s) {
+  var body = banner('info', 'Anna has an older version', 'Compare the safety number instead, or update both apps to compare emojis.') + card(DIGITS, 'pad center');
+  if (s === 'loading') body = waiting('Loading', '');
+  if (s === 'empty') body = hero('🔢', 'No safety number yet', 'It appears after Anna accepted.');
+  if (s === 'offline') body = offline('The number is saved on your phone.') + body;
+  if (s === 'error') body = banner('err', 'The number could not be checked', 'Do not share anything yet. Try adding Anna again.');
+  return screen({ back: 'friends', close: true, title: 'Compare numbers', body: body, foot: btn('They match', 'done', '', s !== 'normal' && s !== 'offline') + btn("They don't match", 'mismatch', 'danger') });
+}, 'Only offered when the other app cannot compare emojis. Never chosen silently by a server.');
+
+def('mismatch', 'Compare emojis', "They don't match", function (s) {
+  var body = hero('✋', 'Anna was not added', 'Different emojis can mean that somebody is in between. Nothing was shared. Meet in person or use another way to send the code, then try again.');
+  if (s === 'loading') body = waiting('Ending the request', '');
+  if (s === 'empty') body = hero('✋', 'Request ended', 'Nothing was shared.');
+  if (s === 'offline') body = offline('The request is ended as soon as you are online. Nothing is shared meanwhile.') + body;
+  if (s === 'error') body = serverError('mismatch') + body;
+  return screen({ back: 'friends', close: true, body: body, foot: btn('Try again', 'add') + btn('Done', 'friends', 'text') });
+});
+
+def('done', 'Compare emojis', 'Done', function (s) {
+  var body = hero('🎉', 'You and Anna are friends', 'Checked: it really is Anna.');
+  if (s === 'loading') body = waiting('Saving', '');
+  if (s === 'empty') body = hero('🎉', 'You and Anna are friends', 'You have no habits yet. Create one, then share it.');
+  if (s === 'offline') body = offline('Anna learns about it when you are online.') + body;
+  if (s === 'error') body = serverError('done') + body;
+  return screen({ back: 'friends', close: true, body: body, foot: (s === 'empty' ? btn('Create a habit', 'list') : btn('Share a habit with Anna', 'share', '', s === 'loading')) + btn('Done', 'friends', 'text') });
+});
+
+/* Sharing and access */
+def('detail', 'Share a habit', 'Habit screen', function (s) {
+  var who = s === 'empty' ? 'Not shared' : 'Shared with Anna and 1 more';
+  var body = card(days() + habit('Running', 'teal', [1, 1, 0, 1], 80, 'detail'));
+  if (s === 'loading') body = skeletonCards(2);
+  else body += card(row('<span style="width:24px">' + I.share + '</span>', 'Sharing', who, '<span class="muted">&rsaquo;</span>', s === 'empty' ? 'share' : 'access')) + card(row('', 'Frequency', '3 times per week') + row('', 'Reminder', '07:00'));
+  if (s === 'offline') body = offline('New entries are sent later.') + body;
+  if (s === 'error') body = banner('err', 'Friends do not see your latest entries', 'Sending failed.', 'Try again', 'detail') + body;
+  return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'list', title: 'Running', pill: '<span class="pill">Build &middot; Yes or no</span>', body: body }) + '</div>';
+});
+
+var switches = { Anna: true, Ben: false, ai: false };
+var period = 'today';
+function pick(who, name, sub, off) {
+  return '<div class="row">' + avatar(who) + '<span class="grow"><span class="value">' + name + '</span><span class="label">' + sub + '</span></span><button class="switch" role="switch" aria-label="Share with ' + name + '" aria-checked="' + (!off && switches[who]) + '" data-switch="' + who + '"' + (off ? ' disabled' : '') + '></button></div>';
+}
+function periodRow(id, title, sub) {
+  return '<button class="row" role="radio" aria-checked="' + (period === id) + '" data-period="' + id + '"><span class="radio" aria-hidden="true"></span><span class="grow"><span class="value">' + title + '</span><span class="label">' + sub + '</span></span></button>';
+}
+def('share', 'Share a habit', 'Share (one screen)', function (s) {
+  var list = card(pick('Anna', 'Anna', 'Checked') + pick('Ben', 'Ben', 'Not checked yet') + pick('ai', 'AI assistant', 'Can read it while answering you') +
+    pick('Carla', 'Carla', 'Uses another server, cannot be shared with', true) + '<button class="row" data-go="add"><span class="dot">+</span><span class="grow"><span class="value">Add a friend</span></span></button>');
+  var rest = '<h3>How much can they see?</h3>' + card('<div role="radiogroup">' + periodRow('today', 'From today', 'Older entries stay private') + periodRow('all', 'Whole history', 'Everything you ever entered') + '</div>') +
+    '<p class="small muted">Notes are never shared. Friends can look, not change.</p>' +
+    (switches.ai ? banner('ai', 'You are sharing with an AI assistant', 'It and the people who run it can read this habit while it answers you.') : '');
+  var n = Object.keys(switches).filter(function (k) { return switches[k]; }).length;
+  var body = '<h3>Who can see it?</h3>' + list + rest, foot = btn('Share', 'shared', '', !n);
+  if (s === 'empty') { body = hero('🤝', 'Add a friend first', 'Then you come right back here to share "Running".'); foot = btn('Add a friend', 'add'); }
+  if (s === 'loading') { body = '<h3>Who can see it?</h3>' + skeletonCards(2); foot = btn('Sharing...', '', '', true); }
+  if (s === 'offline') { body = offline('Sharing needs a connection. Your choice is kept.') + body; foot = btn('Share', '', '', true); }
+  if (s === 'error') { body = banner('err', 'Ben does not have it yet', 'Anna can see "Running" now. Sending to Ben failed.', 'Try again for Ben', 'shared') + body; foot = btn('Done', 'access'); }
+  return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'detail', close: true, title: 'Share', pill: habitPill(), body: body, foot: foot }) + '</div>';
+}, '"Error" is a partial failure: who was not reached, and a retry for just them.');
+
+def('shared', 'Share a habit', 'Shared', function (s) {
+  var body = hero('✅', 'Anna can now see "Running"', 'New entries arrive by themselves.');
+  if (s === 'loading') body = waiting('Sharing', '');
+  if (s === 'empty') body = hero('🤝', 'Nobody selected', 'Turn on at least one friend.');
+  if (s === 'offline') body = offline('Entries are sent when you are online.') + body;
+  if (s === 'error') body = banner('err', 'Not shared', 'The server did not answer. Nothing was sent.', 'Try again', 'share');
+  return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'detail', close: true, body: body, foot: btn('Done', 'access') }) + '</div>';
+});
+
+def('access', 'Manage access', 'Who can see this habit', function (s) {
+  function who(av, name, since) { return '<div class="row">' + avatar(av) + '<span class="grow"><span class="value">' + name + '</span><span class="label">Since ' + since + '</span></span><button class="btn inline text" data-go="stop"' + (s === 'offline' ? ' disabled' : '') + '>Stop sharing</button></div>'; }
+  var body = card(who('Anna', 'Anna', '3 Dec') + who('ai', 'AI assistant', 'today'));
+  if (s === 'loading') body = skeletonCards(2);
+  if (s === 'empty') body = hero('🔒', 'Only you', 'Nobody else can see this habit.');
+  if (s === 'offline') body = offline('This list may be out of date. Changes need a connection.') + body;
+  if (s === 'error') body = serverError('access') + body;
+  return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'detail', title: 'Who can see this habit', pill: habitPill(), body: body, foot: btn('Share with someone else', 'share', s === 'empty' ? '' : 'tonal') + (s === 'empty' ? '' : btn('Stop sharing with everyone', 'access', 'text', s === 'offline')) }) + '</div>';
+});
+
+var lock = false;
+def('stop', 'Manage access', 'Stop sharing (one question)', function (s) {
+  var content = '<h2>Stop sharing with Anna?</h2><p>Anna gets no new entries.<br><span class="muted">What she already received stays with her.</span></p>' +
+    '<div class="card" style="background:var(--bg)"><div class="row"><span class="grow"><span class="value">Also change the key</span><span class="label">For when you no longer trust Anna\'s phone: her old key then opens nothing new. Takes a moment.</span></span><button class="switch" role="switch" aria-label="Also change the key" aria-checked="' + lock + '" data-lock="1"></button></div></div>' +
+    btn('Stop sharing', 'stopped', 'danger', s === 'offline') + btn('Cancel', 'access', 'text');
+  if (s === 'loading') content = '<h2>Stopping</h2>' + waiting(lock ? 'Changing the key' : 'One moment', '');
+  if (s === 'empty') content = '<h2>Nothing to stop</h2><p>Anna no longer has access.</p>' + btn('Close', 'access');
+  if (s === 'offline') content = offline('Stopping needs a connection.') + content;
+  if (s === 'error') content = banner('err', 'Anna still has access', 'The server did not answer. Please try again.') + content;
+  return '<div style="display:contents;' + habitVars('teal') + '">' + SCREENS.access.render('normal') + '<div class="scrim"><div class="sheet" role="dialog" aria-label="Stop sharing">' + content + '</div></div></div>';
+});
+
+def('stopped', 'Manage access', 'Result', function (s) {
+  var body = hero('🔒', 'Anna no longer gets new entries', 'What she already received stays with her.' + (lock ? ' The key was changed; everyone else still has access.' : ''));
+  if (s === 'loading') body = waiting('Changing the key', '');
+  if (s === 'empty') body = hero('🔒', 'Only you', 'Nobody else can see this habit.');
+  if (s === 'offline') body = offline('Others get the new key when you are online.') + body;
+  if (s === 'error') body = banner('err', 'Anna was removed, but Ben did not get the new key', 'Ben cannot see new entries until you send it again.', 'Send to Ben again', 'access') + body;
+  return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'access', close: true, body: body, foot: btn('Done', 'access') }) + '</div>';
+}, '"Error": the removal worked, one remaining friend still needs the new key.');
+
+/* ---------- web pages (AI assistant) ---------- */
+function web(path, title, body, foot) {
+  return '<div class="bar"><span class="url">assistant.example.org' + path + '</span></div><div class="body"><h1 style="font-size:24px">' + title + '</h1>' + body + (foot || '') + '</div>';
+}
+function steps(n) {
+  var out = '', i;
+  for (i = 1; i <= 3; i++) out += '<span class="dot' + (i <= n ? ' on' : '') + '">' + i + '</span>' + (i < 3 ? '<i></i>' : '');
+  return '<div class="steps" role="img" aria-label="Step ' + n + ' of 3">' + out + '</div>';
+}
+var webOffline = 'This page cannot reach the server. It tries again by itself.';
+
+def('webconsent', 'Web: AI assistant', 'Allow access', function (s) {
+  var create = card('<span class="label">Your new password, shown only now</span><p class="digits" style="word-break:break-all">k7Qm-2xVd-9rTa-LpW4</p>' + btn('Copy', '', 'tonal') + '<p class="small muted" style="margin:8px 0 0">Keep it in your password manager. It cannot be recovered.</p>', 'pad') +
+    btn('I saved it: allow', 'webstep1');
+  var have = '<h3>Been here before?</h3>' + card('<div class="row"><span class="grow"><span class="label">Password</span><input type="password" aria-label="Password" autocomplete="current-password" placeholder="Your password"></span></div>') + btn('Allow', 'weboverview', 'tonal');
+  var intro = '<p><b>Example App</b> wants to <b>read the habits friends share with it</b>. It cannot change anything.</p>' +
+    banner('ai', 'Who can read them', 'While it answers you, this server and the people who run it can read the shared habits.') +
+    details('How this works', '<p class="small muted">The habits server only sees encrypted data. This server stores an encrypted list of what is shared with you.</p>');
+  var body = intro + create + have, foot = btn('Cancel', 'webconsent', 'text');
+  if (s === 'loading') { body = waiting('Connecting', ''); foot = ''; }
+  if (s === 'empty') body = intro + create;
+  if (s === 'offline') body = banner('', 'No connection', 'Reload the page when you are online.') + body;
+  if (s === 'error') body = banner('err', 'That password did not work', 'Check it and try again.') + intro + have;
+  return web('/authorize', 'Connect your AI assistant', body, foot);
+}, 'The app name comes from the client that asks. "Empty" is a first visit.');
+
+def('webstep1', 'Web: AI assistant', 'Step 1: add to your phone', function (s) {
+  var body = steps(1) + '<p>Scan with the Improvemess Habits app: <b>Friends &rarr; Add a friend &rarr; Scan a code</b>.</p>' + qr() +
+    btn('Open in the app', 'webstep2', 'tonal') + '<p class="center small muted" role="status">Works once, until 19 Dec. Waiting for your phone...</p>' +
+    card('<div class="row"><span class="grow"><span class="label">Name shown in your app</span><input type="text" aria-label="Name shown in your app" value="AI assistant"></span></div>') +
+    details('Advanced', '<p class="small muted">Server: habits.example.com (change)</p>');
+  if (s === 'loading') body = steps(1) + waiting('Making your code', '');
+  if (s === 'empty') body = steps(1) + '<p>No app yet? Install Improvemess Habits, then come back.</p>' + btn('How to install', '', 'tonal') + btn('Show my code', 'webstep1');
+  if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
+  if (s === 'error') body = steps(1) + banner('err', 'Your habits server did not answer', 'Check the address under Advanced, or try later.', 'Try again', 'webstep1') + details('Advanced', '<p class="small muted">Server: habits.example.com (change)</p>');
+  return web('/friend', 'Add to your phone', body, btn('Demo: phone sends a request', 'webstep2', 'text'));
+}, 'On a phone, "Open in the app" comes first and the QR code second.');
+
+def('webstep2', 'Web: AI assistant', 'Step 2: compare emojis', function (s) {
+  var body = steps(2) + '<p><b>Oli</b> wants to connect. Does your phone show the same, in the same order?</p>' + emojiCard() + safety() + btn('They match', 'webstep3', '', s === 'offline') + btn("They don't match", 'webstep1', 'danger', s === 'offline');
+  if (s === 'loading') body = steps(2) + waiting('Preparing the emojis', '');
+  if (s === 'empty') body = steps(2) + waiting('Waiting for your phone', 'Open the app and send the request.');
+  if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
+  if (s === 'error') body = banner('err', 'Not connected', 'You said the emojis differ, or the request expired. Nothing was shared.', 'Start again', 'webstep1');
+  return web('/friend', 'Compare emojis', body);
+});
+
+def('webstep3', 'Web: AI assistant', 'Step 3: share a habit', function (s) {
+  var body = steps(3) + banner('ok', 'Connected', 'Now open a habit in the app, tap Sharing and choose "AI assistant".') + card(row('', '', '1. Open a habit') + row('', '', '2. Tap Sharing') + row('', '', '3. Turn on AI assistant')) + '<p class="center small muted" role="status">Waiting for your first habit...</p>';
+  if (s === 'loading') body = steps(3) + waiting('Finishing', '');
+  if (s === 'empty') body = steps(3) + hero('🌱', 'Nothing shared yet', 'Share a habit in the app. It appears here by itself.');
+  if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
+  if (s === 'error') body = steps(3) + banner('err', 'A habit arrived that cannot be read', 'Stop sharing it in the app and share it again.');
+  return web('/friend', 'Share a habit', body, btn('Go to overview', 'weboverview'));
+});
+
+def('weboverview', 'Web: AI assistant', 'Overview (returning)', function (s) {
+  var body = '<h3>Friends and their habits</h3>' + card('<div class="row">' + avatar('Oli') + '<span class="grow"><span class="value"><b>Oli</b></span><span class="label">Running, Meditate</span></span><button class="btn inline text">Remove</button></div>') + btn('Add a friend', 'webstep1', 'tonal') +
+    details('Advanced', '<p class="small muted">Name shown to friends: AI assistant</p>' + btn('Sign out', 'websignin', 'tonal') + btn('Delete all my data', 'webdelete', 'danger'));
+  if (s === 'loading') body = skeletonCards(2);
+  if (s === 'empty') body = hero('🤝', 'No friends yet', 'Add your phone, then share a habit with this assistant.') + btn('Add to your phone', 'webstep1');
+  if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
+  if (s === 'error') body = banner('warn', 'You are signed out soon', 'Sign in again to go on.', 'Sign in', 'websignin') + body;
+  return web('/friend', 'Your AI assistant', body);
+});
+
+def('websignin', 'Web: AI assistant', 'Sign in', function (s) {
+  var form = card('<div class="row"><span class="grow"><span class="label">Password</span><input type="password" aria-label="Password" autocomplete="current-password" placeholder="Your password"></span></div>') + btn('Sign in', 'weboverview', '', s === 'offline' || s === 'loading');
+  var msg = s === 'offline' ? banner('', 'No connection', webOffline) : s === 'error' ? banner('err', 'That password did not work', 'Check it and try again.') : '';
+  if (s === 'loading') form = waiting('Signing in', '');
+  if (s === 'empty') msg = '<p class="muted">You get a password when your AI assistant connects for the first time.</p>';
+  return web('/friend', 'Sign in', msg + form);
+});
+
+def('webdelete', 'Web: AI assistant', 'Delete all data', function (s) {
+  var body = banner('err', 'This cannot be undone', 'All habits shared with this assistant are removed from this server and all its friendships end. Friends have to share again.') + btn('Delete all my data', 'websignin', 'danger', s === 'offline' || s === 'loading') + btn('Cancel', 'weboverview', 'text');
+  if (s === 'loading') body = waiting('Deleting', '');
+  if (s === 'empty') body = hero('✅', 'Nothing stored', 'There is no data to delete.') + btn('Back', 'weboverview');
+  if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
+  if (s === 'error') body = banner('err', 'Not everything was deleted', 'Please try again.') + body;
+  return web('/friend', 'Delete all my data?', body);
+});
+
+def('landing', 'Web: friend link', 'Friend link page', function (s) {
+  var body = '<p>Improvemess Habits is a habit tracker. This link connects you with a friend, so you can follow each other\'s habits, end-to-end encrypted.</p><p>Tap below, then compare a row of emojis with your friend.</p>' + btn('Open in the app', 'confirm') + btn('Get the app', '', 'tonal');
+  if (s === 'loading') body = waiting('Checking the link', '');
+  if (s === 'empty') body = banner('warn', 'This link is not known', 'Check that you have the whole link, or ask your friend for a new one.') + btn('Get the app', '', 'tonal');
+  if (s === 'offline') body = banner('', 'No connection', 'You can still open the app; it checks the link later.') + body;
+  if (s === 'error') body = banner('warn', 'This link has expired', 'Ask your friend for a new one.') + btn('Get the app', '', 'tonal');
+  return web('/friend', 'A friend invites you', body);
+}, '"Empty" is an unknown link, "Error" an expired one. No names appear on this page.');
+
+def('landingused', 'Web: friend link', 'Used link', function (s) {
+  var body = banner('warn', 'This link was used already', 'Was that you? Open the app and look at Friends. If not, ask your friend for a new link.') + btn('Open the app', 'friends');
+  if (s === 'loading') body = waiting('Checking the link', '');
+  if (s === 'offline') body = banner('', 'No connection', 'Reload when you are online.') + body;
+  if (s === 'empty') body = banner('warn', 'This link is not known', 'Ask your friend for a new one.');
+  if (s === 'error') body = banner('err', 'The link could not be checked', 'Please try again later.') + btn('Try again', 'landingused', 'tonal');
+  return web('/friend', 'A friend invites you', body);
+});
+
+/* ---------- shell ---------- */
+var current = { screen: 'friends', state: 'normal', theme: 'light' };
+function theme() { return current.theme; }
+function readHash() {
+  var p = new URLSearchParams(location.hash.slice(1));
+  if (Object.prototype.hasOwnProperty.call(SCREENS, p.get('screen'))) current.screen = p.get('screen');
+  if (Object.prototype.hasOwnProperty.call(STATES, p.get('state'))) current.state = p.get('state');
+  if (Object.prototype.hasOwnProperty.call(THEMES, p.get('theme'))) current.theme = p.get('theme');
+  document.body.className = p.get('bare') ? 'bare' : '';
+  if (p.get('bare')) current.bare = true;
+}
+function segment(id, items, key) {
+  document.getElementById(id).innerHTML = Object.keys(items).map(function (k) {
+    return '<button aria-pressed="' + (current[key] === k) + '" data-set="' + key + '" data-value="' + k + '">' + items[k] + '</button>';
+  }).join('');
+}
+function render() {
+  var groups = {};
+  Object.keys(SCREENS).forEach(function (id) { (groups[SCREENS[id].group] = groups[SCREENS[id].group] || []).push(id); });
+  document.getElementById('nav').innerHTML = Object.keys(groups).map(function (g) {
+    return '<h2>' + g + '</h2>' + groups[g].map(function (id) { return '<button aria-current="' + (id === current.screen) + '" data-go="' + id + '">' + SCREENS[id].label + '</button>'; }).join('');
+  }).join('');
+  segment('states', STATES, 'state');
+  segment('themes', THEMES, 'theme');
+  var isWeb = /^Web/.test(SCREENS[current.screen].group);
+  /* The web follows prefers-color-scheme, which knows light and dark only. */
+  var shown = isWeb && current.theme === 'black' ? 'dark' : current.theme;
+  var chosen = current.theme;
+  current.theme = shown;
+  var device = document.getElementById('device');
+  device.className = 'device t-' + shown;
+  device.innerHTML = SCREENS[current.screen].render(current.state);
+  current.theme = chosen;
+  document.getElementById('note').textContent = (SCREENS[current.screen].note || '') + (isWeb && chosen === 'black' ? ' The web has no pure black: this is the dark theme.' : '');
+  history.replaceState(null, '', '#screen=' + current.screen + '&state=' + current.state + '&theme=' + current.theme + (current.bare ? '&bare=1' : ''));
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-go],[data-set],[data-switch],[data-period],[data-lock]');
+  if (!t || t.disabled) return;
+  if (t.dataset.set) current[t.dataset.set] = t.dataset.value;
+  else if (t.dataset.switch) switches[t.dataset.switch] = !switches[t.dataset.switch];
+  else if (t.dataset.period) period = t.dataset.period;
+  else if (t.dataset.lock) lock = !lock;
+  else if (SCREENS[t.dataset.go]) { current.screen = t.dataset.go; current.state = 'normal'; }
+  else return;
+  render();
+});
+window.addEventListener('hashchange', function () { readHash(); render(); });
+readHash();
+render();
+})();
+</script>
+</body>
+</html>
