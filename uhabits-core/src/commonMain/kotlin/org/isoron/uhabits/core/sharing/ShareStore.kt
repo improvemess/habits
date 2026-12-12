@@ -130,6 +130,12 @@ class ShareStore(private val db: Database) {
         db.run("DELETE FROM Shares WHERE id = ?") { bindLong(1, id) }
     }
 
+    /** Removes all shares and their outbox, e.g. when all data is deleted. */
+    fun clear() {
+        db.run("DELETE FROM ShareOutbox")
+        db.run("DELETE FROM Shares")
+    }
+
     /** Nobody can record entries in a share that has ended. */
     private fun removeWriters(id: Long) {
         val share = findById(id) ?: return

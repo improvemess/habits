@@ -90,6 +90,16 @@ class FriendsServiceTest {
     }
 
     @Test
+    fun clearForgetsFollowedHabitsAndEntries() = runTest {
+        init()
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        store.setEntry(share.id, today, Entry.YES_MANUAL)
+        store.clear()
+        assertTrue(store.findAll().isEmpty())
+        assertTrue(store.entries(share.id).isEmpty())
+    }
+
+    @Test
     fun testAShareFromAnInviteLinkStaysReadable() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes, today.minus(1) to yes)

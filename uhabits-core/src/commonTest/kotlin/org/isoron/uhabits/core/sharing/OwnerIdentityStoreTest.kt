@@ -56,6 +56,14 @@ class OwnerIdentityStoreTest {
     }
 
     @Test
+    fun testClearForgetsTheIdentity() = runTest {
+        val store = OwnerIdentityStore(database())
+        store.getOrCreate()
+        store.clear()
+        assertNull(store.load())
+    }
+
+    @Test
     fun testSaveReplacesExistingIdentity() = runTest {
         val db = database()
         val store = OwnerIdentityStore(db)
