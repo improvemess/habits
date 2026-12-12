@@ -274,7 +274,8 @@ class FriendsTest : BaseUserInterfaceTest() {
                 target = null,
                 targetType = null,
                 historyStart = LocalDate(2015, 1, 1)
-            )
+            ),
+            canWrite = false
         )
     }
 

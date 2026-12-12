@@ -24,8 +24,8 @@ class FakeSharingApi : SharingApi {
     val metas = mutableMapOf<String, String>()
     val entries = mutableMapOf<String, MutableList<EntryUpload>>()
     var registrations = 0
-    var features = emptyList<String>()
     var apiVersions = listOf("v1")
+    var features = emptyList<String>()
     val readers = mutableMapOf<String, MutableList<Reader>>()
     private var shareCount = 0
 

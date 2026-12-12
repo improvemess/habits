@@ -41,7 +41,13 @@ data class FriendShare(
     /** The key revision of [key] (link-less sharing); invite links always carried revision 1. */
     val keyRevision: Int = 1,
     /** The friendship the share came through, null for an invite link. */
-    val friendshipId: String? = null
+    val friendshipId: String? = null,
+    /**
+     * The server lets this device record entries (`permissions`, section 17.6 of
+     * `docs/link-less-sharing.md`). As of the last read, so only meaningful while
+     * [status] is [Status.ACTIVE]; the owner's device decides about every entry.
+     */
+    val canWrite: Boolean = false
 ) {
     enum class Status(val value: String) {
         ACTIVE("active"),
@@ -139,12 +145,13 @@ class FriendStore(private val db: Database) {
 
     fun findAll(): List<FriendShare> = query("") {}
 
-    fun update(id: Long, status: FriendShare.Status, revision: Long, metadata: SharedHabitMetadata?) {
-        db.run("UPDATE FriendShares SET status = ?, revision = ?, meta = ? WHERE id = ?") {
+    fun update(id: Long, status: FriendShare.Status, revision: Long, metadata: SharedHabitMetadata?, canWrite: Boolean) {
+        db.run("UPDATE FriendShares SET status = ?, revision = ?, meta = ?, can_write = ? WHERE id = ?") {
             bindText(1, status.value)
             bindLong(2, revision)
             if (metadata == null) bindNull(3) else bindText(3, SharePayloads.encodeMetadata(metadata))
-            bindLong(4, id)
+            bindInt(4, if (canWrite) 1 else 0)
+            bindLong(5, id)
         }
     }
 
@@ -155,7 +162,9 @@ class FriendStore(private val db: Database) {
         }
     }
 
+    /** Forgets a followed habit, with what this device wanted to record in it. */
     fun delete(id: Long) {
+        findById(id)?.let { OutboundWriteStore(db).deleteShare(it.serverUrl, it.shareId) }
         db.run("DELETE FROM FriendEntries WHERE friend_share = ?") { bindLong(1, id) }
         db.run("DELETE FROM FriendShares WHERE id = ?") { bindLong(1, id) }
     }
@@ -190,7 +199,7 @@ class FriendStore(private val db: Database) {
     private fun query(where: String, bind: PreparedStatement.() -> Unit): List<FriendShare> {
         val stmt = db.prepareStatement(
             "SELECT id, server_url, share_id, share_key, reader_id, reader_token, status, revision, meta, key_revision, " +
-                "friendship_id " +
+                "friendship_id, can_write " +
                 "FROM FriendShares $where ORDER BY id"
         )
         stmt.bind()
@@ -216,7 +225,8 @@ class FriendStore(private val db: Database) {
                     revision = stmt.getLong(7),
                     metadata = meta,
                     keyRevision = stmt.getInt(9),
-                    friendshipId = stmt.getTextOrNull(10)
+                    friendshipId = stmt.getTextOrNull(10),
+                    canWrite = stmt.getInt(11) != 0
                 )
             )
         }

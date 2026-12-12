@@ -102,6 +102,17 @@ class FriendsServiceTest {
     }
 
     @Test
+    fun testTheWritePermissionFollowsTheServer() = runTest {
+        init()
+        api.shareContents["share-of-c1"] = content().copy(permissions = listOf("read", "write"))
+        val share = follow()
+        assertTrue(share.canWrite)
+        api.shareContents["share-of-c1"] = content().copy(permissions = listOf("read"))
+        service.refresh(share)
+        assertTrue(!store.findById(share.id)!!.canWrite)
+    }
+
+    @Test
     fun testSyncIsIncremental() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)

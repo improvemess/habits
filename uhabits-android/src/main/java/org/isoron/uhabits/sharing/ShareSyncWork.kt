@@ -37,6 +37,7 @@ import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.ShareSyncer
 import org.isoron.uhabits.core.sharing.SharingServers
+import org.isoron.uhabits.core.sharing.WriteSender
 import java.util.concurrent.TimeUnit
 
 /** Schedules sending the sharing outbox and the weekly heartbeat. */
@@ -86,8 +87,8 @@ fun ShareSyncWork.schedulePeriodicFriendsSync(context: Context) {
 }
 
 /**
- * While an answer is expected (an open code or a sent request), looks every 15
- * minutes; the worker stops this itself once there is nothing to wait for.
+ * While an answer is expected (an open code, a sent friend request or a pending
+ * write request), looks every 15 minutes; the worker stops this itself once there is nothing to wait for.
  */
 fun ShareSyncWork.scheduleFriendsWaiting(context: Context) {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -122,9 +123,13 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
             WorkManager.getInstance(applicationContext).cancelUniqueWork(FRIENDS_WAITING)
         }
         val unreachable = inbox.errors.values.any { it.isTemporary }
-        when (component.friendsService.sync()) {
-            FriendsService.Result.DONE -> if (unreachable) Result.retry() else Result.success()
-            FriendsService.Result.RETRY -> Result.retry()
+        val habits = component.friendsService.sync()
+        // After the habits, so that a new key is known.
+        val writes = component.writeSender.sync()
+        if (unreachable || habits == FriendsService.Result.RETRY || writes == WriteSender.Result.RETRY) {
+            Result.retry()
+        } else {
+            Result.success()
         }
     } catch (e: Exception) {
         Log.e("ShareSyncWork", "Syncing friends' habits failed", e)
