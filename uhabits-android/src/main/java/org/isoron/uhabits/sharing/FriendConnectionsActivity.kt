@@ -18,17 +18,12 @@
  */
 package org.isoron.uhabits.sharing
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -48,7 +43,6 @@ import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
 import org.isoron.uhabits.sharing.ui.Navigation
 import org.isoron.uhabits.sharing.ui.Tone
 import org.isoron.uhabits.sharing.ui.margins
-import java.io.File
 import java.text.DateFormat
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -87,7 +81,6 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
 
     private lateinit var friends: FriendConnections
     private var step: Step = Step.Choose
-    private var photoUri: Uri? = null
     private var message: String? = null
 
     /** What is being done right now; null if the screen waits for the user. */
@@ -96,13 +89,8 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
     private var polling: Job? = null
     private var linkText = ""
 
-    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = photoUri
-        if (taken && uri != null) onImage(uri)
-    }
-
-    private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onImage(uri)
+    private val scan = registerForActivityResult(ScanActivity.Contract()) { text ->
+        if (text != null) onLinkText(text)
     }
 
     private val back = object : OnBackPressedCallback(false) {
@@ -216,10 +204,9 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
         errorBanner()?.let { body.add(it) }
         body.add(ui.paragraph(getString(R.string.friends_add_intro), muted = true))
         body.add(ui.button(getString(R.string.friends_show_my_code)) { withName { onShowCode() } })
-        val scan = ui.button(getString(R.string.friends_scan_code), ButtonKind.SECONDARY) { scanWithCamera() }
-        scan.margins(top = 8)
-        body.add(scan)
-        body.add(ui.button(getString(R.string.fc_scan_image), ButtonKind.TEXT) { pickImage.launch("image/*") })
+        val scanButton = ui.button(getString(R.string.friends_scan_code), ButtonKind.SECONDARY) { scan.launch(Unit) }
+        scanButton.margins(top = 8)
+        body.add(scanButton)
         body.add(ui.section(getString(R.string.friends_far_apart)))
         val (row, input) = ui.inputRow(getString(R.string.friends_paste_link), linkText, "https://…")
         input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -320,27 +307,6 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
     }
 
     // Their code
-
-    private fun scanWithCamera() {
-        val file = File(cacheDir, "friend-qr.jpg")
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        photoUri = uri
-        try {
-            takePhoto.launch(uri)
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.fc_no_camera, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun onImage(uri: Uri) {
-        val text = readQrCode(this, uri)
-        File(cacheDir, "friend-qr.jpg").delete()
-        if (text == null) {
-            showError(getString(R.string.fc_no_qr))
-        } else {
-            onLinkText(text)
-        }
-    }
 
     /** A friends link (any form) or a friend code typed by hand, for the sharing server of the settings. */
     private fun onLinkText(text: String) {

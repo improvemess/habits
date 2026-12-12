@@ -160,6 +160,9 @@ dependencies {
     implementation(libs.opencsv)
     implementation(libs.work.runtime.ktx)
     implementation(libs.zxing.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
     implementation(project(":uhabits-core"))
     ksp(libs.kotlin.inject.compiler)
 
