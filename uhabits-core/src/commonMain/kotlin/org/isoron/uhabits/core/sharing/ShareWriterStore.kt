@@ -96,12 +96,12 @@ class ShareWriterStore(private val db: Database) {
         }
     }
 
-    /** E.g. once the friend was removed. */
+    /** E.g. once the friend was removed. [serverUrl] may be written differently than the one of the share. */
     fun removeFriendship(serverUrl: String, friendshipId: String) {
-        db.run("DELETE FROM ShareWriters WHERE server_url = ? AND friendship_id = ?") {
-            bindText(1, serverUrl)
-            bindText(2, friendshipId)
-        }
+        val server = FriendCrypto.canonicalServerUrl(serverUrl)
+        findAll()
+            .filter { it.friendshipId == friendshipId && FriendCrypto.canonicalServerUrl(it.serverUrl) == server }
+            .forEach { remove(it.serverUrl, it.shareId, it.friendshipId) }
     }
 
     fun clear() {

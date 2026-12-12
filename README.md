@@ -148,6 +148,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Clearer habit list menu** (#306). The menu behind the title of the main screen now shows the lists under a "Lists" header, with a check mark on the current one, and the actions (new, rename, delete list) under a divider and an "Actions" header, each with an icon. Purely visual; the actions are unchanged.
 * **One dialog design** (#307). All dialogs now look like the frequency picker: a rounded surface in the editor card color, slightly rounded buttons everywhere (dialogs, screens, sheets), a filled accent button for the positive action and borderless buttons for the rest. Done through shared themes (`ThemeOverlay.App.Dialog.Alert`, `shapeAppearanceSmallComponent` and `shapeAppearanceMediumComponent`), so new dialogs get the look automatically. Purely visual; no behavior, data or export changes.
 * **Timer for duration habits** (#24, #317). In the number dialog of a duration habit (today only), *Start timer* starts a timer that keeps running in the background and after a restart, with an ongoing notification that shows the time and has a *Stop* button. Stopping adds the elapsed time to the day the timer was started on, so any number of chunks add up over the day; the total can still be corrected in the dialog. Minimum and maximum targets use the existing target type. A running timer is not part of the database backup or the CSV export (only the time added when it stops is).
+* **Allow a friend to record entries** (#371, part of #376). Per friend and habit, a switch *Can record entries* on *Who can see this habit* and on the share screen; **off by default**. *How far back* starts at today and yesterday and goes up to the last 7 days. The same for people and AI assistants; a friend who was not checked needs a confirmation (or compare emojis first). The switch needs a sharing server that supports it (hidden otherwise) and a connection. Turning it off, stopping to share or removing the friend removes the permission. Applying the entries a friend records follows separately (#370). Export/Import: unchanged, the permissions are in the database backup but never imported.
 * **Shared habits say what kind they are** (#379, part of #376). Friends and AI assistants can now tell a time of day habit from a duration; so far both looked like a number of minutes. Habits that are already shared send this once after the update, at the next start of the app; habits whose shares are restored from an older backup do the same after the import (#385). Older versions on the friend's side ignore it.
 
 ## Sharing server
@@ -171,6 +172,9 @@ the app, or paste it under *Friends* > *Add a friend*. The assistant and the hab
 use the same sharing server. Things to know:
 
 * You pick the habits **one by one**, on the share screen of each habit.
+* Recording is **off by default**. With *Can record entries* the assistant may
+  record entries in that habit, for today and yesterday unless you choose more
+  days. It gets the same switch and checks as a person.
 * The assistant **can read the habit**. It acts like a friend holding the key,
   so its operator can read the habit while a request is processed. Share only
   with an assistant you trust.

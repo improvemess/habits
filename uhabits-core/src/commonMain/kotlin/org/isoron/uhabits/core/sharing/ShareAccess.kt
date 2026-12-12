@@ -49,12 +49,14 @@ class ShareAccess(
     private val grants: GrantService,
     private val pins: FriendPinStore,
     private val tokens: DeviceTokenSource,
+    private val writers: ShareWriterStore,
     private val now: () -> Long,
     private val onOutboxChanged: () -> Unit = {}
 ) {
-    /** Revokes the reader tokens of [friendshipId] for [share] and deletes their pending grants. Harmless to repeat. */
+    /** Revokes the reader tokens of [friendshipId] for [share] and deletes their pending grants and write permission. Harmless to repeat. */
     suspend fun revokeFriend(share: Share, friendshipId: String) {
         tokens.withToken(share.serverUrl) { api.removeFriendAccess(share.serverUrl, it, share.shareId, friendshipId) }
+        writers.remove(share.serverUrl, share.shareId, friendshipId)
     }
 
     /**

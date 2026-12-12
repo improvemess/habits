@@ -211,7 +211,8 @@ class FriendConnectionsTest {
     private val api = FakeFriendshipsApi()
     private val pins = InMemoryFriendPinStore()
     private val sasStore = InMemorySasStore()
-    private val friends = FriendConnections(identity, api, pins, sasStore) { 5_000L }
+    private val removed = mutableListOf<String>()
+    private val friends = FriendConnections(identity, api, pins, sasStore, { _, id -> removed.add(id) }) { 5_000L }
     private val alice = TestPerson("alice-id", "Alice")
 
     private fun summary(person: TestPerson, id: String = "fs-1", active: Boolean = true, fingerprint: String = person.fingerprint) =
@@ -467,6 +468,7 @@ class FriendConnectionsTest {
         friends.remove(pin)
         assertEquals("delete:fs-1", api.calls.last())
         assertTrue(pins.all().isEmpty())
+        assertEquals(listOf("fs-1"), removed)
     }
 
     @Test
