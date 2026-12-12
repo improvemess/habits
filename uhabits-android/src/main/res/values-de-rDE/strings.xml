@@ -564,8 +564,7 @@
     <string name="fc_unnamed">Freund ohne Namen</string>
     <string name="fc_your_fingerprint">Deine Sicherheitsnummer</string>
     <string name="fc_continue">Weiter</string>
-    <string name="fc_scan_image">Aus Bild</string>
-    <string name="fc_no_camera">Keine Kamera-App gefunden.</string>
+    <string name="fc_no_camera">Keine Kamera gefunden</string>
     <string name="fc_no_qr">In diesem Bild wurde kein QR-Code gefunden.</string>
     <string name="fc_link_invalid">Das ist kein gültiger Freundes-Link oder Freundescode.</string>
     <string name="fc_link_version">Dieser Freundes-Link stammt aus einer neueren Version der App. Bitte aktualisiere die App.</string>
@@ -810,4 +809,9 @@
     <string name="friends_share_with">Gewohnheit mit %1$s teilen</string>
     <string name="friends_create_habit">Gewohnheit anlegen</string>
     <string name="friends_pick_habit">Welche Gewohnheit?</string>
+    <string name="friends_pick_picture">Bild auswählen</string>
+    <string name="friends_scan_hint">Richte die Kamera auf den Code.</string>
+    <string name="friends_camera_preview">Kamerabild</string>
+    <string name="friends_no_camera_access">Kein Kamerazugriff</string>
+    <string name="friends_no_camera_text">Du kannst trotzdem ein Bild des Codes auswählen oder den Link einfügen. Die Kamera wird nur zum Lesen von Codes benutzt; nichts wird gespeichert.</string>
 </resources>

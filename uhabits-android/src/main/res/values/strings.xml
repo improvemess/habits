@@ -635,8 +635,7 @@
     <string name="fc_unnamed">Friend without a name</string>
     <string name="fc_your_fingerprint">Your safety number</string>
     <string name="fc_continue">Continue</string>
-    <string name="fc_scan_image">From image</string>
-    <string name="fc_no_camera">No camera app found.</string>
+    <string name="fc_no_camera">No camera found</string>
     <string name="fc_no_qr">No QR code found in this image.</string>
     <string name="fc_link_invalid">This is not a valid friends link or friend code.</string>
     <string name="fc_link_version">This friends link is from a newer version of the app. Please update the app.</string>
@@ -881,4 +880,9 @@
     <string name="friends_share_with">Share a habit with %1$s</string>
     <string name="friends_create_habit">Create a habit</string>
     <string name="friends_pick_habit">Which habit?</string>
+    <string name="friends_pick_picture">Pick a picture</string>
+    <string name="friends_scan_hint">Point the camera at your friend’s code.</string>
+    <string name="friends_camera_preview">Camera preview</string>
+    <string name="friends_no_camera_access">No camera access</string>
+    <string name="friends_no_camera_text">You can still pick a picture of the code or paste the link. The camera is only used to read codes; nothing is stored.</string>
 </resources>

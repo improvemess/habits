@@ -20,6 +20,10 @@
 
     <!-- Sharing habits with friends: talks to the sharing server (uhabits-server). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only asked for when the user scans a friend code (#348); frames never leave the device. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -205,6 +209,10 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="org.isoron.uhabits.sharing.FriendsActivity" />
         </activity>
+
+        <activity
+            android:name=".sharing.ScanActivity"
+            android:label="@string/friends_scan_code" />
 
         <!-- Friends for link-less sharing: friend codes, requests, fingerprints (#325). -->
         <activity

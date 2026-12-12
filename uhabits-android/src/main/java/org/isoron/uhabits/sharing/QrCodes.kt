@@ -26,6 +26,7 @@ import android.net.Uri
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
@@ -68,5 +69,19 @@ fun readQrCode(context: Context, uri: Uri): String? {
         return null
     } catch (e: SecurityException) {
         return null
+    }
+}
+
+/**
+ * Reads the QR code in one camera frame, given as its luminance ([data], rows
+ * of [rowStride] bytes). The frame is only looked at in memory. Null if there
+ * is no code.
+ */
+fun readQrFrame(data: ByteArray, rowStride: Int, width: Int, height: Int): String? {
+    val source = PlanarYUVLuminanceSource(data, rowStride, height, 0, 0, width, height, false)
+    return try {
+        QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
+    } catch (e: ReaderException) {
+        null
     }
 }
