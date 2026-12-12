@@ -77,6 +77,25 @@ class MigrationChainTest : BaseUnitTest() {
         assertEquals(0, withTime)
     }
 
+    @Test
+    fun testVersion55SendsTheMetadataOfActiveSharesAgain() = runTest {
+        val db = openDatabaseResource("/databases/022.db")
+        db.migrateTo(54) { loadMigration(it) }
+        for ((shareId, ended) in listOf("active" to 0, "ended" to 1)) {
+            db.run(
+                "insert into Shares(share_id, habit_uuid, server_url, share_key, history_start, ended, created_at) " +
+                    "values ('$shareId', 'h', 'https://s', 'k', 0, $ended, 1)"
+            )
+        }
+        db.migrateTo(55) { loadMigration(it) }
+        val queued = mutableListOf<String>()
+        db.query("select share_id, kind from ShareOutbox join Shares on Shares.id = share") {
+            queued.add("${it.getText(0)} ${it.getText(1)}")
+        }
+        assertEquals(listOf("active META"), queued)
+        db.close()
+    }
+
     /** A backup of every version from 22 on is brought to the current version without losing habits or entries. */
     @Test
     fun testEveryVersionMigratesToCurrentWithoutLosingData() = runTest {

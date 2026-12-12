@@ -49,6 +49,7 @@ class SharePayloadsTest {
     private val numerical = yesNo.copy(
         name = "Läufen \"weit\"",
         habitType = HabitEvent.Type.NUMERICAL,
+        kind = HabitEvent.Kind.MEASURABLE,
         unit = "km",
         target = 5.5,
         targetType = HabitEvent.TargetType.AT_LEAST
@@ -59,6 +60,7 @@ class SharePayloadsTest {
         assertEquals(
             "{\"v\":1,\"name\":\"Run\",\"description\":\"\"," +
                 "\"category\":\"\",\"color\":3,\"freqNum\":3,\"freqDen\":7,\"type\":\"YES_NO\"," +
+                "\"kind\":\"YES_NO\"," +
                 "\"unit\":\"\",\"historyStart\":\"2026-11-24\"}",
             SharePayloads.encodeMetadata(yesNo)
         )
@@ -180,6 +182,29 @@ class SharePayloadsTest {
             targetType = null
         )
         assertEquals(yesNo, SharedHabitMetadata.from(snapshot, start))
+    }
+
+    @Test
+    fun testEveryKindRoundTrips() {
+        for (kind in HabitEvent.Kind.values()) {
+            val type = if (kind == HabitEvent.Kind.YES_NO) HabitEvent.Type.YES_NO else HabitEvent.Type.NUMERICAL
+            val metadata = yesNo.copy(habitType = type, kind = kind)
+            val encoded = SharePayloads.encodeMetadata(metadata)
+            assertTrue(encoded.contains("\"kind\":\"${kind.name}\""), encoded)
+            assertEquals(metadata, SharePayloads.decodeMetadata(encoded))
+        }
+    }
+
+    @Test
+    fun testMissingOrUnknownKindFollowsFromType() {
+        for ((metadata, kind) in listOf(yesNo to HabitEvent.Kind.YES_NO, numerical to HabitEvent.Kind.MEASURABLE)) {
+            val encoded = SharePayloads.encodeMetadata(metadata)
+            val field = "\"kind\":\"${kind.name}\""
+            val without = encoded.replace("$field,", "")
+            assertTrue(!without.contains("\"kind\""), without)
+            assertEquals(metadata, SharePayloads.decodeMetadata(without))
+            assertEquals(metadata, SharePayloads.decodeMetadata(encoded.replace(field, "\"kind\":\"LATER\"")))
+        }
     }
 
     @Test
