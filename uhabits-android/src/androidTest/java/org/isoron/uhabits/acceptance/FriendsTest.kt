@@ -114,6 +114,21 @@ class FriendsTest : BaseUserInterfaceTest() {
     }
 
     @Test
+    fun shouldRecordAnEntryInAFriendsHabit() {
+        pin("Alice", "friendship-alice")
+        follow("share-alice", "friendship-alice", canWrite = true)
+        startActivity(FriendsActivity::class.java)
+        clickText("Alice")
+        clickText("Running")
+        verifyDisplaysText("From Alice · you can record")
+
+        clickText("Done")
+
+        verifyDisplaysText("Your entry is kept and sent later.")
+        verifyDisplaysText("Remove my entry")
+    }
+
+    @Test
     fun shouldReachTheFriendsScreenFromTheHabitList() {
         launchApp()
 
@@ -250,7 +265,7 @@ class FriendsTest : BaseUserInterfaceTest() {
         )
     )
 
-    private fun follow(shareId: String, friendshipId: String?) {
+    private fun follow(shareId: String, friendshipId: String?, canWrite: Boolean = false) {
         val share = store.insert(
             SERVER,
             Redemption(shareId, "reader", "token", "active"),
@@ -275,7 +290,7 @@ class FriendsTest : BaseUserInterfaceTest() {
                 targetType = null,
                 historyStart = LocalDate(2015, 1, 1)
             ),
-            canWrite = false
+            canWrite = canWrite
         )
     }
 
