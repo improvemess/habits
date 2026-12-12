@@ -20,11 +20,16 @@ package org.isoron.uhabits.acceptance
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
+import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.core.events.HabitEvent
 import org.isoron.uhabits.core.sharing.FriendPin
@@ -33,6 +38,7 @@ import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
 import org.isoron.uhabits.sharing.FriendsActivity
+import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
 import org.junit.Test
@@ -51,6 +57,7 @@ class FriendsTest : BaseUserInterfaceTest() {
     fun removeFriendData() {
         store.findAll().forEach { store.delete(it.id) }
         pins.clear()
+        FriendsStatus(context).clear()
     }
 
     @Test
@@ -66,6 +73,31 @@ class FriendsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Alice")
         verifyDisplaysText("Bob")
         verifyDisplaysText("From an old invite link ($HOST)")
+    }
+
+    @Test
+    fun shouldOpenTheFriendAndTheirHabit() {
+        pin("Alice", "friendship-alice")
+        follow("share-alice", "friendship-alice")
+        startActivity(FriendsActivity::class.java)
+
+        clickText("Alice")
+        verifyDisplaysText("Alice shares with you")
+        verifyDisplaysText("Name on this phone")
+
+        clickText("Running")
+        verifyDisplaysText("From Alice · read only")
+        verifyDisplaysText("Stop following")
+    }
+
+    @Test
+    fun shouldReachTheFriendsScreenFromTheHabitList() {
+        launchApp()
+
+        onView(withContentDescription("Friends")).perform(click())
+
+        verifyDisplaysText("No friends yet")
+        verifyDisplaysText("Add a friend")
     }
 
     private fun pin(name: String, friendshipId: String) = pins.put(
