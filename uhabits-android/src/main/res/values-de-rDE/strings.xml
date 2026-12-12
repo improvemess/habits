@@ -437,10 +437,10 @@
     <string name="share_notes_private">Notizen bleiben privat.</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Teilen</string>
-    <string name="share_with_mcp">Mit Claude / MCP teilen</string>
-    <string name="share_mcp_pick_title">Mit welchem MCP-Server teilen?</string>
-    <string name="share_mcp_none">Unter deinen Freunden auf dem Server dieser Gewohnheit ist kein MCP-Server. Erstelle auf der Seite /friend deines MCP-Servers einen Freundes-Link und füge ihn unter „Freundesverbindungen“ hinzu. Ist er schon dein Freund, öffne ihn dort und markiere ihn als MCP-Server.</string>
-    <string name="share_mcp_hint">Gibt deinem MCP-Server (z. B. für Claude) Zugriff auf diese eine Gewohnheit. Verbinde ihn einmal als Freund: Erstelle auf seiner Seite /friend einen Freundes-Link und füge ihn unter „Freundesverbindungen“ hinzu, markiert als MCP-Server. Er kann die Gewohnheit dann lesen, und sein Betreiber kann sie lesen, während eine Anfrage verarbeitet wird. Zum Widerrufen entferne ihn unten unter „Freunde“ oder tippe auf „Teilen beenden“.</string>
+    <string name="share_with_mcp">Mit KI-Assistent teilen</string>
+    <string name="share_mcp_pick_title">Mit welchem KI-Assistenten teilen?</string>
+    <string name="share_mcp_none">Unter deinen Freunden auf dem Server dieser Gewohnheit ist kein KI-Assistent. Erstelle auf der Seite /friend deines Assistenten einen Freundes-Link und füge ihn unter „Freundesverbindungen“ hinzu. Ist er schon dein Freund, öffne ihn dort und markiere ihn als KI-Assistent.</string>
+    <string name="share_mcp_hint">Gibt deinem KI-Assistenten Zugriff auf diese eine Gewohnheit. Verbinde ihn einmal als Freund: Erstelle auf seiner Seite /friend einen Freundes-Link und füge ihn unter „Freundesverbindungen“ hinzu, markiert als KI-Assistent. Er kann die Gewohnheit dann lesen, und sein Betreiber kann sie lesen, während eine Anfrage verarbeitet wird. Zum Widerrufen entferne ihn unten unter „Freunde“ oder tippe auf „Teilen beenden“. Technisches Detail: Der Assistent ist über einen MCP-Server angebunden.</string>
     <string name="share_friends">Freunde</string>
     <string name="share_no_friends">Noch ist kein Freund dabei.</string>
     <string name="share_unnamed_friend">Unbenannter Freund</string>
@@ -621,9 +621,9 @@
     <string name="fc_repin">Neuen Schlüssel prüfen und speichern</string>
     <string name="fc_repin_title">Neuen Schlüssel speichern?</string>
     <string name="fc_repin_message">Tu das nur, nachdem du den neuen Fingerabdruck persönlich mit deinem Freund verglichen hast. Sonst könnte sich jemand anderes als dein Freund ausgeben.</string>
-    <string name="fc_is_mcp">Dieser Freund ist ein MCP-Server (zum Beispiel Claude)</string>
-    <string name="fc_mcp_explanation">Ein MCP-Server kann die Gewohnheiten lesen, die du mit ihm teilst, während er eine Anfrage seines Nutzers verarbeitet. Teile nur, was er sehen soll, und entferne den Freund, um das zu beenden.</string>
-    <string name="fc_mcp_suffix">MCP-Server - %1$s</string>
+    <string name="fc_is_mcp">Dieser Freund ist ein KI-Assistent</string>
+    <string name="fc_mcp_explanation">Ein KI-Assistent kann die Gewohnheiten lesen, die du mit ihm teilst, während er eine Anfrage seines Nutzers verarbeitet, ebenso sein Betreiber. Teile nur, was sie sehen sollen, und entferne den Freund, um das zu beenden.</string>
+    <string name="fc_mcp_suffix">KI-Assistent - %1$s</string>
     <string name="fc_unpinned">Auf diesem Gerät nicht verifiziert</string>
     <string name="fc_unpinned_message">Diese Freundschaft wurde auf einem anderen Gerät oder ohne Prüfung geschlossen. Vergleiche den Fingerabdruck mit deinem Freund und speichere den Schlüssel.</string>
     <string name="fc_pin">Schlüssel speichern</string>

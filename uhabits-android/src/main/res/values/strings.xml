@@ -548,10 +548,10 @@
     <string name="share_notes_private">Notes stay private.</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Share</string>
-    <string name="share_with_mcp">Share with Claude / MCP</string>
-    <string name="share_mcp_pick_title">Share with which MCP server?</string>
-    <string name="share_mcp_none">No MCP server is among your friends on the server of this habit. Create a friends link on the /friend page of your MCP server and add it under Friend connections. If it is your friend already, open it there and mark it as MCP server.</string>
-    <string name="share_mcp_hint">Gives your MCP server (for example for Claude) access to this one habit. Connect it once as a friend: create a friends link on its /friend page and add it under \"Friend connections\", marked as MCP server. It can then read the habit, and its operator can read it while a request is processed. To revoke access, remove it under \"Friends\" below or tap \"Stop sharing\".</string>
+    <string name="share_with_mcp">Share with AI assistant</string>
+    <string name="share_mcp_pick_title">Share with which AI assistant?</string>
+    <string name="share_mcp_none">No AI assistant is among your friends on the server of this habit. Create a friends link on the /friend page of your assistant and add it under Friend connections. If it is your friend already, open it there and mark it as AI assistant.</string>
+    <string name="share_mcp_hint">Gives your AI assistant access to this one habit. Connect it once as a friend: create a friends link on its /friend page and add it under \"Friend connections\", marked as AI assistant. It can then read the habit, and its operator can read it while a request is processed. To revoke access, remove it under \"Friends\" below or tap \"Stop sharing\". Technical detail: the assistant connects through an MCP server.</string>
     <string name="share_friends">Friends</string>
     <string name="share_no_friends">No friend has joined yet.</string>
     <string name="share_unnamed_friend">Unnamed friend</string>
@@ -692,9 +692,9 @@
     <string name="fc_repin">Verify and pin the new key</string>
     <string name="fc_repin_title">Pin the new key?</string>
     <string name="fc_repin_message">Only do this after you compared the new fingerprint with your friend in person. Otherwise somebody else may be pretending to be your friend.</string>
-    <string name="fc_is_mcp">This friend is an MCP server (for example Claude)</string>
-    <string name="fc_mcp_explanation">An MCP server can read the habits you share with it while it processes a request of its user. Share only what you want it to see, and remove the friend to stop.</string>
-    <string name="fc_mcp_suffix">MCP server - %1$s</string>
+    <string name="fc_is_mcp">This friend is an AI assistant</string>
+    <string name="fc_mcp_explanation">An AI assistant can read the habits you share with it while it processes a request of its user, and so can its operator. Share only what you want them to see, and remove the friend to stop.</string>
+    <string name="fc_mcp_suffix">AI assistant - %1$s</string>
     <string name="fc_unpinned">Not verified on this device</string>
     <string name="fc_unpinned_message">This friendship was made on another device or without verification. Compare the fingerprint with your friend and pin it.</string>
     <string name="fc_pin">Pin key</string>
