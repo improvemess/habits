@@ -24,8 +24,7 @@ import kotlin.io.encoding.Base64
 /**
  * Symmetric key of one shared habit. Only the owner's devices and the friends
  * the habit is shared with know it; the sharing server never does. Friends get
- * it through the fragment of the invite link (`…#k=<key>`), which browsers and
- * apps never send to a server.
+ * it sealed to their device in a grant, see [GrantService].
  */
 class ShareKey(bytes: ByteArray) {
     private val bytes: ByteArray = bytes.copyOf()
@@ -36,7 +35,7 @@ class ShareKey(bytes: ByteArray) {
 
     internal fun toByteArray(): ByteArray = bytes.copyOf()
 
-    /** URL-safe Base64 without padding, for the invite link fragment and local storage. */
+    /** URL-safe Base64 without padding, for local storage. */
     fun encode(): String = BASE64.encode(bytes)
 
     override fun equals(other: Any?): Boolean =

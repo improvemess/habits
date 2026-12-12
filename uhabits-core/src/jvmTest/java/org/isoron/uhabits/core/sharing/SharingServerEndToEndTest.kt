@@ -80,12 +80,10 @@ class SharingServerEndToEndTest : BaseUnitTest() {
         assertEquals(ShareSyncer.Result.DONE, syncer.sync())
         assertEquals(ShareSyncer.Result.DONE, syncer.heartbeat())
 
-        // A friend redeems the invite: the link carries the server and, in the fragment, the key.
-        val link = service.createInvite(share)
-        val code = link.url.substringAfter("/invite/").substringBefore('#')
-        val key = ShareKey.decodeOrNull(link.url.substringAfter("#k=").substringBefore('&'))!!
-        assertEquals(share.key, key)
-        val redeemed = post(url, "/api/v1/invites/$code/redeem", null, "{\"displayName\":\"Anna\"}")
+        // Invite links of older versions of the app keep working: the server issues and redeems
+        // them, the app no longer does. The key is what such a link carried in its fragment.
+        val key = share.key
+        val redeemed = redeemInvite(url, tokens.get(url)!!, share.shareId, "Anna")
         val readerToken = redeemed["readerToken"]!!.jsonPrimitive.content
         assertEquals(listOf("Anna"), service.readers(share).map { it.displayName })
 
@@ -102,13 +100,21 @@ class SharingServerEndToEndTest : BaseUnitTest() {
         }
         assertEquals(mapOf(start to SharedEntry.State.YES, start.plus(1) to SharedEntry.State.SKIP), entries)
 
-        // The friend's app: accept the same kind of link with FriendsService (a second invite,
-        // invites work once) and compute the habit locally.
+        // The friend's app: a share received that way (a second invite, invites work once)
+        // is still read and computed locally.
         val friendDb = buildMemoryDatabase()
-        val friends = FriendsService(FriendStore(friendDb), api, { System.currentTimeMillis() }, StandardLogging())
-        val accepted = friends.accept(service.createInvite(share).url, "Ben", allowInsecure = true)
-        check(accepted is AcceptResult.Accepted) { "accept failed: $accepted" }
-        val followed = accepted.friendShare
+        val friendStore = FriendStore(friendDb)
+        val friends = FriendsService(friendStore, api, StandardLogging())
+        val second = redeemInvite(url, tokens.get(url)!!, share.shareId, "Ben")
+        val redemption = Redemption(
+            share.shareId,
+            second["readerId"]!!.jsonPrimitive.content,
+            second["readerToken"]!!.jsonPrimitive.content,
+            second["status"]!!.jsonPrimitive.content
+        )
+        val inserted = friendStore.insert(url, redemption, key, System.currentTimeMillis())
+        assertEquals(true, friends.refresh(inserted))
+        val followed = friends.friendShares().single()
         assertEquals(habit.name, followed.metadata?.name)
         val friendHabit = friends.habitOf(followed)!!
         assertEquals(Entry.YES_MANUAL, friendHabit.originalEntries.get(start).value)
@@ -134,6 +140,12 @@ class SharingServerEndToEndTest : BaseUnitTest() {
         friendDb.close()
         db.close()
     }
+    private fun redeemInvite(url: String, deviceToken: String, shareId: String, name: String): JsonObject {
+        val invite = post(url, "/api/v1/shares/$shareId/invites", deviceToken, "{}")
+        val code = invite["code"]!!.jsonPrimitive.content
+        return post(url, "/api/v1/invites/$code/redeem", null, "{\"displayName\":\"$name\"}")
+    }
+
     private fun post(url: String, path: String, token: String?, body: String): JsonObject =
         call(url, "POST", path, token, body)
 

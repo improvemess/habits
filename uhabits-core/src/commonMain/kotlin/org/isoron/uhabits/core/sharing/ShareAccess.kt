@@ -31,7 +31,7 @@ data class KeyRenewal(
     /** Names of the friends who got a grant for the new key (some may be unnamed). */
     val regranted: List<String?>,
     val failed: List<RenewalFailure>,
-    /** People who joined with an invite link: they cannot get the new key by themselves and stay locked out. */
+    /** People who joined with an invite link of an older version: they cannot get the new key and stay locked out. */
     val linkReadersLeft: Int
 )
 

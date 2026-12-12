@@ -44,12 +44,9 @@ data class ServerInfo(val apiVersions: List<String>, val version: String, val fe
     }
 }
 
-/** An invite created by the server; [url] has no key yet (see [SharingService.createInvite]). */
-data class Invite(val code: String, val url: String, val expiresAt: String)
-
 /**
- * A person who can read a share: a friend who redeemed an invite, or a friend
- * (link-less sharing) who redeemed a grant, see [friendshipId].
+ * A person who can read a share: a friend who redeemed a grant, see [friendshipId],
+ * or somebody who joined with an invite link of an older version of the app.
  */
 data class Reader(
     val readerId: String,
@@ -64,7 +61,7 @@ data class Reader(
 /** What the server answers to a key rotation. */
 data class KeyRotated(val keyRevision: Int, val revision: Long)
 
-/** Result of redeeming an invite: a read-only subscription to one share. */
+/** A read-only subscription to one share, as a redeemed grant yields it. */
 data class Redemption(val shareId: String, val readerId: String, val readerToken: String, val status: String)
 
 /** An entry as a reader receives it: plain date and revision, sealed data. */
@@ -106,8 +103,6 @@ interface SharingApi {
 
     suspend fun heartbeat(serverUrl: String, deviceToken: String)
 
-    suspend fun createInvite(serverUrl: String, deviceToken: String, shareId: String): Invite
-
     suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader>
 
     suspend fun removeReader(serverUrl: String, deviceToken: String, shareId: String, readerId: String)
@@ -125,9 +120,6 @@ interface SharingApi {
     suspend fun rotateKey(serverUrl: String, deviceToken: String, shareId: String, keyRevision: Int, meta: String): KeyRotated
 
     // Friends (readers)
-
-    /** Redeems a one-time invite; needs no token. */
-    suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption
 
     /** Reads a share; only entries changed after revision [since] are returned. */
     suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent

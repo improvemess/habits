@@ -40,12 +40,9 @@ data class FriendCandidate(
     val matchesLink: Boolean,
     /** A pin for the same person with other keys: the key changed. */
     val changedFrom: FriendPin?,
-    /** The origin of the page that hosted the link, if it was not habits-server: this may be an MCP server. */
-    val hostedBy: String? = null
-) {
-    /** The friend is probably an MCP server, because its link is hosted elsewhere. The user decides. */
-    val mcpSuggested: Boolean get() = hostedBy != null
-}
+    /** The link says the issuer is an MCP server (`kind=mcp`). Only preselects the choice; the user decides. */
+    val mcp: Boolean = false
+)
 
 data class IncomingRequest(
     val serverUrl: String,
@@ -133,7 +130,7 @@ class FriendConnections(
     /**
      * Looks up [code] on [serverUrl] and checks the issuer's keys. Nothing is
      * sent or pinned yet. [expectedFingerprint] is the `fp` of a friends link,
-     * null for a code typed by hand.
+     * null for a code typed by hand; [mcp] is its `kind=mcp` hint.
      *
      * @throws FriendsException with [FriendsError.FINGERPRINT_MISMATCH] if the
      *   keys do not match the link, or the server's own fingerprint differs
@@ -143,7 +140,7 @@ class FriendConnections(
         serverUrl: String,
         code: String,
         expectedFingerprint: String?,
-        hostedBy: String? = null
+        mcp: Boolean = false
     ): FriendCandidate {
         val server = canonical(serverUrl)
         if (!FriendLinks.CODE.matches(code)) throw FriendsException(FriendsError.FRIEND_LINK_INVALID)
@@ -163,7 +160,7 @@ class FriendConnections(
             fingerprint,
             matchesLink = expectedFingerprint != null,
             changedFrom = existing?.takeIf { PinDecision.of(it, fingerprint) == PinDecision.CHANGED },
-            hostedBy = hostedBy
+            mcp = mcp
         )
     }
 

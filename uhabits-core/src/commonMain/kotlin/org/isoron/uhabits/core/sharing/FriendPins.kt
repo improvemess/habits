@@ -43,7 +43,7 @@ data class FriendPin(
      * The friend is an MCP server (an AI assistant such as Claude acting as a
      * friend). It can read the habits shared with it while a request of its
      * user is processed, so the app says so. Chosen by the user; a friends link
-     * hosted by another server than habits-server only suggests it.
+     * with `kind=mcp` only preselects it.
      */
     val mcp: Boolean = false
 ) {

@@ -164,14 +164,11 @@ class HttpSharingApiTest {
     }
 
     @Test
-    fun testCreateShareAndInvite() = runTest {
+    fun testCreateShare() = runTest {
         status = 201
         response = "{\"shareId\":\"s9\",\"status\":\"active\",\"revision\":1}"
         assertEquals("s9", api.createShare(url, "dt", "v1.META"))
         assertEquals("{\"meta\":\"v1.META\"}", requests.last().body)
-        response = "{\"code\":\"c1\",\"url\":\"https://h/invite/c1\",\"expiresAt\":\"2026-12-01T10:00:00.000Z\"}"
-        assertEquals(Invite("c1", "https://h/invite/c1", "2026-12-01T10:00:00.000Z"), api.createInvite(url, "dt", "s9"))
-        assertEquals("POST /api/v1/shares/s9/invites", requests.last().let { "${it.method} ${it.path}" })
     }
 
     @Test

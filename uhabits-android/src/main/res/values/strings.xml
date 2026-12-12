@@ -548,16 +548,10 @@
     <string name="share_notes_private">Notes stay private.</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Share</string>
-    <string name="share_invite">Invite a friend</string>
-    <string name="share_invite_qr">QR code of the invite link</string>
-    <string name="share_invite_hint">The link works once and expires on %1$s. Anyone who has it can follow this habit, so send it only to the friend you mean.</string>
-    <string name="share_send_link">Send link</string>
-    <string name="share_invite_message">Follow my habit \"%1$s\" in Loop Habit Tracker: %2$s</string>
     <string name="share_with_mcp">Share with Claude / MCP</string>
-    <string name="share_mcp_hint">Opens your MCP server in the browser to add this habit. Each invite shares this one habit only, works once and expires after 7 days. Once added, the MCP server can read the habit, and its operator can read it while a request is processed. To revoke access, remove the MCP server under \"Friends\" below or tap \"Stop sharing\".</string>
-    <string name="share_mcp_not_configured">Set the address of your MCP server in the settings first.</string>
-    <string name="share_mcp_open_settings">Open settings</string>
-    <string name="share_mcp_no_browser">No browser found to open the MCP server.</string>
+    <string name="share_mcp_pick_title">Share with which MCP server?</string>
+    <string name="share_mcp_none">No MCP server is among your friends on the server of this habit. Create a friends link on the /friend page of your MCP server and add it under Friend connections. If it is your friend already, open it there and mark it as MCP server.</string>
+    <string name="share_mcp_hint">Gives your MCP server (for example for Claude) access to this one habit. Connect it once as a friend: create a friends link on its /friend page and add it under \"Friend connections\", marked as MCP server. It can then read the habit, and its operator can read it while a request is processed. To revoke access, remove it under \"Friends\" below or tap \"Stop sharing\".</string>
     <string name="share_friends">Friends</string>
     <string name="share_no_friends">No friend has joined yet.</string>
     <string name="share_unnamed_friend">Unnamed friend</string>
@@ -590,12 +584,8 @@
     <string name="pref_sharing_server_summary">%1$s\nUsed for new shares; existing shares keep their server.</string>
     <string name="pref_sharing_server_invalid">This is not a valid server address. Use https://, e.g. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">The sharing server is reachable (uhabits-server %1$s).</string>
-    <string name="pref_mcp_server">MCP server (Claude)</string>
-    <string name="pref_mcp_server_summary">%1$s\nUsed by \"Share with Claude / MCP\" on the share screen.</string>
-    <string name="pref_mcp_server_summary_empty">Not set. Address of a remote MCP server for \"Share with Claude / MCP\" on the share screen.</string>
-    <string name="pref_mcp_server_invalid">This is not a valid server address. Use https://, e.g. https://mcp.example.com</string>
     <string name="friends">Friends</string>
-    <string name="friends_empty">No friend shares a habit with you yet. When someone sends you an invite link, open it, or copy it and choose \"Accept invite\" here.</string>
+    <string name="friends_empty">No friend shares a habit with you yet. Connect with a friend under \"Friend connections\"; habits they share with you appear here.</string>
     <string name="friends_loading">Loading a habit from %1$s…</string>
     <string name="friends_status_inactive">Your friend has not been active for a while.</string>
     <string name="friends_status_ended">Your friend stopped sharing this habit.</string>
@@ -603,18 +593,18 @@
     <string name="friends_status_stale">Your friend renewed the key of this habit. You see it again as soon as their new grant arrives.</string>
     <string name="friends_leave">Stop following</string>
     <string name="friends_leave_title">Stop following \"%1$s\"?</string>
-    <string name="friends_leave_message">You will no longer see this habit. To follow it again, you need a new invite.</string>
+    <string name="friends_leave_message">You will no longer see this habit. To follow it again, your friend has to share it with you again.</string>
     <!-- Revoking access and renewing the key (#328) -->
     <string name="share_revoke_title">Remove %1$s?</string>
     <string name="share_revoke_message">Revoke access: %1$s sees no new entries of this habit any more.\n\nWhat %1$s already received stays with them, and they keep the old key. Only renewing the key excludes somebody for real.</string>
     <string name="share_revoke">Revoke access</string>
     <string name="share_revoke_renew">Revoke and renew key</string>
     <string name="share_renew_title">Revoke %1$s and renew the key?</string>
-    <string name="share_renew_message">A new key is created and everything is sent again with it, so %1$s cannot read anything new with the old key. Friends you shared with directly get the new key automatically. People who joined with an invite link cannot, you have to send them a new invite.\n\nWhat %1$s already received stays with them. This can take a moment.</string>
+    <string name="share_renew_message">A new key is created and everything is sent again with it, so %1$s cannot read anything new with the old key. Friends you shared with directly get the new key automatically. People who joined with an invite link cannot; connect with them as friends and share the habit again.\n\nWhat %1$s already received stays with them. This can take a moment.</string>
     <string name="share_revoked">Access revoked. New entries are not visible any more. What your friend already received stays with them.</string>
     <string name="share_renewed">The key was renewed (revision %1$d). %2$d friend(s) got the new key. What the removed friend already received stays with them.</string>
     <string name="share_renew_failed">The new key could not be sent to: %1$s. Share the habit with them again.</string>
-    <string name="share_renew_link_readers">%1$d person(s) who joined with an invite link cannot read this habit until you send a new invite.</string>
+    <string name="share_renew_link_readers">%1$d person(s) who joined with an invite link cannot read this habit any more. Connect with them as friends and share it again.</string>
     <!-- Receiving grants from the inbox (#327) -->
     <string name="inbox_new_share">%1$s wants to share a habit with you.</string>
     <string name="inbox_review">Review</string>
@@ -723,7 +713,7 @@
     <string name="fc_error_invalid_key">The server returned an invalid key.</string>
     <string name="share_with_friend">Share with a friend</string>
     <string name="share_friend_pick_title">Share with which friend?</string>
-    <string name="share_friend_none">You have no confirmed friend on this server yet. Add a friend under Friend connections, or use the invite link.</string>
+    <string name="share_friend_none">You have no confirmed friend on this server yet. Add a friend under Friend connections.</string>
     <string name="share_friend_confirm_title">Share with %1$s?</string>
     <string name="share_friend_confirm">The key of this habit is sealed to the device of your friend and uploaded; the server cannot read it. Your friend gets it when their app fetches it. Removing access later stops new data, but cannot take back what your friend already saw.</string>
     <string name="share_friend_confirm_button">Share</string>
@@ -732,16 +722,8 @@
     <string name="share_friend_key_changed">The key of this friend changed. Nothing was sent. Check the friend under Friend connections.</string>
     <string name="share_friend_revision">The key of this share is not the one the server expects. Another device may have renewed it. Try again later.</string>
     <string name="share_friend_owner">This device identity belongs to another owner on this server.</string>
-    <string name="share_friend_other_server">This friend is on another sharing server than this habit. Use the invite link instead.</string>
+    <string name="share_friend_other_server">This friend is on another sharing server than this habit.</string>
     <string name="share_friend_ended">This share was stopped.</string>
-    <string name="accept_invite">Accept invite</string>
-    <string name="accept_invite_button">Accept</string>
-    <string name="accept_invite_message">A friend invites you to follow one of their habits via %1$s. You will see their check marks, streak and score, but you cannot check it off.</string>
-    <string name="accept_invite_name_hint">Your name (your friend sees it)</string>
-    <string name="accept_invite_no_link">This is not a valid invite link.</string>
-    <string name="accept_invite_insecure">This invite uses an unencrypted connection (http) and cannot be accepted.</string>
-    <string name="accept_invite_incompatible">The server of this invite is not a compatible sharing server.</string>
-    <string name="accept_invite_gone">This invite has already been used or has expired. Ask your friend for a new one.</string>
     <string name="refresh">Refresh</string>
     <!-- Schedule wording, see #168 -->
     <string name="schedule_daily">Daily</string>

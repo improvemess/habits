@@ -186,45 +186,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="habits.improvemess.com" android:pathPrefix="/friend/" />
             </intent-filter>
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
-        </activity>
-
-        <!-- Invite links to follow a friend's habit (#35). -->
-        <activity
-            android:name=".sharing.AcceptInviteActivity"
-            android:exported="true"
-            android:label="@string/accept_invite"
-            android:theme="@style/AcceptInviteDialog">
-            <!-- From the invite landing page of any sharing server. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="improvemess-habits" android:host="invite" />
-            </intent-filter>
-            <!-- Invite landing pages of servers from before the rename to Improvemess Habits. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="uhabits" android:host="invite" />
-            </intent-filter>
-            <!-- Links of the default server; open the app directly once the server serves
-                 assetlinks.json (habits-server#10). -->
+            <!-- Friends links of the productive default server (habits-server#45 serves assetlinks.json). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="uhabits.oliverlorenz.com" android:pathPrefix="/invite/" />
+                <data android:scheme="https" android:host="uhabits.oliverlorenz.com" android:pathPrefix="/friend/" />
             </intent-filter>
-            <!-- "Share to Loop" with an invite link from a messenger. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
         </activity>
 
         <activity

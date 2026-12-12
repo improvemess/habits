@@ -110,7 +110,7 @@ class GrantInboxTest {
             InMemoryIdentityRegistrations(),
             FakeFriendsApi()
         ) { 1_000_000L }
-        val friends = FriendsService(store, sharingApi, { 1 }, StandardLogging())
+        val friends = FriendsService(store, sharingApi, StandardLogging())
         inbox = GrantInbox(identity, friendshipsApi, inboxApi, pins, store, friends) { 42L }
         if (pinned) {
             pins.put(

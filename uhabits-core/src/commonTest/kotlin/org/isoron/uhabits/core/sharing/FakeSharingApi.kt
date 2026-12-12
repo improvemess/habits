@@ -32,7 +32,6 @@ class FakeSharingApi : SharingApi {
     val shareContents = mutableMapOf<String, ShareContent>()
     val sinceRequests = mutableListOf<Long>()
     val left = mutableListOf<String>()
-    private var inviteCount = 0
     private val failures = ArrayDeque<Pair<String, SharingApiException>>()
 
     /** The next call named [call] fails with [status] (null: no connection, or [kind]). */
@@ -61,12 +60,6 @@ class FakeSharingApi : SharingApi {
         val id = "share-${++shareCount}"
         metas[id] = meta
         return id
-    }
-
-    override suspend fun createInvite(serverUrl: String, deviceToken: String, shareId: String): Invite {
-        record("createInvite")
-        val code = "code${++inviteCount}"
-        return Invite(code, "${serverUrl.trimEnd('/')}/invite/$code", "2026-12-01T10:00:00.000Z")
     }
 
     override suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader> {
@@ -99,11 +92,6 @@ class FakeSharingApi : SharingApi {
         metas[shareId] = meta
         entries.remove(shareId)
         return KeyRotated(keyRevision, 41)
-    }
-
-    override suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption {
-        record("redeemInvite")
-        return Redemption("share-of-$code", "reader-$code", "rt_$code", "active")
     }
 
     override suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent {

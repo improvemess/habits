@@ -67,9 +67,10 @@ sealed class ServerCheck {
 }
 
 /**
- * What the owner does with shares, for the user interface: share a habit,
- * invite friends, see and remove them, stop sharing. Changes to shared habits
- * afterwards are sent by [FriendsTransport] and [ShareSyncer].
+ * What the owner does with shares, for the user interface: share a habit, see
+ * and remove the readers, stop sharing. Friends get the key from
+ * [GrantService]; changes to shared habits afterwards are sent by
+ * [FriendsTransport] and [ShareSyncer].
  */
 class SharingService(
     private val store: ShareStore,
@@ -115,7 +116,7 @@ class SharingService(
         val metadata = SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), historyStart)
 
         // The metadata is bound to the share id, which only the server assigns: create the
-        // share with a placeholder and replace it right away, before anyone can be invited.
+        // share with a placeholder and replace it right away, before anyone gets the key.
         val placeholder = SharePayloads.sealMetadata(key, PENDING_ID, metadata)
         val share = sessions.withToken(serverUrl) { token ->
             val shareId = api.createShare(serverUrl, token, placeholder)
@@ -135,16 +136,6 @@ class SharingService(
         }
         onOutboxChanged()
         return share
-    }
-
-    /**
-     * Creates a one-time invite and returns the link to send to a friend:
-     * the server's invite URL plus the share key in the fragment, which never
-     * reaches a server.
-     */
-    suspend fun createInvite(share: Share): InviteLink {
-        val invite = sessions.withToken(share.serverUrl) { api.createInvite(share.serverUrl, it, share.shareId) }
-        return InviteLink("${invite.url}#k=${share.key.encode()}&v=1", invite.expiresAt)
     }
 
     suspend fun readers(share: Share): List<Reader> =
@@ -169,6 +160,3 @@ class SharingService(
         const val PENDING_ID = "pending"
     }
 }
-
-/** A link that lets one friend follow a share. */
-data class InviteLink(val url: String, val expiresAt: String)

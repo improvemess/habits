@@ -320,7 +320,7 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun friendsService(friendStore: FriendStore, sharingApi: SharingApi, logging: Logging): FriendsService =
-        FriendsService(friendStore, sharingApi, { System.currentTimeMillis() }, logging)
+        FriendsService(friendStore, sharingApi, logging)
 
     @AppScope
     @Provides

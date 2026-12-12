@@ -117,15 +117,6 @@ class SharingServiceTest : BaseUnitTest() {
     }
 
     @Test
-    fun testInviteLinkCarriesKeyInFragment() = runTest {
-        init()
-        val share = service.share(habit, server, SharedHistory.FROM_TODAY)
-        val link = service.createInvite(share)
-        assertEquals("$server/invite/code1#k=${share.key.encode()}&v=1", link.url)
-        assertEquals("2026-12-01T10:00:00.000Z", link.expiresAt)
-    }
-
-    @Test
     fun testReadersAndRemoveReader() = runTest {
         init()
         val share = service.share(habit, server, SharedHistory.FROM_TODAY)
