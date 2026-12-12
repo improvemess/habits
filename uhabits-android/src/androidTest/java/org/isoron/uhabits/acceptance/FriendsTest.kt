@@ -23,6 +23,8 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -41,6 +43,7 @@ import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
 import org.isoron.uhabits.sharing.CompareActivity
+import org.isoron.uhabits.sharing.FriendConnectionsActivity
 import org.isoron.uhabits.sharing.FriendsActivity
 import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
@@ -119,6 +122,19 @@ class FriendsTest : BaseUserInterfaceTest() {
         clickText("They match")
 
         assertTrue(pins.find(SERVER, "Alice")!!.verified)
+        verifyDisplaysText("You and Alice are friends")
+    }
+
+    @Test
+    fun shouldOfferToShowOrScanACode() {
+        startActivity(FriendConnectionsActivity::class.java)
+
+        verifyDisplaysText("Show my code")
+        verifyDisplaysText("Scan a code")
+        onView(withContentDescription("Paste a friend link")).perform(typeText("hello"), closeSoftKeyboard())
+        clickText("Continue")
+
+        verifyDisplaysText("This is not a valid friends link or friend code.")
     }
 
     private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
