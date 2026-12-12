@@ -53,6 +53,7 @@ import org.isoron.uhabits.core.sharing.HttpSharingApi
 import org.isoron.uhabits.core.sharing.IdentityKeyStorage
 import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.SasStore
@@ -60,6 +61,7 @@ import org.isoron.uhabits.core.sharing.ServerSessions
 import org.isoron.uhabits.core.sharing.ShareAccess
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareSyncer
+import org.isoron.uhabits.core.sharing.ShareWriterStore
 import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
@@ -126,6 +128,8 @@ abstract class HabitsApplicationComponent(
     abstract val reminderController: ReminderController
     abstract val shareAccess: ShareAccess
     abstract val shareStore: ShareStore
+    abstract val shareWriterStore: ShareWriterStore
+    abstract val inboundWriteStore: InboundWriteStore
     abstract val shareSyncer: ShareSyncer
     abstract val sharingService: SharingService
     abstract val taskRunner: TaskRunner
@@ -180,6 +184,14 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun shareStore(): ShareStore = ShareStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun shareWriterStore(): ShareWriterStore = ShareWriterStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun inboundWriteStore(): InboundWriteStore = InboundWriteStore(providedDb)
 
     @AppScope
     @Provides

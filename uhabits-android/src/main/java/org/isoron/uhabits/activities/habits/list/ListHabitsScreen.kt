@@ -346,6 +346,8 @@ class ListHabitsScreen(
         // The device identity for link-less sharing (its keys; habits-server lets the identity expire).
         (activity.applicationContext as? HabitsApplication)?.component?.identityService?.deleteIdentity()
         (activity.applicationContext as? HabitsApplication)?.component?.friendConnections?.clear()
+        (activity.applicationContext as? HabitsApplication)?.component?.shareWriterStore?.clear()
+        (activity.applicationContext as? HabitsApplication)?.component?.inboundWriteStore?.clear()
         // Reminder alarms of deleted habits are ignored by ReminderReceiver; remove shown notifications.
         activity.getSystemService(NotificationManager::class.java)?.cancelAll()
         (activity.applicationContext as? HabitsApplication)?.component?.widgetUpdater?.updateWidgets()
