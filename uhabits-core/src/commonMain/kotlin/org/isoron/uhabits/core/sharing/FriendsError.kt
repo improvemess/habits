@@ -62,6 +62,8 @@ enum class FriendsError(val code: String) {
     GRANT_ALREADY_REDEEMED("grant_already_redeemed"),
     GRANT_EXPIRED("grant_expired"),
     RATE_LIMITED("rate_limited"),
+    SAS_ALREADY_REVEALED("sas_already_revealed"),
+    SAS_UNAVAILABLE("sas_unavailable"),
 
     // Client-side conditions
     FINGERPRINT_MISMATCH("fingerprint_mismatch"),
@@ -69,7 +71,13 @@ enum class FriendsError(val code: String) {
     GRANT_UNSEAL_FAILED("grant_unseal_failed"),
     GRANT_SENDER_UNVERIFIED("grant_sender_unverified"),
     FRIEND_LINK_INVALID("friend_link_invalid"),
-    FRIEND_LINK_VERSION_UNSUPPORTED("friend_link_version_unsupported");
+    FRIEND_LINK_VERSION_UNSUPPORTED("friend_link_version_unsupported"),
+
+    /** The link or the response lost the emoji check on the way. */
+    SAS_DOWNGRADED("sas_downgraded"),
+    SAS_COMMITMENT_MISMATCH("sas_commitment_mismatch"),
+    SAS_CONFLICT("sas_conflict"),
+    SAS_REFLECTION("sas_reflection");
 
     companion object {
         /** The error for [code], or null for a missing or unknown code. */

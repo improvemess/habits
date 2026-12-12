@@ -1,0 +1,231 @@
+/*
+ * Copyright (C) 2016-2025 Álinson Santos Xavier <git@axavier.org>
+ *
+ * This file is part of Loop Habit Tracker.
+ *
+ * Loop Habit Tracker is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version.
+ *
+ * Loop Habit Tracker is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.isoron.uhabits.acceptance
+
+import android.content.Context
+import android.content.Intent
+import android.widget.Button
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.typeText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isEnabled
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import org.hamcrest.CoreMatchers.allOf
+import org.isoron.platform.time.LocalDate
+import org.isoron.uhabits.BaseUserInterfaceTest
+import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
+import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
+import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
+import org.isoron.uhabits.core.events.HabitEvent
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.FriendStore
+import org.isoron.uhabits.core.sharing.Redemption
+import org.isoron.uhabits.core.sharing.ShareKey
+import org.isoron.uhabits.core.sharing.SharedHabitMetadata
+import org.isoron.uhabits.intents.IntentFactory
+import org.isoron.uhabits.sharing.CompareActivity
+import org.isoron.uhabits.sharing.FriendConnectionsActivity
+import org.isoron.uhabits.sharing.FriendsActivity
+import org.isoron.uhabits.sharing.FriendsStatus
+import org.isoron.uhabits.sharing.ShareHabitActivity
+import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+@LargeTest
+class FriendsTest : BaseUserInterfaceTest() {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val store by lazy {
+        FriendStore((context.applicationContext as HabitsApplication).component.db)
+    }
+    private val component by lazy { (context.applicationContext as HabitsApplication).component }
+    private val pins by lazy { SharedPreferencesFriendPins(context) }
+
+    @After
+    fun removeFriendData() {
+        store.findAll().forEach { store.delete(it.id) }
+        pins.clear()
+        FriendsStatus(context).clear()
+    }
+
+    @Test
+    fun shouldShowWhoseHabitItIs() {
+        pin("Alice", "friendship-alice")
+        pin("Bob", "friendship-bob")
+        follow("share-alice", "friendship-alice")
+        follow("share-bob", "friendship-bob")
+        follow("share-link", null)
+
+        startActivity(FriendsActivity::class.java)
+
+        verifyDisplaysText("Alice")
+        verifyDisplaysText("Bob")
+        verifyDisplaysText("From an old invite link ($HOST)")
+    }
+
+    @Test
+    fun shouldOpenTheFriendAndTheirHabit() {
+        pin("Alice", "friendship-alice")
+        follow("share-alice", "friendship-alice")
+        startActivity(FriendsActivity::class.java)
+
+        clickText("Alice")
+        verifyDisplaysText("Alice shares with you")
+        verifyDisplaysText("Name on this phone")
+
+        clickText("Running")
+        verifyDisplaysText("From Alice · read only")
+        verifyDisplaysText("Stop following")
+    }
+
+    @Test
+    fun shouldReachTheFriendsScreenFromTheHabitList() {
+        launchApp()
+
+        onView(withContentDescription("Friends")).perform(click())
+
+        verifyDisplaysText("No friends yet")
+        verifyDisplaysText("Add a friend")
+    }
+
+    @Test
+    fun shouldCheckAFriendByTheEmojis() {
+        pin("Alice", "friendship-alice", listOf(0, 17, 52, 24, 57, 20, 47))
+
+        context.startActivity(
+            CompareActivity.intent(context, SERVER, "Alice").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
+        verifyDisplaysText("Does Alice see the same, in the same order?")
+        onView(withContentDescription("1 of 7: Dog")).check(matches(isDisplayed()))
+
+        clickText("They match")
+
+        assertTrue(pins.find(SERVER, "Alice")!!.verified)
+        verifyDisplaysText("You and Alice are friends")
+    }
+
+    @Test
+    fun shouldOfferToShowOrScanACode() {
+        startActivity(FriendConnectionsActivity::class.java)
+
+        verifyDisplaysText("Show my code")
+        verifyDisplaysText("Scan a code")
+        onView(withContentDescription("Paste a friend link")).perform(typeText("hello"), closeSoftKeyboard())
+        clickText("Continue")
+
+        verifyDisplaysText("This is not a valid friends link or friend code.")
+    }
+
+    @Test
+    fun shouldShareAHabitInOneStep() {
+        shareHabit()
+        verifyDisplaysText("Add a friend first")
+
+        component.preferences.sharingServerUrl = SERVER
+        pin("Alice", "friendship-alice")
+        shareHabit()
+
+        verifyDisplaysText("Who can see it?")
+        verifyDisplaysText("From today")
+        onView(withContentDescription("Share with Alice")).perform(click())
+        // "Share" is the title of the screen as well.
+        onView(allOf(withText("Share"), isAssignableFrom(Button::class.java))).check(matches(isEnabled()))
+    }
+
+    @Test
+    fun shouldShowOnTheHabitScreenWhetherItIsShared() {
+        component.preferences.sharingServerUrl = SERVER
+        pin("Alice", "friendship-alice")
+        context.startActivity(
+            IntentFactory().startShowHabitActivity(context, component.habitList.getByPosition(0).id!!)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
+        verifyDisplaysText("Not shared")
+        clickText("Not shared")
+        verifyDisplaysText("Who can see it?")
+    }
+
+    private fun shareHabit() = context.startActivity(
+        ShareHabitActivity.intent(context, component.habitList.getByPosition(0))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    )
+
+    private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
+        FriendPin(
+            serverUrl = SERVER,
+            personId = name,
+            x25519PublicKey = "x",
+            ed25519PublicKey = "ed",
+            fingerprint = "1",
+            displayName = name,
+            pinnedAt = 0,
+            state = FriendPin.State.PINNED,
+            friendshipId = friendshipId,
+            verified = false,
+            emojiIndices = emojis
+        )
+    )
+
+    private fun follow(shareId: String, friendshipId: String?) {
+        val share = store.insert(
+            SERVER,
+            Redemption(shareId, "reader", "token", "active"),
+            ShareKey.generate(),
+            createdAt = 0,
+            friendshipId = friendshipId
+        )
+        store.update(
+            share.id,
+            share.status,
+            1,
+            SharedHabitMetadata(
+                name = "Running",
+                description = "",
+                category = "",
+                color = 3,
+                frequencyNumerator = 1,
+                frequencyDenominator = 1,
+                habitType = HabitEvent.Type.YES_NO,
+                unit = "",
+                target = null,
+                targetType = null,
+                historyStart = LocalDate(2015, 1, 1)
+            )
+        )
+    }
+
+    private companion object {
+        const val HOST = "habits.invalid"
+        const val SERVER = "https://$HOST"
+    }
+}

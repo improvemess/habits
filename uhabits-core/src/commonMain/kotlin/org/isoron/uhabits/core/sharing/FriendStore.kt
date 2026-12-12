@@ -65,6 +65,16 @@ data class FriendShare(
 }
 
 /**
+ * The pinned friend this habit came from, matched by server and friendship.
+ * Null for a habit received by a former invite link (no friendship) and for a
+ * friendship this device has no pin of (removed, or a restored backup).
+ */
+fun FriendShare.friendIn(pins: List<FriendPin>): FriendPin? {
+    val friendship = friendshipId ?: return null
+    return pins.firstOrNull { it.serverUrl == serverUrl && it.friendshipId == friendship }
+}
+
+/**
  * Friends' habits in the `FriendShares` and `FriendEntries` tables. They are
  * kept apart from the own habits and entries on purpose: they can never be
  * checked off, exported as one's own or mixed into one's statistics.

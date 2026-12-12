@@ -31,9 +31,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.ShareSyncer
+import org.isoron.uhabits.core.sharing.SharingServers
 import java.util.concurrent.TimeUnit
 
 /** Schedules sending the sharing outbox and the weekly heartbeat. */
@@ -82,6 +85,25 @@ fun ShareSyncWork.schedulePeriodicFriendsSync(context: Context) {
     )
 }
 
+/**
+ * While an answer is expected (an open code or a sent request), looks every 15
+ * minutes; the worker stops this itself once there is nothing to wait for.
+ */
+fun ShareSyncWork.scheduleFriendsWaiting(context: Context) {
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        FRIENDS_WAITING,
+        ExistingPeriodicWorkPolicy.UPDATE,
+        PeriodicWorkRequestBuilder<FriendsSyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(onlineConstraints())
+            .setInitialDelay(1, TimeUnit.MINUTES)
+            .setInputData(workDataOf(KEY_WAITING_RUN to true))
+            .build()
+    )
+}
+
+private const val FRIENDS_WAITING = "friends-waiting"
+private const val KEY_WAITING_RUN = "waiting"
+
 private fun onlineConstraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -90,6 +112,15 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         // Grants first: a rotated key replaces a stale habit before it is read.
         val inbox = component.grantInbox.sync()
         FriendsNotifications.newShares(applicationContext, inbox.pending.size)
+        // The badge of the habit list: requests and offered habits that wait for an answer.
+        val server = SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
+            ?.takeIf { component.identityService.registration(it) != null }
+        val overview = component.refreshFriends(applicationContext, listOfNotNull(server), notify = true)
+        val status = FriendsStatus(applicationContext)
+        status.waiting = overview.incoming.size + overview.unpinned.size + inbox.pending.size
+        if (inputData.getBoolean(KEY_WAITING_RUN, false) && !component.isWaitingForFriends(applicationContext)) {
+            WorkManager.getInstance(applicationContext).cancelUniqueWork(FRIENDS_WAITING)
+        }
         val unreachable = inbox.errors.values.any { it.isTemporary }
         when (component.friendsService.sync()) {
             FriendsService.Result.DONE -> if (unreachable) Result.retry() else Result.success()

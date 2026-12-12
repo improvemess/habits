@@ -70,7 +70,9 @@ class HttpSharingApi(
     override suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader> {
         val response = request(serverUrl, "GET", "/api/v1/shares/${path(shareId)}/readers", token = deviceToken)
         val readers = decode(serverUrl) { json.decodeFromString(Readers.serializer(), response).readers }
-        return readers.map { Reader(it.readerId, it.displayName, it.lastSeenAt, it.friendshipId, it.keyRevision) }
+        return readers.map {
+            Reader(it.readerId, it.displayName, it.lastSeenAt, it.friendshipId, it.keyRevision, it.createdAt)
+        }
     }
 
     override suspend fun removeReader(serverUrl: String, deviceToken: String, shareId: String, readerId: String) {
@@ -241,7 +243,8 @@ class HttpSharingApi(
         val displayName: String? = null,
         val lastSeenAt: String,
         val friendshipId: String? = null,
-        val keyRevision: Int? = null
+        val keyRevision: Int? = null,
+        val createdAt: String? = null
     )
 
     @Serializable

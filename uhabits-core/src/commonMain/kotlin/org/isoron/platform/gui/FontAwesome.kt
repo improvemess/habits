@@ -24,6 +24,7 @@ class FontAwesome {
         const val CHECK = "\uf00c"
         const val TIMES = "\uf00d"
         const val FIRE = "\uf06d"
+        const val SHARE = "\uf1e0"
         const val USERS = "\uf0c0"
     }
 }

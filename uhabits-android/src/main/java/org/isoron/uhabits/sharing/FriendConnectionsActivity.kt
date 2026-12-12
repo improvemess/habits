@@ -18,130 +18,102 @@
  */
 package org.isoron.uhabits.sharing
 
-import android.content.ActivityNotFoundException
+import android.Manifest
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.net.Uri
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import androidx.core.content.FileProvider
-import com.google.android.material.button.MaterialButton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.BuildConfig
-import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.AndroidThemeSwitcher
-import org.isoron.uhabits.core.models.PaletteColor
-import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.FriendCandidate
 import org.isoron.uhabits.core.sharing.FriendConnections
-import org.isoron.uhabits.core.sharing.FriendEntry
 import org.isoron.uhabits.core.sharing.FriendLinks
-import org.isoron.uhabits.core.sharing.FriendOverview
 import org.isoron.uhabits.core.sharing.FriendPin
-import org.isoron.uhabits.core.sharing.FriendsError
 import org.isoron.uhabits.core.sharing.FriendsException
-import org.isoron.uhabits.core.sharing.IncomingRequest
-import org.isoron.uhabits.core.sharing.OwnFriendCode
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SharingServers
-import org.isoron.uhabits.core.sharing.UnpinnedFriendship
-import org.isoron.uhabits.utils.applyBottomInset
-import org.isoron.uhabits.utils.applyRootViewInsets
-import org.isoron.uhabits.utils.currentTheme
-import org.isoron.uhabits.utils.dp
-import org.isoron.uhabits.utils.setupToolbar
-import java.io.File
+import org.isoron.uhabits.sharing.ui.ButtonKind
+import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
+import org.isoron.uhabits.sharing.ui.Navigation
+import org.isoron.uhabits.sharing.ui.Tone
+import org.isoron.uhabits.sharing.ui.margins
 import java.text.DateFormat
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.Date
 
 /**
- * Friends for link-less sharing (#325): create a friend code (link and QR
- * code), add a friend with a link, code or QR code, confirm requests, compare
- * fingerprints and see when a friend's key changed. The keys of friends are
- * pinned on this device; a changed key is never accepted silently.
+ * Adding a friend (#347) as a short flow: show your code or take theirs (scan,
+ * picture or link), confirm, and wait for the other side. The screens move on
+ * by themselves; the comparison follows in [CompareActivity].
  */
-class FriendConnectionsActivity : AppCompatActivity() {
+class FriendConnectionsActivity : FriendsScreenActivity() {
 
-    private lateinit var friends: FriendConnections
-    private lateinit var preferences: Preferences
-    private lateinit var content: LinearLayout
-    private lateinit var status: TextView
-    private lateinit var progress: ProgressBar
-    private lateinit var nameInput: EditText
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var overview: FriendOverview? = null
-    private var photoUri: Uri? = null
-
-    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = photoUri
-        if (taken && uri != null) onImage(uri)
+    private sealed class Step {
+        data object Choose : Step()
+        data class Code(val code: ShownCode) : Step()
+        data class Confirm(val candidate: FriendCandidate) : Step()
+        data class Sent(val server: String, val fingerprint: String) : Step()
     }
 
-    private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onImage(uri)
+    /** The own code on screen; [known] are the requests that were there before it. */
+    private data class ShownCode(
+        val server: String,
+        val link: String,
+        val fingerprint: String,
+        val expiresAt: String,
+        val sasDropped: Boolean,
+        val known: Set<String>
+    ) {
+        val expired: Boolean
+            get() = try {
+                Instant.parse(expiresAt).isBefore(Instant.now())
+            } catch (e: DateTimeParseException) {
+                false
+            }
+    }
+
+    private lateinit var friends: FriendConnections
+    private var step: Step = Step.Choose
+    private var message: String? = null
+
+    /** What is being done right now; null if the screen waits for the user. */
+    private var busy: String? = null
+    private var work: Job? = null
+    private var polling: Job? = null
+    private var linkText = ""
+
+    private val scan = registerForActivityResult(ScanActivity.Contract()) { text ->
+        if (text != null) onLinkText(text)
+    }
+
+    private var notificationsRefused = false
+
+    private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationsRefused = !it
+        render()
+    }
+
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = navigateUp()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val component = (application as HabitsApplication).component
-        AndroidThemeSwitcher(this, component.preferences).apply()
         friends = component.friendConnections
-        preferences = component.preferences
-
-        val toolbar = layoutInflater.inflate(R.layout.toolbar, null) as Toolbar
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val padding = dp(16f).toInt()
-            setPadding(padding, padding, padding, padding)
-        }
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = true
-            visibility = View.GONE
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(toolbar, MATCH_PARENT, WRAP_CONTENT)
-            addView(progress, MATCH_PARENT, WRAP_CONTENT)
-            addView(ScrollView(this@FriendConnectionsActivity).apply { addView(content) }, MATCH_PARENT, MATCH_PARENT)
-        }
-        setContentView(root)
-        root.setupToolbar(
-            toolbar = toolbar,
-            title = getString(R.string.friend_connections),
-            color = PaletteColor(17),
-            theme = root.currentTheme()
-        )
-        content.applyBottomInset()
-        root.applyRootViewInsets()
-        status = text("").apply { visibility = View.GONE }
-        nameInput = EditText(this).apply {
-            setSingleLine()
-            hint = getString(R.string.fc_name_label)
-            setText(friends.ownDisplayName ?: "")
-        }
+        onBackPressedDispatcher.addCallback(this, back)
+        savedInstanceState?.let { restore(it) }
         render()
         if (savedInstanceState == null) handleLink(intent)
     }
@@ -152,207 +124,212 @@ class FriendConnectionsActivity : AppCompatActivity() {
         handleLink(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        poll()
+    }
+
+    override fun onPause() {
+        polling?.cancel()
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_LINK, linkText)
+        when (val current = step) {
+            is Step.Code -> with(current.code) {
+                outState.putStringArray(STATE_CODE, arrayOf(server, link, fingerprint, expiresAt, sasDropped.toString()))
+                outState.putStringArray(STATE_KNOWN, known.toTypedArray())
+            }
+            is Step.Sent -> outState.putStringArray(STATE_SENT, arrayOf(current.server, current.fingerprint))
+            else -> Unit
+        }
+    }
+
+    private fun restore(state: Bundle) {
+        linkText = state.getString(STATE_LINK).orEmpty()
+        state.getStringArray(STATE_CODE)?.let {
+            val known = state.getStringArray(STATE_KNOWN).orEmpty().toSet()
+            step = Step.Code(ShownCode(it[0], it[1], it[2], it[3], it[4].toBoolean(), known))
+        }
+        state.getStringArray(STATE_SENT)?.let { step = Step.Sent(it[0], it[1]) }
+    }
+
+    /** Back and the arrow lead to the first step; from there, and once the request left, out of the flow. */
+    override fun navigateUp() {
+        if (step is Step.Choose && busy == null || step is Step.Sent) {
+            finish()
+        } else {
+            go(Step.Choose)
+        }
+    }
+
+    private fun go(next: Step) {
+        work?.cancel()
+        polling?.cancel()
+        busy = null
+        message = null
+        step = next
+        render()
+        poll()
+    }
+
     /** A friends link opened from the browser, a QR code or a messenger: always asks before anything is sent. */
     private fun handleLink(intent: Intent?) {
         if (intent == null) return
         val link = intent.data?.toString() ?: return
         intent.data = null
+        go(Step.Choose)
         onLinkText(link)
     }
 
-    override fun onResume() {
-        super.onResume()
-        // A friend can send grants as soon as there is a friendship, so poll the inbox from now on.
-        if (friends.pins().any { it.state == FriendPin.State.PINNED }) ShareSyncWork.schedulePeriodicFriendsSync(this)
-        refresh()
-    }
-
-    override fun onPause() {
-        saveName()
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    private fun defaultServer(): String? = SharingServers.normalize(preferences.sharingServerUrl, BuildConfig.DEBUG)
-
-    private fun saveName() {
-        if (::nameInput.isInitialized) friends.ownDisplayName = nameInput.text.toString()
-    }
-
-    private fun refresh() {
-        busy(defaultServer() ?: "") {
-            overview = friends.refresh(listOfNotNull(defaultServer()))
-            overview?.dropped?.forEach {
-                Toast.makeText(this, getString(R.string.fc_dropped, nameOf(it)), Toast.LENGTH_LONG).show()
-            }
-            overview?.errors?.entries?.firstOrNull()?.let { showStatus(errorMessage(it.value, it.key)) }
-            render()
-        }
-    }
-
-    // Screen
+    private fun defaultServer(): String? =
+        SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
 
     private fun render() {
-        content.removeAllViews()
-        content.addView(text(getString(R.string.fc_name_label)))
-        content.addView(nameInput, MATCH_PARENT, WRAP_CONTENT)
-        content.addView(button(R.string.fc_show_code) { onShowCode() })
-        content.addView(button(R.string.fc_add_friend) { showAddDialog() })
-        content.addView(status, MATCH_PARENT, WRAP_CONTENT)
-
-        val current = overview
-        val incoming = current?.incoming.orEmpty()
-        val unpinned = current?.unpinned.orEmpty()
-        if (incoming.isNotEmpty() || unpinned.isNotEmpty()) {
-            content.addView(heading(R.string.fc_section_requests))
-            for (request in incoming) {
-                content.addView(
-                    row(
-                        getString(R.string.fc_incoming, nameOf(request.request.peer.displayName)),
-                        fingerprintLines(request.fingerprint),
-                        R.string.fc_review
-                    ) { showIncoming(request) }
-                )
-            }
-            for (item in unpinned) {
-                content.addView(
-                    row(
-                        item.friendship.peer.displayName ?: getString(R.string.fc_unnamed),
-                        getString(R.string.fc_unpinned),
-                        R.string.fc_review
-                    ) { showUnpinned(item) }
-                )
-            }
-        }
-        content.addView(heading(R.string.fc_section_friends))
-        val entries = current?.friends.orEmpty()
-        if (entries.isEmpty()) content.addView(text(getString(R.string.fc_none)))
-        for (entry in entries) {
-            val pin = entry.pin
-            content.addView(
-                row(nameOf(pin), entryStatus(entry), R.string.fc_review) {
-                    if (entry.status == FriendEntry.Status.WAITING) showWaiting(entry) else showFriend(entry)
-                }
+        back.isEnabled = !(step is Step.Choose && busy == null) && step !is Step.Sent
+        val doing = busy
+        if (doing != null) {
+            show(
+                body = listOf(ui.waiting(doing)),
+                footerViews = listOf(ui.button(getString(android.R.string.cancel), ButtonKind.TEXT) { go(Step.Choose) }),
+                title = getString(R.string.fc_add_friend),
+                navigation = Navigation.CLOSE
             )
+            return
+        }
+        when (val current = step) {
+            Step.Choose -> renderChoose()
+            is Step.Code -> renderCode(current.code)
+            is Step.Confirm -> renderConfirm(current.candidate)
+            is Step.Sent -> renderSent(current)
         }
     }
 
-    private fun entryStatus(entry: FriendEntry): String {
-        val description = statusOf(entry)
-        return if (entry.pin.mcp) getString(R.string.fc_mcp_suffix, description) else description
+    private fun errorBanner(): View? = message?.let { ui.banner(Tone.DANGER, null, it) }
+
+    // First step
+
+    private fun renderChoose() {
+        val body = mutableListOf<View>()
+        errorBanner()?.let { body.add(it) }
+        body.add(ui.paragraph(getString(R.string.friends_add_intro), muted = true))
+        body.add(ui.button(getString(R.string.friends_show_my_code)) { withName { onShowCode() } })
+        val scanButton = ui.button(getString(R.string.friends_scan_code), ButtonKind.SECONDARY) { scan.launch(Unit) }
+        scanButton.margins(top = 8)
+        body.add(scanButton)
+        body.add(ui.section(getString(R.string.friends_far_apart)).apply { margins(top = 16) })
+        val (row, input) = ui.inputRow(getString(R.string.friends_paste_link), linkText, "https://…")
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        input.contentDescription = getString(R.string.friends_paste_link)
+        body.add(ui.card(row))
+        body.add(
+            ui.button(getString(R.string.fc_continue), ButtonKind.TEXT) {
+                linkText = input.text.toString()
+                onLinkText(linkText)
+            }
+        )
+        show(body = body, title = getString(R.string.fc_add_friend), navigation = Navigation.CLOSE)
     }
 
-    private fun statusOf(entry: FriendEntry): String = when (entry.status) {
-        FriendEntry.Status.WAITING -> getString(R.string.fc_waiting, nameOf(entry.pin))
-        FriendEntry.Status.KEY_CHANGED -> getString(R.string.fc_status_changed)
-        FriendEntry.Status.ENDED -> getString(R.string.fc_status_ended)
-        FriendEntry.Status.ACTIVE ->
-            getString(if (entry.pin.verified) R.string.fc_verified else R.string.fc_not_verified)
+    /** Friends see your name: asked once, before the first code or request. */
+    private fun withName(block: () -> Unit) {
+        if (friends.ownDisplayName != null) block() else editOwnName(friends) { block() }
     }
 
     // Own friend code
 
     private fun onShowCode() {
-        saveName()
         val server = defaultServer()
         if (server == null) {
-            showStatus(getString(R.string.fc_server_invalid))
+            showError(getString(R.string.fc_server_invalid))
             return
         }
-        busy(server) { showCode(friends.createCode(server)) }
-    }
-
-    private fun showCode(code: OwnFriendCode) {
-        val view = column()
-        view.addView(text(getString(R.string.fc_code_hint, formatDate(code.expiresAt))))
-        view.addView(
-            ImageView(this).apply {
-                setImageBitmap(renderQrCode(code.link))
-                adjustViewBounds = true
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(260f).toInt())
-            }
-        )
-        view.addView(text(code.link).apply { setTextIsSelectable(true) })
-        view.addView(heading(R.string.fc_your_fingerprint))
-        view.addView(fingerprintView(code.fingerprint))
-        AlertDialog.Builder(this)
-            .setTitle(R.string.fc_code_title)
-            .setView(ScrollView(this).apply { addView(view) })
-            .setPositiveButton(R.string.fc_done, null)
-            .setNeutralButton(R.string.fc_send_link) { _, _ ->
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, code.link)
-                }
-                startActivity(Intent.createChooser(send, getString(R.string.fc_send_link)))
-            }
-            .show()
-    }
-
-    // Adding a friend
-
-    private fun showAddDialog() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.fc_add_hint)
-            setSingleLine()
-        }
-        val view = column()
-        view.addView(text(getString(R.string.fc_add_help)))
-        view.addView(input, MATCH_PARENT, WRAP_CONTENT)
-        var dialog: AlertDialog? = null
-        view.addView(
-            button(R.string.fc_scan_camera) {
-                dialog?.dismiss()
-                scanWithCamera()
-            }
-        )
-        view.addView(
-            button(R.string.fc_scan_image) {
-                dialog?.dismiss()
-                pickImage.launch("image/*")
-            }
-        )
-        dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.fc_add_title)
-            .setView(view)
-            .setPositiveButton(R.string.fc_continue) { _, _ -> onLinkText(input.text.toString()) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun scanWithCamera() {
-        val file = File(cacheDir, "friend-qr.jpg")
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        photoUri = uri
-        try {
-            takePhoto.launch(uri)
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.fc_no_camera, Toast.LENGTH_LONG).show()
+        run(server, getString(R.string.friends_code_making)) {
+            // What waits already must not look like the answer to the new code.
+            val known = refreshFriends(server).incoming.map { it.request.requestId }.toSet()
+            val code = friends.createCode(server)
+            step = Step.Code(
+                ShownCode(server, code.link, code.fingerprint, code.expiresAt, code.sasDropped, known)
+            )
+            FriendsStatus(this).codeOpenUntil = epochMillis(code.expiresAt)
+            ShareSyncWork.scheduleFriendsWaiting(this)
         }
     }
 
-    private fun onImage(uri: Uri) {
-        val text = readQrCode(this, uri)
-        File(cacheDir, "friend-qr.jpg").delete()
-        if (text == null) {
-            showStatus(getString(R.string.fc_no_qr))
+    private fun renderCode(code: ShownCode) {
+        val body = mutableListOf<View>()
+        errorBanner()?.let { body.add(it) }
+        val footer = mutableListOf<View>()
+        if (code.expired) {
+            body.add(
+                ui.banner(
+                    Tone.DANGER,
+                    getString(R.string.friends_code_expired_title),
+                    getString(R.string.friends_code_expired_text)
+                )
+            )
+            footer.add(ui.button(getString(R.string.friends_code_new)) { onShowCode() })
         } else {
-            onLinkText(text)
+            if (code.sasDropped) body.add(ui.banner(Tone.WARN, null, getString(R.string.friends_sas_dropped)))
+            body.add(ui.paragraph(getString(R.string.friends_code_scan_hint), muted = true, center = true))
+            body.add(qrCode(code.link))
+            body.add(ui.note(getString(R.string.friends_code_valid, formatDate(code.expiresAt)), center = true))
+            val waiting = ui.chip(getString(R.string.friends_code_waiting), Tone.NEUTRAL)
+            (waiting.layoutParams as LinearLayout.LayoutParams).gravity = android.view.Gravity.CENTER_HORIZONTAL
+            waiting.margins(bottom = 12)
+            waiting.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            body.add(waiting)
+            notificationOffer(getString(R.string.friends_notify_question))?.let { body.add(it) }
+            footer.add(ui.button(getString(R.string.friends_code_send), ButtonKind.SECONDARY) { send(code.link) })
         }
+        val link = ui.text(code.link, 13f, R.attr.editorMuted)
+        link.setTextIsSelectable(true)
+        link.margins(bottom = 8)
+        body.add(
+            ui.details(
+                getString(R.string.friends_details),
+                ui.note(getString(R.string.friends_server, sharingHost(code.server))),
+                link,
+                safetyNumber(ui, R.string.fc_your_fingerprint, code.fingerprint)
+            )
+        )
+        show(body = body, footerViews = footer, title = getString(R.string.friends_code_title))
     }
+
+    /** Black on a white card in both themes, so that cameras can read it. */
+    private fun qrCode(link: String): View {
+        val image = ImageView(this)
+        image.setImageBitmap(renderQrCode(link))
+        image.adjustViewBounds = true
+        image.background = ui.rounded(android.graphics.Color.WHITE, 16)
+        image.clipToOutline = true
+        image.contentDescription = getString(R.string.friends_code_description)
+        image.layoutParams = LinearLayout.LayoutParams(ui.dp(260), ui.dp(260)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+        }
+        image.margins(bottom = 12)
+        return image
+    }
+
+    private fun send(link: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, link)
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.friends_code_send)))
+    }
+
+    // Their code
 
     /** A friends link (any form) or a friend code typed by hand, for the sharing server of the settings. */
     private fun onLinkText(text: String) {
-        saveName()
         val link = try {
             FriendLinks.parse(text, BuildConfig.DEBUG)
         } catch (e: FriendsException) {
             if (!FriendLinks.isCode(text)) {
-                showStatus(errorMessage(e, ""))
+                showError(friendScreenError(e, ""))
                 return
             }
             null
@@ -360,344 +337,272 @@ class FriendConnectionsActivity : AppCompatActivity() {
         val server = link?.serverUrl ?: defaultServer()
         val code = link?.code ?: text.trim()
         if (server == null) {
-            showStatus(getString(R.string.fc_server_invalid))
+            showError(getString(R.string.fc_server_invalid))
             return
         }
-        busy(server) { showCandidate(friends.resolve(server, code, link?.fingerprint, link?.mcp == true)) }
+        withName {
+            run(server, getString(R.string.friends_looking_up)) {
+                step = Step.Confirm(
+                    friends.resolve(server, code, link?.fingerprint, link?.mcp == true, link?.sas == true)
+                )
+            }
+        }
     }
 
-    private fun showCandidate(candidate: FriendCandidate) {
+    // Confirm and send
+
+    private fun renderConfirm(candidate: FriendCandidate) {
         val changed = candidate.changedFrom
-        if (changed != null) {
-            val view = column()
-            view.addView(text(getString(R.string.fc_key_changed_message, nameOf(changed))))
-            view.addView(heading(R.string.fc_old_fingerprint))
-            view.addView(fingerprintView(changed.fingerprint))
-            view.addView(heading(R.string.fc_new_fingerprint))
-            view.addView(fingerprintView(candidate.fingerprint))
-            AlertDialog.Builder(this)
-                .setTitle(R.string.fc_key_changed_title)
-                .setView(ScrollView(this).apply { addView(view) })
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-            return
-        }
-        val name = candidate.issuer.displayName
-        val view = column()
+        val body = mutableListOf<View>()
+        errorBanner()?.let { body.add(it) }
+        val name = candidate.issuer.displayName?.takeIf { it.isNotBlank() }
         val host = sharingHost(candidate.serverUrl)
-        view.addView(
-            text(
-                if (name.isNullOrBlank()) {
-                    getString(R.string.fc_candidate_message_unnamed, host)
-                } else {
-                    getString(R.string.fc_candidate_message, name, host)
-                }
+        val foreign = candidate.serverUrl != defaultServer()
+        val already = friends.pins().any {
+            it.serverUrl == candidate.serverUrl && it.fingerprint == candidate.fingerprint &&
+                it.state == FriendPin.State.PINNED
+        }
+        val shownName = name ?: getString(if (candidate.mcp) R.string.friends_ai_assistant else R.string.fc_unnamed)
+        body.add(
+            ui.card(
+                ui.row(
+                    shownName,
+                    sublabel = when {
+                        candidate.mcp -> host
+                        name == null -> getString(R.string.friends_compare_first)
+                        else -> getString(R.string.friends_wants_to_connect)
+                    },
+                    lead = ui.avatar(shownName, candidate.fingerprint, candidate.mcp),
+                    bold = true
+                )
             )
         )
-        view.addView(fingerprintView(candidate.fingerprint))
-        view.addView(text(getString(if (candidate.matchesLink) R.string.fc_matches_link else R.string.fc_compare_by_hand)))
-        val compared = CheckBox(this).apply { text = getString(R.string.fc_compared) }
-        view.addView(compared)
-        val mcp = CheckBox(this).apply {
-            text = getString(R.string.fc_is_mcp)
-            isChecked = candidate.mcp
-        }
-        view.addView(mcp)
-        view.addView(text(getString(R.string.fc_mcp_explanation)))
-        AlertDialog.Builder(this)
-            .setTitle(R.string.fc_candidate_title)
-            .setView(ScrollView(this).apply { addView(view) })
-            .setPositiveButton(R.string.fc_send_request) { _, _ ->
-                busy(candidate.serverUrl) {
-                    friends.sendRequest(candidate, friends.ownDisplayName, compared.isChecked, mcp.isChecked)
-                    Toast.makeText(
-                        this,
-                        getString(R.string.fc_request_sent, name ?: getString(R.string.fc_unnamed)),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    // Requests and friends
-
-    private fun showIncoming(request: IncomingRequest) {
-        val name = nameOf(request.request.peer.displayName)
-        val view = column()
-        view.addView(text(getString(R.string.fc_review_message, name)))
-        view.addView(fingerprintView(request.fingerprint))
-        request.sameNameAs?.let { view.addView(warning(getString(R.string.fc_same_name_warning, nameOf(it)))) }
-        val compared = CheckBox(this).apply { text = getString(R.string.fc_compared) }
-        view.addView(compared)
-        AlertDialog.Builder(this)
-            .setTitle(R.string.fc_review_title)
-            .setView(ScrollView(this).apply { addView(view) })
-            .setPositiveButton(R.string.fc_accept) { _, _ ->
-                busy(request.serverUrl) {
-                    friends.accept(request, compared.isChecked)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .setNegativeButton(R.string.fc_decline) { _, _ ->
-                busy(request.serverUrl) {
-                    friends.decline(request)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .setNeutralButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun showUnpinned(item: UnpinnedFriendship) {
-        val view = column()
-        view.addView(text(getString(R.string.fc_unpinned_message)))
-        view.addView(fingerprintView(item.friendship.peer.fingerprint))
-        val compared = CheckBox(this).apply { text = getString(R.string.fc_compared) }
-        view.addView(compared)
-        AlertDialog.Builder(this)
-            .setTitle(item.friendship.peer.displayName ?: getString(R.string.fc_unnamed))
-            .setView(ScrollView(this).apply { addView(view) })
-            .setPositiveButton(R.string.fc_pin) { _, _ ->
-                busy(item.serverUrl) {
-                    friends.pin(item, compared.isChecked)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun showWaiting(entry: FriendEntry) {
-        val outgoing = overview?.outgoing?.firstOrNull {
-            it.serverUrl == entry.pin.serverUrl && it.request.peer.identityId == entry.pin.personId
-        }
-        val view = column()
-        view.addView(text(getString(R.string.fc_waiting, nameOf(entry.pin))))
-        view.addView(fingerprintView(entry.pin.fingerprint))
-        AlertDialog.Builder(this)
-            .setTitle(nameOf(entry.pin))
-            .setView(view)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(R.string.fc_cancel_request) { _, _ ->
-                busy(entry.pin.serverUrl) {
-                    if (outgoing != null) friends.cancel(outgoing) else friends.remove(entry.pin)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .show()
-    }
-
-    private fun showFriend(entry: FriendEntry) {
-        val pin = entry.pin
-        val view = column()
-        if (entry.status == FriendEntry.Status.KEY_CHANGED) {
-            view.addView(warning(getString(R.string.fc_status_changed)))
-            view.addView(heading(R.string.fc_old_fingerprint))
-            view.addView(fingerprintView(pin.fingerprint))
-            view.addView(heading(R.string.fc_new_fingerprint))
-            view.addView(fingerprintView(entry.newFingerprint ?: ""))
+        val details = mutableListOf<View>(
+            ui.note(getString(if (foreign) R.string.friends_server_foreign else R.string.friends_server, host))
+        )
+        if (changed != null) {
+            body.add(
+                ui.banner(
+                    Tone.DANGER,
+                    getString(R.string.fc_key_changed_title),
+                    getString(R.string.fc_key_changed_message, friendName(changed))
+                )
+            )
+            body.add(safetyNumber(ui, R.string.fc_old_fingerprint, changed.fingerprint))
+            body.add(safetyNumber(ui, R.string.fc_new_fingerprint, candidate.fingerprint))
         } else {
-            if (entry.status == FriendEntry.Status.ENDED) view.addView(text(getString(R.string.fc_status_ended)))
-            view.addView(heading(R.string.fc_their_fingerprint))
-            view.addView(fingerprintView(pin.fingerprint))
-            view.addView(heading(R.string.fc_your_fingerprint))
-            view.addView(fingerprintView(friends.ownFingerprint()))
+            details.add(safetyNumber(ui, R.string.fc_their_fingerprint, candidate.fingerprint))
+            if (candidate.matchesLink) details.add(ui.note(getString(R.string.fc_matches_link)))
         }
-        val verified = CheckBox(this).apply {
-            text = getString(R.string.fc_mark_verified)
-            isChecked = pin.verified
-            visibility = if (entry.status == FriendEntry.Status.ACTIVE) View.VISIBLE else View.GONE
+        if (candidate.mcp) {
+            body.add(
+                ui.banner(Tone.AI, getString(R.string.friends_ai_title), getString(R.string.friends_ai_connect_text))
+            )
         }
-        view.addView(verified)
-        val mcp = CheckBox(this).apply {
-            text = getString(R.string.fc_is_mcp)
-            isChecked = pin.mcp
-        }
-        view.addView(mcp)
-        if (pin.mcp) view.addView(text(getString(R.string.fc_mcp_explanation)))
-        val builder = AlertDialog.Builder(this)
-            .setTitle(nameOf(pin))
-            .setView(ScrollView(this).apply { addView(view) })
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                if (verified.isChecked != pin.verified && entry.status == FriendEntry.Status.ACTIVE) {
-                    friends.setVerified(pin, verified.isChecked)
-                }
-                if (mcp.isChecked != pin.mcp) friends.setMcp(pin, mcp.isChecked)
-                refresh()
+        if (foreign) body.add(ui.paragraph(getString(R.string.friends_server_foreign, host), muted = true))
+        val footer = mutableListOf<View>()
+        when {
+            changed != null -> Unit
+            already -> {
+                body.add(ui.banner(Tone.INFO, null, getString(R.string.fc_error_already_friends)))
+                footer.add(ui.button(getString(R.string.friends_show_friends)) { finish() })
             }
-            .setNegativeButton(R.string.fc_remove) { _, _ -> confirmRemove(pin) }
-        val newFingerprint = entry.newFingerprint
-        if (entry.status == FriendEntry.Status.KEY_CHANGED && newFingerprint != null) {
-            builder.setNeutralButton(R.string.fc_repin) { _, _ -> confirmRepin(pin, newFingerprint) }
+            else -> {
+                if (candidate.sasCommitment == null) {
+                    body.add(ui.banner(Tone.INFO, null, getString(R.string.friends_digits_not_offered)))
+                }
+                if (!candidate.mcp) {
+                    val next = if (candidate.sasCommitment == null) {
+                        R.string.friends_send_explanation_digits
+                    } else {
+                        R.string.friends_send_explanation
+                    }
+                    body.add(ui.paragraph(getString(next, shownName)))
+                }
+                val label = if (candidate.mcp) R.string.friends_connect else R.string.fc_send_request
+                footer.add(ui.button(getString(label)) { send(candidate) })
+            }
         }
-        builder.show()
+        footer.add(ui.button(getString(android.R.string.cancel), ButtonKind.TEXT) { go(Step.Choose) })
+        body.add(ui.details(getString(R.string.friends_details), *details.toTypedArray()))
+        val title = if (candidate.mcp) R.string.friends_ai_connect_title else R.string.fc_candidate_title
+        show(body = body, footerViews = footer, title = getString(title))
     }
 
-    private fun confirmRemove(pin: FriendPin) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.fc_remove_title, nameOf(pin)))
-            .setMessage(R.string.fc_remove_message)
-            .setPositiveButton(R.string.fc_remove) { _, _ ->
-                busy(pin.serverUrl) {
-                    friends.remove(pin)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+    private fun send(candidate: FriendCandidate) {
+        run(candidate.serverUrl, getString(R.string.friends_sending)) {
+            friends.sendRequest(candidate, friends.ownDisplayName, verified = false, mcp = candidate.mcp)
+            step = Step.Sent(candidate.serverUrl, candidate.fingerprint)
+            ShareSyncWork.scheduleFriendsWaiting(this)
+        }
     }
 
-    private fun confirmRepin(pin: FriendPin, newFingerprint: String) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.fc_repin_title)
-            .setMessage(R.string.fc_repin_message)
-            .setPositiveButton(R.string.fc_repin) { _, _ ->
-                busy(pin.serverUrl) {
-                    friends.repin(pin, newFingerprint)
-                    overview = friends.refresh(listOfNotNull(defaultServer()))
-                    render()
+    private fun sentPin(sent: Step.Sent): FriendPin? =
+        friends.pins().firstOrNull { it.serverUrl == sent.server && it.fingerprint == sent.fingerprint }
+
+    /** After the request left: who has to act now. */
+    private fun renderSent(sent: Step.Sent) {
+        val pin = sentPin(sent)
+        val name = pin?.let { friendName(it) } ?: getString(R.string.fc_unnamed)
+        if (pin == null) {
+            result("🤷", getString(R.string.friends_declined_title), getString(R.string.friends_declined_text, name))
+            return
+        }
+        val body = mutableListOf<View>()
+        errorBanner()?.let { body.add(it) }
+        val next = if (friends.awaitsEmojis(pin) || pin.emojiIndices != null) {
+            R.string.friends_sent_text
+        } else {
+            R.string.friends_sent_text_digits
+        }
+        body.add(ui.hero("📨", getString(R.string.friends_sent_title), getString(next, name)))
+        notificationOffer(getString(R.string.friends_notify_question_name, name))?.let { body.add(it) }
+        show(
+            body = body,
+            footerViews = listOf(
+                ui.button(getString(R.string.friends_done)) { finish() },
+                ui.button(getString(R.string.fc_cancel_request), ButtonKind.TEXT) { cancel(sent) }
+            ),
+            navigation = Navigation.CLOSE
+        )
+    }
+
+    private fun result(picture: String, title: String, text: String) = show(
+        body = listOf(ui.hero(picture, title, text)),
+        footerViews = listOf(ui.button(getString(R.string.friends_done)) { finish() }),
+        navigation = Navigation.CLOSE
+    )
+
+    private fun cancel(sent: Step.Sent) {
+        polling?.cancel()
+        run(sent.server, getString(R.string.friends_loading_step)) {
+            val outgoing = refreshFriends(sent.server).outgoing
+                .firstOrNull { it.serverUrl == sent.server && it.fingerprint == sent.fingerprint }
+            if (outgoing != null) friends.cancel(outgoing)
+            finish()
+        }
+    }
+
+    // Notifications
+
+    /** Offered while waiting, which explains why; null if allowed already or refused once. */
+    private fun notificationOffer(question: String): View? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (allowed || notificationsRefused) return null
+        return ui.banner(Tone.INFO, null, question, getString(R.string.friends_notify_yes)) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Waiting for the other side
+
+    private suspend fun refreshFriends(server: String) = component.refreshFriends(this, listOf(server))
+
+    /** Asks the server now and then, as long as the screen waits for the other side. */
+    private fun poll() {
+        polling?.cancel()
+        if (busy != null || step !is Step.Code && step !is Step.Sent) return
+        polling = scope.launch {
+            while (isActive) {
+                delay(POLL_MILLIS)
+                try {
+                    when (val current = step) {
+                        is Step.Code -> awaitRequest(current.code)
+                        is Step.Sent -> awaitAnswer(current)
+                        else -> return@launch
+                    }
+                } catch (e: SharingApiException) {
+                    // Tried again in a moment.
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
+    }
+
+    private suspend fun awaitRequest(code: ShownCode) {
+        if (code.expired) {
+            render()
+            polling?.cancel()
+            return
+        }
+        val request = refreshFriends(code.server).incoming
+            .firstOrNull { it.serverUrl == code.server && it.request.requestId !in code.known }
+            ?: return
+        startActivity(RequestActivity.incoming(this, code.server, request.request.requestId))
+        finish()
+    }
+
+    private suspend fun awaitAnswer(sent: Step.Sent) {
+        val overview = refreshFriends(sent.server)
+        val failed = overview.mismatched.firstOrNull { it.serverUrl == sent.server && it.fingerprint == sent.fingerprint }
+        val pin = sentPin(sent)
+        when {
+            failed != null -> {
+                // Explained right here.
+                FriendsStatus(this).warnings -= friendName(failed)
+                val name = friendName(failed)
+                result("✋", getString(R.string.friends_not_added, name), getString(R.string.friends_sas_failed, name))
+                polling?.cancel()
+            }
+            pin == null -> {
+                render()
+                polling?.cancel()
+            }
+            pin.state == FriendPin.State.PINNED -> {
+                startActivity(CompareActivity.intent(this, sent.server, pin.personId))
+                finish()
+            }
+        }
     }
 
     // Helpers
 
     /** Runs [block] with a progress indicator; shows errors instead of crashing. */
-    private fun busy(server: String, block: suspend () -> Unit) {
-        status.visibility = View.GONE
-        progress.visibility = View.VISIBLE
-        scope.launch {
+    private fun run(server: String, doing: String, block: suspend () -> Unit) {
+        work?.cancel()
+        polling?.cancel()
+        message = null
+        busy = doing
+        render()
+        work = scope.launch {
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: SharingApiException) {
-                showStatus(errorMessage(e, server))
+                message = friendScreenError(e, server)
             } catch (e: FriendsException) {
-                showStatus(errorMessage(e, server))
-            } finally {
-                progress.visibility = View.GONE
+                message = friendScreenError(e, server)
             }
+            busy = null
+            render()
+            poll()
         }
     }
 
-    private fun showStatus(message: String) {
-        status.text = message
-        status.visibility = View.VISIBLE
+    private fun epochMillis(iso: String): Long = try {
+        Instant.parse(iso).toEpochMilli()
+    } catch (e: DateTimeParseException) {
+        0
     }
 
-    private fun errorMessage(e: Exception, server: String): String = when (e) {
-        is FriendsException -> when (e.error) {
-            FriendsError.FINGERPRINT_MISMATCH -> getString(R.string.fc_error_fingerprint_mismatch)
-            FriendsError.PEER_KEY_CHANGED -> getString(R.string.fc_error_key_changed)
-            FriendsError.INVALID_PUBLIC_KEY -> getString(R.string.fc_error_invalid_key)
-            FriendsError.FRIEND_LINK_VERSION_UNSUPPORTED -> getString(R.string.fc_link_version)
-            else -> getString(R.string.fc_link_invalid)
-        }
-        is SharingApiException -> when (e.friendsError) {
-            FriendsError.FRIEND_CODE_NOT_FOUND -> getString(R.string.fc_error_code_not_found)
-            FriendsError.FRIEND_CODE_EXPIRED -> getString(R.string.fc_error_code_expired)
-            FriendsError.FRIEND_CODE_USED -> getString(R.string.fc_error_code_used)
-            FriendsError.CANNOT_BEFRIEND_SELF -> getString(R.string.fc_error_self)
-            FriendsError.ALREADY_FRIENDS -> getString(R.string.fc_error_already_friends)
-            FriendsError.FRIEND_LIMIT_REACHED -> getString(R.string.fc_error_friend_limit)
-            FriendsError.RATE_LIMITED -> getString(R.string.fc_error_rate_limited)
-            FriendsError.FRIEND_REQUEST_NOT_PENDING,
-            FriendsError.FRIEND_REQUEST_EXPIRED,
-            FriendsError.FRIEND_REQUEST_NOT_FOUND -> getString(R.string.fc_error_request_gone)
-            FriendsError.FRIENDSHIP_ENDED -> getString(R.string.fc_error_friendship_ended)
-            FriendsError.IDENTITY_EXPIRED -> getString(R.string.fc_error_identity_expired)
-            else ->
-                if (e.status == 404 && e.code == null) {
-                    getString(R.string.fc_server_unsupported)
-                } else {
-                    sharingErrorMessage(e, server)
-                }
-        }
-        else -> e.message ?: e.toString()
+    private fun showError(text: String) {
+        message = text
+        render()
     }
-
-    private fun nameOf(pin: FriendPin): String = nameOf(pin.displayName)
-
-    private fun nameOf(name: String?): String = name?.takeIf { it.isNotBlank() } ?: getString(R.string.fc_unnamed)
 
     private fun formatDate(iso: String): String = try {
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date.from(Instant.parse(iso)))
-    } catch (e: Exception) {
+    } catch (e: DateTimeParseException) {
         iso
     }
 
-    /** Twelve groups of five digits, four groups to a line, so that they fit a narrow screen. */
-    private fun fingerprintLines(fingerprint: String): String =
-        fingerprint.chunked(GROUP_DIGITS).chunked(GROUPS_PER_LINE).joinToString("\n") { it.joinToString(" ") }
-
-    private fun fingerprintView(fingerprint: String) = TextView(this).apply {
-        text = fingerprintLines(fingerprint)
-        typeface = Typeface.MONOSPACE
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, FINGERPRINT_SP)
-        setTextIsSelectable(true)
-        val padding = dp(8f).toInt()
-        setPadding(0, padding, 0, padding)
-    }
-
-    private fun column() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val padding = dp(24f).toInt()
-        setPadding(padding, padding / 2, padding, 0)
-    }
-
-    private fun text(value: String) = TextView(this).apply {
-        text = value
-        val padding = dp(8f).toInt()
-        setPadding(0, padding, 0, padding)
-    }
-
-    private fun warning(value: String) = text(value).apply { setTextColor(WARNING_COLOR) }
-
-    private fun heading(res: Int) = text(getString(res)).apply {
-        setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, dp(16f).toInt(), 0, dp(4f).toInt())
-    }
-
-    private fun button(res: Int, onClick: () -> Unit) = MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
-        text = getString(res)
-        setOnClickListener { onClick() }
-    }
-
-    private fun row(title: String, subtitle: String, actionRes: Int, onClick: () -> Unit): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-        }
-        texts.addView(
-            TextView(this).apply {
-                text = title
-                setTypeface(typeface, Typeface.BOLD)
-            }
-        )
-        texts.addView(TextView(this).apply { text = subtitle })
-        row.addView(texts)
-        row.addView(button(actionRes, onClick))
-        return row
-    }
-
     private companion object {
-        const val GROUP_DIGITS = 5
-        const val GROUPS_PER_LINE = 4
-        const val FINGERPRINT_SP = 18f
-        val WARNING_COLOR = Color.rgb(0xB0, 0x00, 0x20)
+        const val POLL_MILLIS = 5_000L
+        const val STATE_LINK = "link"
+        const val STATE_CODE = "code"
+        const val STATE_KNOWN = "known"
+        const val STATE_SENT = "sent"
     }
 }

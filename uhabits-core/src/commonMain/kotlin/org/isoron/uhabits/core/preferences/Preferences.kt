@@ -262,6 +262,13 @@ open class Preferences(private val storage: Storage) {
             storage.putString(SHARING_SERVER_KEY, url)
         }
 
+    /** The small icon behind the name of a shared habit in the list (#352). */
+    open var isSharedIconEnabled: Boolean
+        get() = storage.getBoolean("pref_shared_icon", true)
+        set(enabled) {
+            storage.putBoolean("pref_shared_icon", enabled)
+        }
+
     open var isStreakFlameEnabled: Boolean
         get() = storage.getBoolean("pref_streak_flame", true)
         set(enabled) {

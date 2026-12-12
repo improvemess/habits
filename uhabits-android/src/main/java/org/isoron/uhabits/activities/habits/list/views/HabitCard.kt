@@ -309,13 +309,14 @@ class HabitCardView(
         }
 
         sharedIcon = TextView(context).apply {
-            text = FontAwesome.USERS
+            text = FontAwesome.SHARE
             typeface = InterfaceUtils.getFontAwesome(context)
             textSize = 12f
-            contentDescription = resources.getString(R.string.shared_with_friends)
-            val margin = dp(4f).toInt()
+            contentDescription = resources.getString(R.string.shared_icon)
+            val margin = dp(6f).toInt()
             layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                setMargins(0, dp(1f).toInt(), 0, dp(1f).toInt())
+                // Room to the line of the day columns
+                setMargins(0, dp(1f).toInt(), margin, dp(1f).toInt())
                 gravity = Gravity.CENTER
             }
             visibility = GONE
