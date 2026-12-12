@@ -88,6 +88,8 @@ assistant tools. German addresses the user as "du".
 | You have not compared emojis with Ben, so it is not certain that this really is Ben. | Ihr habt noch keine Emojis verglichen. Deshalb ist nicht sicher, dass das wirklich Ben ist. |
 | Your own entries always win. You see every entry a friend records, and can undo it. | Deine eigenen Einträge haben immer Vorrang. Du siehst jeden Eintrag von Freunden und kannst ihn rückgängig machen. |
 | From Anna · you can record | Von Anna · du darfst erfassen |
+| Earlier day | Früherer Tag |
+| Anna may not allow it | Vielleicht erlaubt Anna das nicht |
 | Done / Not done | Erledigt / Nicht erledigt |
 | Add / Set as total | Dazuzählen / Als Summe setzen |
 | Remove my entry | Meinen Eintrag entfernen |

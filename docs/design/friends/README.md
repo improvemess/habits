@@ -129,8 +129,12 @@ assistants get the same switch, checks, warning and notification.
 
 **Friend** (#374, #375)
 
-- The pill says "From Anna · you can record". Below the habit: the day (only days the owner
-  allows), then one control by habit kind:
+- The pill says "From Anna · you can record". Below the habit: the day, then one control by habit
+  kind.
+- The friend's phone does not learn "How far back"; only the owner's app knows it
+  ([protocol](https://github.com/improvemess/habits-server/blob/main/docs/link-less-sharing.md),
+  section 17). It offers "Today" and "Yesterday"; "Earlier day" opens the days before, up to 7 days
+  including today. A day the owner does not allow ends as "Not saved" ("This day is too far back").
 
 | Habit kind | Control |
 | --- | --- |
