@@ -20,7 +20,6 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -211,7 +210,7 @@ class FriendActivity : FriendsScreenActivity() {
     }
 
     private fun myRow(habit: Habit): View = ui.row(habit.name, tail = ui.chevron()) {
-        startActivity(Intent(this, ShareHabitActivity::class.java).setData(Uri.parse(habit.uriString)))
+        startActivity(sharingIntent(this, habit))
     }
 
     private fun rename(pin: FriendPin) {

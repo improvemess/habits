@@ -20,7 +20,6 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import kotlinx.coroutines.Job
@@ -158,7 +157,7 @@ class CompareActivity : FriendsScreenActivity() {
                 if (habits.isEmpty()) {
                     ui.button(getString(R.string.friends_create_habit)) { openHabitList() }
                 } else {
-                    ui.button(getString(R.string.friends_share_with, name)) { pickHabit(habits) }
+                    ui.button(getString(R.string.friends_share_with, name)) { pickHabit(habits, friendshipId) }
                 }
             )
         }
@@ -182,10 +181,10 @@ class CompareActivity : FriendsScreenActivity() {
         finish()
     }
 
-    private fun pickHabit(habits: List<Habit>) {
+    private fun pickHabit(habits: List<Habit>, friendshipId: String?) {
         val rows = habits.map { habit ->
             ui.row(habit.name, tail = ui.chevron()) {
-                startActivity(Intent(this, ShareHabitActivity::class.java).setData(Uri.parse(habit.uriString)))
+                startActivity(ShareHabitActivity.intent(this, habit, friendshipId))
                 finish()
             }
         }

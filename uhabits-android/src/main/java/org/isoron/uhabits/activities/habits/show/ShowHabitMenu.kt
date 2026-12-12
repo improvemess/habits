@@ -19,13 +19,12 @@
 
 package org.isoron.uhabits.activities.habits.show
 
-import android.content.Intent
 import android.view.Menu
 import android.view.MenuItem
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitMenuPresenter
-import org.isoron.uhabits.sharing.ShareHabitActivity
+import org.isoron.uhabits.sharing.sharingIntent
 
 class ShowHabitMenu(
     val activity: ShowHabitActivity,
@@ -71,9 +70,7 @@ class ShowHabitMenu(
                 return true
             }
             R.id.action_share_with_friends -> {
-                activity.startActivity(
-                    Intent(activity, ShareHabitActivity::class.java).setData(activity.intent.data)
-                )
+                activity.intent.data?.let { sharingIntent(activity, it) }?.let { activity.startActivity(it) }
                 return true
             }
             R.id.export -> {

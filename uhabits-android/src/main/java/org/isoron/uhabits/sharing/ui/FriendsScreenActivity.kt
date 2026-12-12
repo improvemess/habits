@@ -40,9 +40,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.isoron.platform.gui.toInt
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
+import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 
 /** What the arrow or cross at the top left does: both leave the screen. */
@@ -60,6 +63,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
         private set
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    private lateinit var themeSwitcher: AndroidThemeSwitcher
     private lateinit var root: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var content: LinearLayout
@@ -75,6 +79,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
         component = (application as HabitsApplication).component
         val theme = AndroidThemeSwitcher(this, component.preferences)
         theme.apply()
+        themeSwitcher = theme
         ui = FriendsUi(this)
         val background = ui.color(R.attr.editorBackground)
 
@@ -140,6 +145,15 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
 
     /** What the arrow or cross at the top does; screens with steps go one back. */
     protected open fun navigateUp() = finish()
+
+    /** For the screens of one habit: its color is the accent. Call before building views. */
+    protected fun useColorsOf(habit: Habit) {
+        ui.habitColors = HabitColorScheme.of(
+            themeSwitcher.currentTheme.color(habit.color).toInt(),
+            ui.color(R.attr.editorCard),
+            themeSwitcher.isNightMode
+        )
+    }
 
     /** Replaces what is on the screen. */
     protected fun show(

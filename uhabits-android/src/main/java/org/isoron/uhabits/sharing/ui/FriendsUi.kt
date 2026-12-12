@@ -36,9 +36,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.widget.AppCompatRadioButton
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import com.google.android.material.button.MaterialButton
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.utils.StyledResources
 import kotlin.math.roundToInt
 
@@ -56,7 +59,56 @@ enum class Tone { OK, WARN, AI, NEUTRAL, DANGER, INFO }
 class FriendsUi(val context: Context) {
     private val styled = StyledResources(context)
 
-    fun color(attr: Int): Int = styled.getColor(attr)
+    /** Set on the screens of one habit: its color replaces the accent, as in the habit editor. */
+    var habitColors: HabitColorScheme? = null
+
+    fun color(attr: Int): Int = habitColors?.let {
+        val color = when (attr) {
+            R.attr.colorAccent -> it.main
+            R.attr.onAccent -> it.onMain
+            R.attr.accentSoft -> it.soft
+            R.attr.accentSoftInk -> it.ink
+            else -> return@let null
+        }
+        OPAQUE or color
+    } ?: styled.getColor(attr)
+
+    /** The accent as text on a card or the background, where the plain habit color may be too light. */
+    private fun accentText(): Int = habitColors?.let { OPAQUE or it.ink } ?: color(R.attr.colorAccent)
+
+    /** A switch in the colors of the screen, described by [description] for screen readers. */
+    fun switch(checked: Boolean, description: CharSequence, onChange: (Boolean) -> Unit) = SwitchCompat(context).apply {
+        isChecked = checked
+        contentDescription = description
+        val on = intArrayOf(android.R.attr.state_checked)
+        val states = arrayOf(on, intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(color(R.attr.colorAccent), color(R.attr.editorMuted)))
+        trackTintList = ColorStateList(states, intArrayOf(color(R.attr.accentSoft), color(R.attr.editorLine)))
+        minimumHeight = dp(48)
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        setOnCheckedChangeListener { _, value -> onChange(value) }
+    }
+
+    /** A card row with a radio button: one of several choices. */
+    fun radioRow(title: CharSequence, note: CharSequence, checked: Boolean, onSelect: () -> Unit): View {
+        val button = AppCompatRadioButton(context)
+        button.isChecked = checked
+        button.buttonTintList = ColorStateList.valueOf(color(R.attr.colorAccent))
+        button.isClickable = false
+        button.isFocusable = false
+        button.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        button.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        return row(title, lead = button, sublabel = note, onClick = onSelect).apply {
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.RadioButton::class.java.name
+                    info.isCheckable = true
+                    info.isChecked = checked
+                }
+            }
+        }
+    }
 
     fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).roundToInt()
 
@@ -279,7 +331,7 @@ class FriendsUi(val context: Context) {
             val ink = when (kind) {
                 ButtonKind.PRIMARY -> color(R.attr.onAccent)
                 ButtonKind.SECONDARY -> color(R.attr.accentSoftInk)
-                ButtonKind.TEXT -> color(R.attr.colorAccent)
+                ButtonKind.TEXT -> accentText()
                 ButtonKind.DESTRUCTIVE -> color(R.attr.dangerInk)
             }
             val disabled = intArrayOf(-android.R.attr.state_enabled)
@@ -427,6 +479,7 @@ class FriendsUi(val context: Context) {
     }
 
     private companion object {
+        const val OPAQUE = 0xFF000000.toInt()
         const val RIPPLE_ALPHA = 40
     }
 }
