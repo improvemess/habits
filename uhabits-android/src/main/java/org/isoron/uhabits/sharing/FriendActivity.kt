@@ -70,7 +70,7 @@ class FriendActivity : FriendsScreenActivity() {
     private fun refresh() {
         scope.launch {
             try {
-                val overview = component.friendConnections.refresh()
+                val overview = component.refreshFriends(this@FriendActivity)
                 // A friendship made final gets the person id of the server.
                 entry = overview.friends.firstOrNull { it.pin.serverUrl == server && it.pin.personId == personId }
                 error = overview.errors[server]

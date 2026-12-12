@@ -105,13 +105,12 @@ class FriendsActivity : FriendsScreenActivity() {
         }
         component.friendsService.sync()
         val friends = component.friendConnections
-        val result = friends.refresh(listOfNotNull(registeredServer()))
+        val result = component.refreshFriends(this@FriendsActivity, listOfNotNull(registeredServer()))
         overview = result
         result.dropped.forEach {
             Toast.makeText(this, getString(R.string.fc_dropped, friendName(it)), Toast.LENGTH_LONG).show()
         }
         status.waiting = result.incoming.size + result.unpinned.size + found.pending.size
-        status.warnings += result.mismatched.map { friendName(it) }
         status.sharedByFriendship = component.sharedByMe.load(status.sharedByFriendship.orEmpty())
     }
 

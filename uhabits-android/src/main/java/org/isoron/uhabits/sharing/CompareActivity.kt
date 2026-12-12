@@ -148,9 +148,11 @@ class CompareActivity : FriendsScreenActivity() {
         if (polling?.isActive == true) return
         polling = scope.launch {
             while (isActive) {
-                val overview = component.friendConnections.refresh()
+                val overview = component.refreshFriends(this@CompareActivity)
                 val failed = overview.mismatched.firstOrNull { it.fingerprint == fingerprint }
                 if (failed != null) {
+                    // Explained right here.
+                    FriendsStatus(this@CompareActivity).warnings -= friendName(failed)
                     notAdded(friendName(failed), listOf(getString(R.string.friends_sas_failed, friendName(failed))))
                     break
                 }
@@ -182,7 +184,7 @@ class CompareActivity : FriendsScreenActivity() {
         scope.launch {
             try {
                 val outgoing = if (pin.friendshipId == null) {
-                    friends.refresh().outgoing.firstOrNull { it.serverUrl == server && it.fingerprint == pin.fingerprint }
+                    component.refreshFriends(this@CompareActivity).outgoing.firstOrNull { it.serverUrl == server && it.fingerprint == pin.fingerprint }
                 } else {
                     null
                 }

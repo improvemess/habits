@@ -58,7 +58,7 @@ class RequestActivity : FriendsScreenActivity() {
     private fun load() {
         showWaiting(getString(R.string.friends_loading_step))
         scope.launch {
-            val overview = component.friendConnections.refresh(listOf(server))
+            val overview = component.refreshFriends(this@RequestActivity, listOf(server))
             request = overview.incoming.firstOrNull { it.serverUrl == server && it.request.requestId == requestId }
             unpinned = overview.unpinned.firstOrNull {
                 it.serverUrl == server && it.friendship.friendshipId == friendshipId
