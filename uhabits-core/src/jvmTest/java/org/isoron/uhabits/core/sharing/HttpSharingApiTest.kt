@@ -177,7 +177,10 @@ class HttpSharingApiTest {
             "\"lastSeenAt\":\"2026-11-24T07:12:00.000Z\"},{\"readerId\":\"r2\",\"displayName\":null," +
             "\"createdAt\":\"x\",\"lastSeenAt\":\"2026-11-24T07:12:00.000Z\"}]}"
         assertEquals(
-            listOf(Reader("r1", "Anna", "2026-11-24T07:12:00.000Z"), Reader("r2", null, "2026-11-24T07:12:00.000Z")),
+            listOf(
+                Reader("r1", "Anna", "2026-11-24T07:12:00.000Z", createdAt = "x"),
+                Reader("r2", null, "2026-11-24T07:12:00.000Z", createdAt = "x")
+            ),
             api.listReaders(url, "dt", "s9")
         )
         status = 204

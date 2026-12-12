@@ -55,7 +55,9 @@ data class Reader(
     /** The friendship a grant reader belongs to; null for an invite link. */
     val friendshipId: String? = null,
     /** The key revision the reader's token was issued for; null if the server does not say. */
-    val keyRevision: Int? = null
+    val keyRevision: Int? = null,
+    /** Since when this reader has access, as ISO 8601; null if the server does not say. */
+    val createdAt: String? = null
 )
 
 /** What the server answers to a key rotation. */

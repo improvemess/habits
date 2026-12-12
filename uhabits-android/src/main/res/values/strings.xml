@@ -544,11 +544,8 @@
     <string name="shared_with_friends">Shared with friends</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Share</string>
-    <string name="share_no_friends">No friend has joined yet.</string>
     <string name="share_unnamed_friend">Unnamed friend</string>
-    <string name="share_remove_friend">Remove</string>
     <string name="share_stop">Stop sharing</string>
-    <string name="share_stop_message">Your friends will no longer see this habit.</string>
     <string name="share_error_invalid_server">The address of the sharing server is invalid. Check it in the settings.</string>
     <string name="share_error_unreachable">The sharing server cannot be reached. Check your connection.</string>
     <string name="share_error_incompatible">%1$s is not a compatible sharing server.</string>
@@ -587,16 +584,6 @@
     <string name="friends_leave_title">Stop following \"%1$s\"?</string>
     <string name="friends_leave_message">You will no longer see this habit. To follow it again, your friend has to share it with you again.</string>
     <!-- Revoking access and renewing the key (#328) -->
-    <string name="share_revoke_title">Remove %1$s?</string>
-    <string name="share_revoke_message">Revoke access: %1$s sees no new entries of this habit any more.\n\nWhat %1$s already received stays with them, and they keep the old key. Only renewing the key excludes somebody for real.</string>
-    <string name="share_revoke">Revoke access</string>
-    <string name="share_revoke_renew">Revoke and renew key</string>
-    <string name="share_renew_title">Revoke %1$s and renew the key?</string>
-    <string name="share_renew_message">A new key is created and everything is sent again with it, so %1$s cannot read anything new with the old key. Friends you shared with directly get the new key automatically. People who joined with an invite link cannot; connect with them as friends and share the habit again.\n\nWhat %1$s already received stays with them. This can take a moment.</string>
-    <string name="share_revoked">Access revoked. New entries are not visible any more. What your friend already received stays with them.</string>
-    <string name="share_renewed">The key was renewed (revision %1$d). %2$d friend(s) got the new key. What the removed friend already received stays with them.</string>
-    <string name="share_renew_failed">The new key could not be sent to: %1$s. Share the habit with them again.</string>
-    <string name="share_renew_link_readers">%1$d person(s) who joined with an invite link cannot read this habit any more. Connect with them as friends and share it again.</string>
     <!-- Receiving grants from the inbox (#327) -->
     <string name="inbox_new_share">%1$s wants to share a habit with you</string>
     <string name="inbox_later">Later</string>
@@ -670,7 +657,6 @@
     <string name="fc_error_fingerprint_mismatch">The safety number does not match: the server returned other keys than expected. Nothing was saved.</string>
     <string name="fc_error_key_changed">The key of this friend changed. Remove the friend first if you want to add them again.</string>
     <string name="fc_error_invalid_key">The server returned an invalid key.</string>
-    <string name="share_friend_skipped">%1$d device(s) of this friend could not be verified and were left out.</string>
     <string name="share_friend_key_changed">The key of this friend changed. Nothing was sent. Check the friend under Friends.</string>
     <string name="share_friend_revision">The key of this share is not the one the server expects. Another device may have renewed it. Try again later.</string>
     <string name="share_friend_owner">This device identity belongs to another owner on this server.</string>
@@ -911,4 +897,28 @@
         <item quantity="one">%1$s does not have it yet</item>
         <item quantity="other">%1$s do not have it yet</item>
     </plurals>
+    <string name="share_stop_with">Stop sharing with %1$s</string>
+    <string name="share_stop_with_title">Stop sharing with %1$s?</string>
+    <string name="share_stop_gets_nothing">%1$s gets no new entries.</string>
+    <string name="share_change_key">Also change the key</string>
+    <string name="share_change_key_note">For when you no longer trust the phone of %1$s: the old key then opens nothing new. Takes a moment.</string>
+    <string name="share_changing_key">Changing the key</string>
+    <string name="share_no_new_entries">%1$s no longer gets new entries</string>
+    <string name="share_key_changed">The key was changed.</string>
+    <string name="share_key_changed_others">The key was changed; everyone else still has access.</string>
+    <string name="share_key_not_changed">%1$s was removed, but the key was not changed</string>
+    <string name="share_key_missed_title">%1$s was removed, but %2$s did not get the new key</string>
+    <string name="share_key_missed_text">New entries stay hidden from %1$s until you send the key again.</string>
+    <string name="share_send_again">Send to %1$s again</string>
+    <string name="share_key_links_left">People who joined with an invite link cannot read this habit any more. Add them as friends and share it again.</string>
+    <string name="share_still_has_access">%1$s still has access</string>
+    <string name="share_only_you">Only you</string>
+    <string name="share_only_you_text">Nobody else can see this habit.</string>
+    <string name="share_since">Since %1$s</string>
+    <string name="share_access_offline">This list may be out of date. Changes need a connection.</string>
+    <string name="share_stop_all">Stop sharing with everyone</string>
+    <string name="share_stop_all_title">Stop sharing with everyone?</string>
+    <string name="share_stop_all_message">Nobody gets new entries of this habit.</string>
+    <string name="share_stop_all_note">What your friends already received stays with them.</string>
+    <string name="share_phone_skipped">A phone of %1$s could not be verified and was left out.</string>
 </resources>
