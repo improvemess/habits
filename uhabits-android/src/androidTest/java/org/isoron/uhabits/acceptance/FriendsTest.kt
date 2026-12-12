@@ -19,9 +19,12 @@
 package org.isoron.uhabits.acceptance
 
 import android.content.Context
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -37,10 +40,12 @@ import org.isoron.uhabits.core.sharing.FriendStore
 import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
+import org.isoron.uhabits.sharing.CompareActivity
 import org.isoron.uhabits.sharing.FriendsActivity
 import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -100,7 +105,23 @@ class FriendsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Add a friend")
     }
 
-    private fun pin(name: String, friendshipId: String) = pins.put(
+    @Test
+    fun shouldCheckAFriendByTheEmojis() {
+        pin("Alice", "friendship-alice", listOf(0, 17, 52, 24, 57, 20, 47))
+
+        context.startActivity(
+            CompareActivity.intent(context, SERVER, "Alice").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
+        verifyDisplaysText("Does Alice see the same, in the same order?")
+        onView(withContentDescription("1 of 7: Dog")).check(matches(isDisplayed()))
+
+        clickText("They match")
+
+        assertTrue(pins.find(SERVER, "Alice")!!.verified)
+    }
+
+    private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
         FriendPin(
             serverUrl = SERVER,
             personId = name,
@@ -111,7 +132,8 @@ class FriendsTest : BaseUserInterfaceTest() {
             pinnedAt = 0,
             state = FriendPin.State.PINNED,
             friendshipId = friendshipId,
-            verified = false
+            verified = false,
+            emojiIndices = emojis
         )
     )
 

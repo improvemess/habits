@@ -3,7 +3,7 @@
      (matrix-org/matrix-spec, data-definitions/sas-emoji.json), Copyright The Matrix.org Foundation
      C.I.C. and contributors, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
      Unmodified; only converted to Android string resources. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="sas_emoji_dog">Dog</string>
     <string name="sas_emoji_cat">Cat</string>
     <string name="sas_emoji_lion">Lion</string>
