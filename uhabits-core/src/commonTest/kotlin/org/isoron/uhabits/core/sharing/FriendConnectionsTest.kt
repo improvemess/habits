@@ -56,7 +56,72 @@ class TestPerson(val id: String, val name: String?) {
     fun peer() = FriendPeer(id, keys.x25519PublicKeyEncoded, keys.ed25519PublicKeyEncoded, fingerprint, name)
 }
 
+class InMemorySasStore : SasStore {
+    val issued = LinkedHashMap<String, SasIssuerRecord>()
+    val requested = LinkedHashMap<Pair<String, String>, SasRequesterRecord>()
+    private val offered = mutableSetOf<String>()
+    private val mismatches = mutableMapOf<String, Int>()
+    var failWrites = false
+
+    override fun issuers() = issued.values.toList()
+
+    override fun putIssuer(record: SasIssuerRecord) {
+        issued[record.commitment] = record
+    }
+
+    override fun removeIssuer(commitment: String) {
+        issued.remove(commitment)
+    }
+
+    override fun lockOnce(commitment: String, requesterFingerprint: String, requesterNonce: String): SasIssuerRecord? {
+        val record = issued[commitment] ?: return null
+        if (record.lockedFingerprint != null) return record
+        check(!failWrites) { "disk full" }
+        return record.copy(lockedFingerprint = requesterFingerprint, lockedNonce = requesterNonce).also { putIssuer(it) }
+    }
+
+    override fun requester(serverUrl: String, issuerFingerprint: String) = requested[serverUrl to issuerFingerprint]
+
+    override fun putRequester(record: SasRequesterRecord) {
+        requested[record.serverUrl to record.issuerFingerprint] = record
+    }
+
+    override fun removeRequester(serverUrl: String, issuerFingerprint: String) {
+        requested.remove(serverUrl to issuerFingerprint)
+    }
+
+    override fun hasOffered(serverUrl: String) = serverUrl in offered
+
+    override fun setOffered(serverUrl: String) {
+        offered.add(serverUrl)
+    }
+
+    override fun mismatches(fingerprint: String) = mismatches[fingerprint] ?: 0
+
+    override fun addMismatch(fingerprint: String) {
+        mismatches[fingerprint] = mismatches(fingerprint) + 1
+    }
+
+    override fun clear() {
+        issued.clear()
+        requested.clear()
+        offered.clear()
+        mismatches.clear()
+    }
+}
+
 class FakeFriendshipsApi : FriendshipsApi {
+    /** Whether the server knows the fields of the emoji check. */
+    var keepsSas = true
+
+    /** The commitment of the code [resolveFriendCode] finds. */
+    var codeCommitment: String? = null
+
+    /** What the last request sent. */
+    var sentNonce: String? = null
+    var createdCommitment: String? = null
+    var echo: ((SasValues) -> SasValues?) = { it }
+    val revealed = mutableListOf<String>()
     var issuer: FriendPeer? = null
     var swapIssuerOnRequest: FriendPeer? = null
     var requests = mutableListOf<FriendRequest>()
@@ -70,31 +135,42 @@ class FakeFriendshipsApi : FriendshipsApi {
         serverUrl: String,
         sessionToken: String,
         displayName: String?,
-        ttlHours: Int?
+        ttlHours: Int?,
+        sasCommitment: String?
     ): FriendCode {
         calls.add("createCode:$displayName:$ttlHours")
-        return FriendCode("cid", CODE, "$serverUrl/friend/$CODE", "ignored", "2026-12-02T10:00:00.000Z")
+        createdCommitment = sasCommitment
+        val stored = sasCommitment.takeIf { keepsSas }
+        return FriendCode("cid", CODE, "$serverUrl/friend/$CODE", "ignored", "2026-12-02T10:00:00.000Z", stored)
     }
 
     override suspend fun resolveFriendCode(serverUrl: String, code: String): ResolvedFriendCode {
         calls.add("resolve:$code")
-        return ResolvedFriendCode(issuer ?: throw SharingApiException(404, "x", code = "friend_code_not_found"), "t")
+        return ResolvedFriendCode(issuer ?: throw SharingApiException(404, "x", code = "friend_code_not_found"), "t", codeCommitment)
     }
 
     override suspend fun sendFriendRequest(
         serverUrl: String,
         sessionToken: String,
         code: String,
-        displayName: String?
+        displayName: String?,
+        sasNonce: String?
     ): SentFriendRequest {
         calls.add("send:$code")
         sentName = displayName
-        return SentFriendRequest("req-1", "pending", swapIssuerOnRequest ?: issuer!!, "t")
+        sentNonce = sasNonce
+        val values = codeCommitment?.let { echo(SasValues(it, sasNonce, null)) }
+        return SentFriendRequest("req-1", "pending", swapIssuerOnRequest ?: issuer!!, "t", values)
     }
 
     override suspend fun listFriendRequests(serverUrl: String, sessionToken: String): List<FriendRequest> {
         failList?.let { throw it }
         return requests
+    }
+
+    override suspend fun revealFriendRequest(serverUrl: String, sessionToken: String, requestId: String, sasNonce: String) {
+        calls.add("reveal:$requestId")
+        revealed.add(sasNonce)
     }
 
     override suspend fun acceptFriendRequest(serverUrl: String, sessionToken: String, requestId: String): AcceptedFriendship {
@@ -134,7 +210,8 @@ class FriendConnectionsTest {
     ) { 1_000_000L }
     private val api = FakeFriendshipsApi()
     private val pins = InMemoryFriendPinStore()
-    private val friends = FriendConnections(identity, api, pins) { 5_000L }
+    private val sasStore = InMemorySasStore()
+    private val friends = FriendConnections(identity, api, pins, sasStore) { 5_000L }
     private val alice = TestPerson("alice-id", "Alice")
 
     private fun summary(person: TestPerson, id: String = "fs-1", active: Boolean = true, fingerprint: String = person.fingerprint) =
@@ -164,7 +241,7 @@ class FriendConnectionsTest {
         assertEquals(identity.fingerprint(), code.fingerprint)
         // The fingerprint of the link is ours, never the one the server sends.
         assertEquals(
-            "$server/friend/${FakeFriendshipsApi.CODE}#fp=${identity.fingerprint()}&v=1",
+            "$server/friend/${FakeFriendshipsApi.CODE}#fp=${identity.fingerprint()}&v=1&sas=1",
             code.link
         )
     }
