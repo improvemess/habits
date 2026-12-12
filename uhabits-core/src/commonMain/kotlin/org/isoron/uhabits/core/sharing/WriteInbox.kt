@@ -67,8 +67,8 @@ class WriteInbox(
     private val habitList: HabitList,
     private val commandRunner: CommandRunner,
     private val entryWriter: ExternalEntryWriter,
-    private val now: () -> Long,
-    private val maxAppliedPerDay: Int = MAX_APPLIED_PER_DAY
+    private val maxAppliedPerDay: Int = MAX_APPLIED_PER_DAY,
+    private val now: () -> Long
 ) {
     /** A request whose sender is verified and whose content could be opened. */
     private class Candidate(
