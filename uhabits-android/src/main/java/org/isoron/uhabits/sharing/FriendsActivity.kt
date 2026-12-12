@@ -19,255 +19,325 @@
 package org.isoron.uhabits.sharing
 
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.util.Log
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.AndroidThemeSwitcher
-import org.isoron.uhabits.activities.habits.list.views.CheckmarkButtonViewFactory
-import org.isoron.uhabits.activities.habits.list.views.CheckmarkPanelViewFactory
-import org.isoron.uhabits.activities.habits.list.views.HabitCardListView
-import org.isoron.uhabits.activities.habits.list.views.HabitCardView
-import org.isoron.uhabits.activities.habits.list.views.HabitCardViewState
-import org.isoron.uhabits.activities.habits.list.views.HeaderState
-import org.isoron.uhabits.activities.habits.list.views.HeaderView
-import org.isoron.uhabits.activities.habits.list.views.NumberButtonViewFactory
-import org.isoron.uhabits.activities.habits.list.views.NumberPanelViewFactory
-import org.isoron.uhabits.core.models.PaletteColor
-import org.isoron.uhabits.core.preferences.Preferences
-import org.isoron.uhabits.core.sharing.FriendConnections
-import org.isoron.uhabits.core.sharing.FriendCrypto
+import org.isoron.uhabits.core.sharing.FriendEntry
+import org.isoron.uhabits.core.sharing.FriendOverview
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendShare
 import org.isoron.uhabits.core.sharing.FriendsError
-import org.isoron.uhabits.core.sharing.FriendsException
-import org.isoron.uhabits.core.sharing.FriendsService
-import org.isoron.uhabits.core.sharing.GrantInbox
 import org.isoron.uhabits.core.sharing.InboxSync
-import org.isoron.uhabits.core.sharing.IncomingGrant
 import org.isoron.uhabits.core.sharing.SharingApiException
+import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.sharing.SuspiciousGrant
 import org.isoron.uhabits.core.sharing.friendIn
-import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
-import org.isoron.uhabits.utils.applyBottomInset
-import org.isoron.uhabits.utils.applyRootViewInsets
-import org.isoron.uhabits.utils.currentTheme
-import org.isoron.uhabits.utils.dim
-import org.isoron.uhabits.utils.dp
-import org.isoron.uhabits.utils.setupToolbar
-import java.net.URI
-import kotlin.math.max
-import kotlin.math.min
+import org.isoron.uhabits.sharing.ui.ButtonKind
+import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
+import org.isoron.uhabits.sharing.ui.Tone
 
 /**
- * Habits that friends share with this device (#35). They use the same cards
- * as the own list, but are read-only: tapping does nothing, and they never
- * show up among one's own habits.
+ * The one screen about friends (#346): what waits for an answer at the top,
+ * then one card per friend with the habits they share with me and the ones I
+ * share with them, then habits from former invite links.
  */
-class FriendsActivity : AppCompatActivity() {
+class FriendsActivity : FriendsScreenActivity() {
 
-    private lateinit var service: FriendsService
-    private lateinit var inbox: GrantInbox
-    private lateinit var connections: FriendConnections
-    private var incoming: InboxSync? = null
-    private lateinit var preferences: Preferences
-    private lateinit var header: HeaderView
-    private lateinit var content: LinearLayout
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val cards = mutableListOf<HabitCardView>()
+    private var overview: FriendOverview? = null
+    private var inbox: InboxSync? = null
+    private var loading = false
+    private var loaded = false
+    private lateinit var status: FriendsStatus
+    private lateinit var rows: FriendHabitRows
 
-    /** Friends' cards can be looked at, never toggled. */
-    private val readOnly = object : HabitCardListView.Controller {}
+    override val onPullToRefresh: (() -> Unit) = { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val component = (application as HabitsApplication).component
-        AndroidThemeSwitcher(this, component.preferences).apply()
-        service = component.friendsService
-        inbox = component.grantInbox
-        connections = component.friendConnections
-        preferences = component.preferences
-
-        // Inflated for its dark action bar theme, like the toolbar of the habit list.
-        val toolbar = layoutInflater.inflate(R.layout.toolbar, null) as Toolbar
-        header = HeaderView(this, preferences, component.midnightTimer)
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(toolbar, MATCH_PARENT, WRAP_CONTENT)
-            addView(header, MATCH_PARENT, WRAP_CONTENT)
-            addView(ScrollView(this@FriendsActivity).apply { addView(content) }, MATCH_PARENT, MATCH_PARENT)
-        }
-        setContentView(root)
-        root.setupToolbar(
-            toolbar = toolbar,
-            title = getString(R.string.friends),
-            color = PaletteColor(17),
-            theme = root.currentTheme()
-        )
-        content.applyBottomInset()
-        root.applyRootViewInsets()
-        root.post { render() }
+        status = FriendsStatus(this)
+        rows = FriendHabitRows(this, component.preferences)
+        render()
     }
 
     override fun onResume() {
         super.onResume()
+        // A friend can send grants as soon as there is a friendship, so poll the inbox from now on.
+        if (component.friendConnections.pins().any { it.state == FriendPin.State.PINNED }) {
+            ShareSyncWork.schedulePeriodicFriendsSync(this)
+        }
+        render()
         refresh()
     }
 
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(Menu.NONE, MENU_CONNECTIONS, Menu.NONE, R.string.friend_connections_manage)
-        menu.add(Menu.NONE, MENU_REFRESH, Menu.NONE, R.string.refresh)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        MENU_CONNECTIONS -> {
-            startActivity(Intent(this, FriendConnectionsActivity::class.java))
-            true
-        }
-        MENU_REFRESH -> {
-            refresh()
-            true
-        }
-        else -> super.onOptionsItemSelected(item)
-    }
-
     private fun refresh() {
+        if (loading) return
+        loading = true
+        render()
         scope.launch {
-            // Grants first: a rotated key replaces a stale habit before it is read.
-            val found = try {
-                inbox.sync()
+            try {
+                load()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("FriendsActivity", "Fetching the inbox failed", e)
-                null
+                Log.w("FriendsActivity", "Refreshing failed", e)
             }
-            if (found != null) {
-                incoming = found
-                if (found.received.isNotEmpty()) {
-                    Toast.makeText(
-                        this@FriendsActivity,
-                        resources.getQuantityString(R.plurals.inbox_received, found.received.size, found.received.size),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            service.sync()
+            loading = false
+            loaded = true
+            setRefreshing(false)
             render()
         }
     }
 
-    private fun buttonCount(): Int {
-        val width = content.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val labelWidth = max((width / 3).toFloat(), content.dim(R.dimen.habitNameWidth))
-        return min(MAX_BUTTONS, max(0, ((width - labelWidth) / content.dim(R.dimen.checkmarkWidth)).toInt()))
+    private suspend fun load() {
+        // Grants first: a rotated key replaces a stale habit before it is read.
+        val found = component.grantInbox.sync()
+        inbox = found
+        if (found.received.isNotEmpty()) {
+            val count = found.received.size
+            Toast.makeText(this, resources.getQuantityString(R.plurals.inbox_received, count, count), Toast.LENGTH_LONG).show()
+        }
+        component.friendsService.sync()
+        val friends = component.friendConnections
+        val result = friends.refresh(listOfNotNull(registeredServer()))
+        overview = result
+        result.dropped.forEach {
+            Toast.makeText(this, getString(R.string.fc_dropped, friendName(it)), Toast.LENGTH_LONG).show()
+        }
+        status.waiting = result.incoming.size + result.unpinned.size + found.pending.size
+        status.sharedByFriendship = component.sharedByMe.load(status.sharedByFriendship.orEmpty())
     }
+
+    /** The server of the settings, if this device has an identity there, so that opening the screen registers nothing. */
+    private fun registeredServer(): String? =
+        SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
+            ?.takeIf { component.identityService.registration(it) != null }
+
+    private val errors: Map<String, SharingApiException>
+        get() = overview?.errors.orEmpty() + inbox?.errors.orEmpty()
+
+    private val offline: Boolean get() = errors.values.any { it.isTemporary }
+
+    // Screen
 
     private fun render() {
-        content.removeAllViews()
-        cards.clear()
-        val count = buttonCount()
-        header.setState(HeaderState(buttonCount = count, maxDataOffset = 0))
-        renderInbox()
-        val shares = service.friendShares()
-        if (shares.isEmpty() && incoming?.pending.isNullOrEmpty()) {
-            content.addView(note(getString(R.string.friends_empty)))
-            return
+        val pins = component.friendConnections.pins()
+        val shares = component.friendsService.friendShares()
+        val body = mutableListOf<View>()
+        messages(body)
+        val waiting = waiting()
+        val cards = friendCards(pins, shares)
+        if (waiting.isNotEmpty()) {
+            body.add(ui.section(getString(R.string.friends_section_waiting)))
+            body.addAll(waiting)
         }
-        val pins = connections.pins()
-        for (share in shares) {
-            content.addView(ownerLabel(ownerOf(share, pins)))
-            val habit = service.habitOf(share)
+        if (cards.isNotEmpty()) {
+            body.add(ui.section(getString(R.string.friends)))
+            body.addAll(cards)
+        }
+        if (waiting.isEmpty() && cards.isEmpty()) {
+            if (loading && !loaded && registeredServer() != null) {
+                body.add(ui.skeleton(SKELETON_CARDS))
+            } else {
+                body.add(ui.hero("🤝", getString(R.string.friends_empty_title), getString(R.string.friends_empty)))
+            }
+        }
+        val add = ui.button(getString(R.string.fc_add_friend)) {
+            startActivity(Intent(this, FriendConnectionsActivity::class.java))
+        }
+        add.isEnabled = !offline
+        show(
+            body = body,
+            footerViews = listOf(add),
+            title = getString(R.string.friends),
+            action = ownNameButton()
+        )
+    }
+
+    private fun messages(body: MutableList<View>) {
+        val failed = errors.entries.firstOrNull() ?: return
+        if (offline) {
+            body.add(ui.banner(Tone.WARN, getString(R.string.friends_no_connection), getString(R.string.friends_no_connection_text)))
+        } else {
+            body.add(
+                ui.banner(
+                    Tone.DANGER,
+                    getString(R.string.friends_error_title),
+                    friendScreenError(failed.value, failed.key),
+                    getString(R.string.friends_try_again)
+                ) { refresh() }
+            )
+        }
+    }
+
+    private fun waiting(): List<View> {
+        val views = mutableListOf<View>()
+        fun add(name: String, id: String, label: String, onClick: () -> Unit) {
+            val look = ui.rowButton(getString(R.string.friends_look), onClick = onClick)
+            look.isEnabled = !offline
+            look.contentDescription = getString(R.string.friends_look_at, name)
+            views.add(ui.card(ui.row(name, sublabel = label, lead = ui.avatar(name, id), tail = look, bold = true)))
+        }
+        for (request in overview?.incoming.orEmpty()) {
+            val name = friendName(request.request.peer.displayName)
+            add(name, request.fingerprint, getString(R.string.friends_wants_to_be_friend)) {
+                startActivity(RequestActivity.incoming(this, request.serverUrl, request.request.requestId))
+            }
+        }
+        for (grant in inbox?.pending.orEmpty()) {
+            val name = friendName(grant.friend)
+            add(name, grant.friend.fingerprint, getString(R.string.friends_wants_to_share)) {
+                startActivity(OfferActivity.intent(this, grant.serverUrl, grant.item.grantId))
+            }
+        }
+        for (item in overview?.unpinned.orEmpty()) {
+            val name = friendName(item.friendship.peer.displayName)
+            add(name, item.friendship.peer.fingerprint, getString(R.string.fc_unpinned)) {
+                startActivity(RequestActivity.unpinned(this, item.serverUrl, item.friendship.friendshipId))
+            }
+        }
+        for (grant in inbox?.suspicious.orEmpty()) {
+            views.add(
+                ui.banner(
+                    Tone.WARN,
+                    null,
+                    getString(R.string.inbox_suspicious, grantProblem(grant.reason)),
+                    getString(R.string.inbox_discard)
+                ) { discard(grant) }
+            )
+        }
+        return views
+    }
+
+    private fun friendCards(pins: List<FriendPin>, shares: List<FriendShare>): List<View> {
+        val views = mutableListOf<View>()
+        val entries = overview?.friends.orEmpty().associateBy { it.pin.serverUrl to it.pin.personId }
+        for (pin in pins) {
+            val entry = entries[pin.serverUrl to pin.personId]
+            val waiting = entry?.status == FriendEntry.Status.WAITING ||
+                (entry == null && pin.state == FriendPin.State.PROVISIONAL)
+            views.add(if (waiting) waitingCard(pin) else friendCard(pin, entry, shares.filter { it.friendIn(pins) == pin }))
+        }
+        val old = shares.filter { it.friendshipId == null }
+        if (old.isNotEmpty()) {
+            views.add(habitsCard(getString(R.string.friends_from_invite_link, hosts(old)), old, getString(R.string.friends_invite_link_hint)))
+        }
+        val unknown = shares.filter { it.friendshipId != null && it.friendIn(pins) == null }
+        if (unknown.isNotEmpty()) {
+            views.add(habitsCard(getString(R.string.friends_unknown_friend, hosts(unknown)), unknown, null))
+        }
+        return views
+    }
+
+    private fun hosts(shares: List<FriendShare>) = shares.map { sharingHost(it.serverUrl) }.distinct().joinToString()
+
+    private fun waitingCard(pin: FriendPin): View {
+        val name = friendName(pin)
+        val cancel = ui.rowButton(getString(android.R.string.cancel), ButtonKind.TEXT) { cancel(pin) }
+        cancel.isEnabled = !offline
+        cancel.contentDescription = getString(R.string.fc_cancel_request) + ": " + name
+        return ui.card(
+            ui.row(name, sublabel = getString(R.string.friends_not_accepted_yet), lead = avatar(pin), tail = cancel, bold = true)
+        )
+    }
+
+    private fun avatar(pin: FriendPin) = ui.avatar(friendName(pin), pin.fingerprint, pin.mcp)
+
+    private fun friendCard(pin: FriendPin, entry: FriendEntry?, shares: List<FriendShare>): View {
+        val name = friendName(pin)
+        val header = ui.row(name, lead = avatar(pin), tail = friendChip(ui, pin, entry?.status), bold = true) {
+            startActivity(FriendActivity.intent(this, pin.serverUrl, pin.personId))
+        }
+        val children = mutableListOf<View>(header)
+        if (shares.isNotEmpty()) children.add(habits(shares))
+        sharedLine(pin, name)?.let { children.add(rows.statusLine(it)) }
+        return ui.card(*children.toTypedArray())
+    }
+
+    private fun habitsCard(title: String, shares: List<FriendShare>, note: String?): View {
+        val header = ui.text(title, 12f, R.attr.editorMuted, bold = true)
+        header.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(8))
+        val children = mutableListOf(header, habits(shares))
+        note?.let { children.add(rows.statusLine(it)) }
+        return ui.card(*children.toTypedArray())
+    }
+
+    private fun habits(shares: List<FriendShare>): View {
+        val column = ui.column()
+        val habits = shares.map { it to component.friendsService.habitOf(it) }
+        if (habits.any { it.second != null }) column.addView(rows.days())
+        for ((share, habit) in habits) {
             if (habit == null) {
-                content.addView(note(statusText(share) ?: getString(R.string.friends_loading, host(share.serverUrl))))
+                rows.status(share, loaded = false)?.let { column.addView(rows.statusLine(it)) }
                 continue
             }
-            val card = HabitCardView(this, checkmarkPanels(), numberPanels(), readOnly)
-            card.setState(
-                HabitCardViewState(
-                    record = ListHabitsPresenter.cardState(habit, -share.id, count, cheatDayHistory = preferences.cheatDayHistory),
-                    selected = false,
-                    buttonCount = count,
-                    showStreak = preferences.isStreakFlameEnabled
-                )
+            column.addView(
+                ui.tappable(rows.row(share, habit), habit.name) {
+                    startActivity(FriendHabitActivity.intent(this, share.id))
+                }
             )
-            card.setOnLongClickListener {
-                confirmLeave(share, habit.name)
-                true
+            rows.status(share, loaded = true)?.let { column.addView(rows.statusLine(it)) }
+        }
+        column.setPadding(0, 0, 0, ui.dp(4))
+        return column
+    }
+
+    /** "You share: Running", or that nothing is shared; null while the app does not know. */
+    private fun sharedLine(pin: FriendPin, name: String): String? {
+        val shared = status.sharedByFriendship ?: return null
+        val habits = shared[pin.friendshipId].orEmpty()
+            .mapNotNull { component.habitList.getByUUID(it)?.name }
+        return if (habits.isEmpty()) {
+            getString(R.string.friends_you_share_nothing, name)
+        } else {
+            getString(R.string.friends_you_share, habits.sorted().joinToString())
+        }
+    }
+
+    private fun ownNameButton(): View {
+        val name = component.friendConnections.ownDisplayName
+        val avatar = ui.avatar(name ?: "?", "")
+        avatar.layoutParams = FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), android.view.Gravity.CENTER)
+        val button = FrameLayout(this)
+        button.addView(avatar)
+        button.layoutParams = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48))
+        button.contentDescription = getString(R.string.friends_your_name)
+        button.isFocusable = true
+        button.setOnClickListener { editOwnName(component.friendConnections) { render() } }
+        return button
+    }
+
+    private fun cancel(pin: FriendPin) {
+        val friends = component.friendConnections
+        val outgoing = overview?.outgoing?.firstOrNull {
+            it.serverUrl == pin.serverUrl && it.request.peer.identityId == pin.personId
+        }
+        act(pin.serverUrl) {
+            if (outgoing != null) friends.cancel(outgoing) else friends.remove(pin)
+        }
+    }
+
+    private fun discard(grant: SuspiciousGrant) {
+        act(grant.serverUrl) { component.grantInbox.discard(grant.serverUrl, grant.item) }
+    }
+
+    /** Runs [block] on [server], then loads again; an error is shown in a sheet. */
+    private fun act(server: String, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+                refresh()
+            } catch (e: SharingApiException) {
+                sheet(getString(R.string.friends_error_title), ui.paragraph(friendScreenError(e, server)))
             }
-            cards.add(card)
-            content.addView(card, MATCH_PARENT, WRAP_CONTENT)
-            statusText(share)?.let { content.addView(note(it)) }
         }
     }
-
-    /** Whose habit this is, so that equally named habits of two friends can be told apart. */
-    private fun ownerOf(share: FriendShare, pins: List<FriendPin>): String {
-        if (share.friendshipId == null) return getString(R.string.friends_from_invite_link, host(share.serverUrl))
-        val friend = share.friendIn(pins) ?: return getString(R.string.friends_unknown_friend, host(share.serverUrl))
-        return nameOf(friend.displayName)
-    }
-
-    private fun ownerLabel(name: String) = note(name).apply {
-        setTypeface(typeface, Typeface.BOLD)
-        setPadding(paddingLeft, content.dp(12f).toInt(), paddingRight, 0)
-    }
-
-    private fun renderInbox() {
-        val found = incoming ?: return
-        for (grant in found.pending) {
-            val name = nameOf(grant.friend.displayName)
-            content.addView(note(getString(R.string.inbox_new_share, name)))
-            content.addView(
-                MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
-                    text = getString(R.string.inbox_review)
-                    setOnClickListener { review(grant) }
-                }
-            )
-        }
-        for (grant in found.suspicious) {
-            content.addView(
-                note(getString(R.string.inbox_suspicious, grantProblem(grant.reason))).apply {
-                    setTextColor(WARNING_COLOR)
-                }
-            )
-            content.addView(
-                MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
-                    text = getString(R.string.inbox_discard)
-                    setOnClickListener { discard(grant) }
-                }
-            )
-        }
-    }
-
-    private fun nameOf(name: String?): String = name?.takeIf { it.isNotBlank() } ?: getString(R.string.fc_unnamed)
 
     private fun grantProblem(reason: FriendsError): String = when (reason) {
         FriendsError.GRANT_SENDER_UNVERIFIED -> getString(R.string.inbox_problem_sender)
@@ -278,131 +348,7 @@ class FriendsActivity : AppCompatActivity() {
         else -> getString(R.string.inbox_problem_invalid)
     }
 
-    /** The confirmation before a new share is accepted: who offers it, and what accepting means. */
-    private fun review(grant: IncomingGrant) {
-        val name = nameOf(grant.friend.displayName)
-        val fingerprint = FriendCrypto.displayFingerprint(grant.friend.fingerprint, lineBreak = true)
-        val verified = getString(if (grant.friend.verified) R.string.fc_verified else R.string.fc_not_verified)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.inbox_review_title, name))
-            .setMessage(getString(R.string.inbox_review_message, name, verified, fingerprint))
-            .setPositiveButton(R.string.fc_accept) { _, _ -> accept(grant) }
-            .setNegativeButton(R.string.fc_decline) { _, _ -> discard(SuspiciousGrant(grant.serverUrl, grant.item, FriendsError.GRANT_INVALID)) }
-            .setNeutralButton(R.string.inbox_later, null)
-            .show()
-    }
-
-    private fun accept(grant: IncomingGrant) {
-        scope.launch {
-            try {
-                inbox.accept(grant)
-                incoming = incoming?.let { it.copy(pending = it.pending - grant) }
-                ShareSyncWork.scheduleFriendsSync(this@FriendsActivity)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: FriendsException) {
-                // Sealed to somebody else or malformed: it can never work, so it is removed from the inbox.
-                incoming = incoming?.let { it.copy(pending = it.pending - grant) }
-                discardQuietly(grant)
-                showError(friendsErrorMessage(e.error) ?: getString(R.string.inbox_problem_unseal))
-            } catch (e: SharingApiException) {
-                if (!e.isTemporary) incoming = incoming?.let { it.copy(pending = it.pending - grant) }
-                showError(grantErrorMessage(e, grant.serverUrl))
-            }
-            render()
-        }
-    }
-
-    private fun discard(grant: SuspiciousGrant) {
-        scope.launch {
-            try {
-                inbox.discard(grant.serverUrl, grant.item)
-                incoming = incoming?.let {
-                    it.copy(
-                        pending = it.pending.filter { p -> p.item.grantId != grant.item.grantId },
-                        suspicious = it.suspicious - grant
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SharingApiException) {
-                showError(sharingErrorMessage(e, grant.serverUrl))
-            }
-            render()
-        }
-    }
-
-    private suspend fun discardQuietly(grant: IncomingGrant) {
-        try {
-            inbox.discard(grant.serverUrl, grant.item)
-        } catch (e: SharingApiException) {
-            Log.w("FriendsActivity", "Could not discard a grant: ${e.status}")
-        }
-    }
-
-    private fun grantErrorMessage(e: SharingApiException, server: String): String = when (e.friendsError) {
-        FriendsError.GRANT_EXPIRED -> getString(R.string.inbox_error_expired)
-        FriendsError.GRANT_ALREADY_REDEEMED -> getString(R.string.inbox_error_redeemed)
-        FriendsError.GRANT_NOT_FOUND -> getString(R.string.inbox_error_not_found)
-        FriendsError.KEY_ROTATED -> getString(R.string.inbox_error_rotated)
-        FriendsError.SHARE_ENDED -> getString(R.string.share_friend_ended)
-        FriendsError.FRIENDSHIP_ENDED -> getString(R.string.fc_error_friendship_ended)
-        else -> sharingErrorMessage(e, server)
-    }
-
-    private fun showError(message: String) {
-        AlertDialog.Builder(this)
-            .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
-
-    private fun statusText(share: FriendShare): String? = when (share.status) {
-        FriendShare.Status.ACTIVE -> null
-        FriendShare.Status.INACTIVE -> getString(R.string.friends_status_inactive)
-        FriendShare.Status.ENDED -> getString(R.string.friends_status_ended)
-        FriendShare.Status.REMOVED -> getString(R.string.friends_status_removed)
-        FriendShare.Status.STALE -> getString(R.string.friends_status_stale)
-    }
-
-    private fun confirmLeave(share: FriendShare, name: String) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.friends_leave_title, name))
-            .setMessage(R.string.friends_leave_message)
-            .setPositiveButton(R.string.friends_leave) { _, _ ->
-                scope.launch {
-                    service.leave(share)
-                    render()
-                }
-            }
-            .setNegativeButton(R.string.no, null)
-            .show()
-    }
-
-    private fun checkmarkPanels() =
-        CheckmarkPanelViewFactory(this, preferences, CheckmarkButtonViewFactory(this, preferences))
-
-    private fun numberPanels() =
-        NumberPanelViewFactory(this, preferences, NumberButtonViewFactory(this, preferences))
-
-    private fun note(text: String) = TextView(this).apply {
-        this.text = text
-        val padding = content.dp(16f).toInt()
-        setPadding(padding, content.dp(8f).toInt(), padding, content.dp(8f).toInt())
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-        visibility = View.VISIBLE
-    }
-
-    private fun host(url: String): String = try {
-        URI(url).host ?: url
-    } catch (e: Exception) {
-        url
-    }
-
     private companion object {
-        const val MENU_REFRESH = 2
-        const val MENU_CONNECTIONS = 3
-        const val MAX_BUTTONS = 7
-        val WARNING_COLOR = android.graphics.Color.rgb(0xB0, 0x00, 0x20)
+        const val SKELETON_CARDS = 3
     }
 }

@@ -166,11 +166,51 @@
                 android:value="org.isoron.uhabits.activities.habits.list.ListHabitsActivity" />
         </activity>
 
+        <activity
+            android:name=".sharing.FriendActivity"
+            android:label="@string/friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
+        <activity
+            android:name=".sharing.FriendHabitActivity"
+            android:label="@string/friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
+        <activity
+            android:name=".sharing.CompareActivity"
+            android:label="@string/friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
+        <activity
+            android:name=".sharing.RequestActivity"
+            android:label="@string/friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
+        <activity
+            android:name=".sharing.OfferActivity"
+            android:label="@string/friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
+        </activity>
+
         <!-- Friends for link-less sharing: friend codes, requests, fingerprints (#325). -->
         <activity
             android:name=".sharing.FriendConnectionsActivity"
             android:exported="true"
-            android:label="@string/friend_connections"
+            android:label="@string/fc_add_friend"
             android:launchMode="singleTop">
             <!-- Friends links (form C of the spec): QR codes and the landing page of any sharing server (#329). -->
             <intent-filter>

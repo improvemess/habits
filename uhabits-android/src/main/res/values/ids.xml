@@ -20,4 +20,5 @@
     <item name="schedulePlanMonday" type="id" />
     <item name="scheduleApply" type="id" />
     <item name="scheduleCancel" type="id" />
+    <item name="friendsScroll" type="id" />
 </resources>

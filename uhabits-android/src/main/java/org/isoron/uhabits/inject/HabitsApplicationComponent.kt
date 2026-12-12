@@ -59,6 +59,7 @@ import org.isoron.uhabits.core.sharing.ServerSessions
 import org.isoron.uhabits.core.sharing.ShareAccess
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareSyncer
+import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
@@ -104,6 +105,8 @@ abstract class HabitsApplicationComponent(
     abstract val genericImporter: GenericImporter
     abstract val habitList: HabitList
     abstract val friendConnections: FriendConnections
+    abstract val sharedByMe: SharedByMe
+    abstract val friendStore: FriendStore
     abstract val grantService: GrantService
     abstract val grantInbox: GrantInbox
     abstract val identityService: IdentityService
@@ -315,6 +318,11 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
+    open fun sharedByMe(shareStore: ShareStore, sharing: SharingService, grants: GrantService): SharedByMe =
+        SharedByMe(shareStore, sharing, grants)
+
+    @Provides
+    @AppScope
     open fun friendStore(): FriendStore = FriendStore(providedDb)
 
     @AppScope

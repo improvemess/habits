@@ -24,6 +24,8 @@ import android.content.Intent
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
+import android.view.View
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import me.tatarka.inject.annotations.Inject
@@ -35,6 +37,7 @@ import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
 import org.isoron.uhabits.sharing.FriendsActivity
+import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.utils.StyledResources
 
 @Inject
@@ -55,6 +58,7 @@ class ListHabitsMenu(
         inflater.inflate(R.menu.list_habits, menu)
         createSearchBar(menu)
         createMenuItems(menu)
+        createFriendsButton(menu)
         updateArrows(menu)
     }
 
@@ -66,6 +70,23 @@ class ListHabitsMenu(
         hideArchivedItem.isChecked = !preferences.showArchived
         hideCompletedItem.isChecked = !preferences.showCompleted
         hideCompletedItem.title = activity.resources.getString(R.string.hide_entered)
+    }
+
+    /** The friends button with the number of requests and offered habits that wait for an answer. */
+    private fun createFriendsButton(menu: Menu) {
+        val item = menu.findItem(R.id.actionFriends)
+        val view = item.actionView ?: return
+        val waiting = FriendsStatus(activity).waiting
+        view.findViewById<TextView>(R.id.friendsBadge).apply {
+            text = waiting.toString()
+            visibility = if (waiting > 0) View.VISIBLE else View.GONE
+        }
+        view.contentDescription = if (waiting > 0) {
+            activity.resources.getString(R.string.friends_waiting_count, waiting)
+        } else {
+            activity.resources.getString(R.string.friends)
+        }
+        view.setOnClickListener { onItemSelected(item) }
     }
 
     private fun createSearchBar(menu: Menu) {

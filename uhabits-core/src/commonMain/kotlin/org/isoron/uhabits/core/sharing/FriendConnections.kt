@@ -415,10 +415,17 @@ class FriendConnections(
             state = FriendPin.State.PINNED,
             friendshipId = detail.friendshipId,
             verified = verified,
-            mcp = mcp
+            mcp = mcp,
+            localName = pins.find(server, detail.personId)?.localName
         )
         pins.put(pin)
         return pin
+    }
+
+    /** Gives [pin] a name on this device only; a blank name goes back to the friend's own. */
+    fun rename(pin: FriendPin, name: String) {
+        val label = name.trim().take(MAX_NAME).takeIf { it.isNotEmpty() && it != pin.displayName }
+        pins.put(pin.copy(localName = label))
     }
 
     /** Records whether the user says [pin] is an MCP server. */

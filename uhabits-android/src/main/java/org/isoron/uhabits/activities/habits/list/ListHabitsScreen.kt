@@ -84,6 +84,7 @@ import org.isoron.uhabits.homeassistant.HomeAssistantPreferences
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
 import org.isoron.uhabits.intents.IntentFactory
+import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
 import org.isoron.uhabits.tasks.ExportDBTaskFactory
@@ -335,7 +336,8 @@ class ListHabitsScreen(
         listOf(
             HomeAssistantPreferences.FILE_NAME,
             SharedPreferencesDeviceIdStorage.FILE_NAME,
-            SharedPreferencesDeviceTokenStore.FILE_NAME
+            SharedPreferencesDeviceTokenStore.FILE_NAME,
+            FriendsStatus.FILE_NAME
         ).forEach { activity.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
         // The device identity for link-less sharing (its keys; habits-server lets the identity expire).
         (activity.applicationContext as? HabitsApplication)?.component?.identityService?.deleteIdentity()
