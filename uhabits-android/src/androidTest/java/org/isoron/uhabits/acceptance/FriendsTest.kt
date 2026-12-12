@@ -65,7 +65,7 @@ class FriendsTest : BaseUserInterfaceTest() {
 
         verifyDisplaysText("Alice")
         verifyDisplaysText("Bob")
-        verifyDisplaysText("Received by invite link ($HOST)")
+        verifyDisplaysText("From an old invite link ($HOST)")
     }
 
     private fun pin(name: String, friendshipId: String) = pins.put(

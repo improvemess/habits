@@ -519,7 +519,7 @@
     <string name="friends">Freunde</string>
     <string name="friends_empty">Noch teilt kein Freund eine Gewohnheit mit dir. Verbinde dich unter „Freundesverbindungen“ mit einem Freund; Gewohnheiten, die er mit dir teilt, erscheinen hier.</string>
     <string name="friends_loading">Gewohnheit von %1$s wird geladen …</string>
-    <string name="friends_from_invite_link">Per Einladungslink erhalten (%1$s)</string>
+    <string name="friends_from_invite_link">Aus einem alten Einladungslink (%1$s)</string>
     <string name="friends_unknown_friend">Unbekannter Freund (%1$s)</string>
     <string name="friends_status_inactive">Dein Freund war eine Weile nicht aktiv.</string>
     <string name="friends_status_ended">Dein Freund teilt diese Gewohnheit nicht mehr.</string>
