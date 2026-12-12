@@ -31,7 +31,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class FakeWritesApi : WritesApi {
+private class FakeSubmitApi : WritesApi {
     val sent = linkedMapOf<String, SentWriteRequest>()
     var submits = 0
     var failure: SharingApiException? = null
@@ -93,7 +93,7 @@ class WriteSenderTest {
     private lateinit var store: OutboundWriteStore
     private lateinit var friendStore: FriendStore
     private val sharingApi = FakeSharingApi()
-    private val writesApi = FakeWritesApi()
+    private val writesApi = FakeSubmitApi()
     private val pins = InMemoryFriendPinStore()
     private val friendships = FakeFriendshipsApi()
     private lateinit var sender: WriteSender
