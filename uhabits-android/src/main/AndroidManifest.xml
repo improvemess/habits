@@ -179,13 +179,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="improvemess-habits" android:host="friend" />
             </intent-filter>
-            <!-- Friends links of the default server (form A); verified once the host serves assetlinks.json. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="habits.improvemess.com" android:pathPrefix="/friend/" />
-            </intent-filter>
             <!-- Friends links of the productive default server (habits-server#45 serves assetlinks.json). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
