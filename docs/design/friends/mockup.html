@@ -583,6 +583,11 @@ def('notification', 'Record entries', 'Owner: notification', function (s) {
 }, '"Empty" is Undo after the entry was changed. A tap opens the habit screen; the group of two opens to one Undo per entry.');
 
 var kind = 'check';
+var recordDay = 'today';
+var earlier = false;
+function dayRow(id, title, sub) {
+  return '<button class="row" role="radio" aria-checked="' + (recordDay === id) + '" data-day="' + id + '"><span class="radio" aria-hidden="true"></span><span class="grow"><span class="value">' + title + '</span><span class="label">' + sub + '</span></span></button>';
+}
 var KINDS = { check: ['Yes or no', 'Running', 'done'], amount: ['Amount', 'Read pages', '5 pages'], duration: ['Duration', 'Meditate', '30 min'], time: ['Time of day', 'Go to bed', '22:45'] };
 def('record', 'Record entries', "Friend's view: record", function (s) {
   var k = KINDS[kind], off = s === 'loading';
@@ -594,7 +599,9 @@ def('record', 'Record entries', "Friend's view: record", function (s) {
     time: input('Time', '22:45') + btn('Save', 'recordstatus', '', off)
   }[kind];
   var chooser = '<div class="chips" role="group" aria-label="Demo: kind of habit">' + Object.keys(KINDS).map(function (id) { return '<button data-kind="' + id + '" aria-pressed="' + (kind === id) + '">' + KINDS[id][0] + '</button>'; }).join('') + '</div>';
-  var body = '<h3>Day</h3>' + card('<div role="radiogroup">' + periodRow('today', 'Today', 'Sat 12 Dec') + periodRow('all', 'Yesterday', 'Fri 11 Dec') + '</div>') + control;
+  var body = '<h3>Day</h3>' + card('<div role="radiogroup">' + dayRow('today', 'Today', 'Sat 12 Dec') + dayRow('d11', 'Yesterday', 'Fri 11 Dec') +
+    (earlier ? ['Thu 10', 'Wed 9', 'Tue 8', 'Mon 7', 'Sun 6'].map(function (d) { return dayRow(d, d + ' Dec', 'Anna may not allow it'); }).join('') :
+      '<button class="row" data-earlier="1"><span class="grow"><span class="value">Earlier day</span><span class="label">Anna may not allow it</span></span><span class="muted">&rsaquo;</span></button>') + '</div>') + control;
   if (s === 'loading') body = banner('info', 'Waiting for Anna\'s phone', 'Today: ' + k[2] + '. Usually within 15 minutes.') + body;
   if (s === 'empty') body = banner('warn', 'Anna does not let you record entries any more', 'You can still look.');
   if (s === 'offline') body = offline('Your entry is kept and sent later.') + body;
@@ -607,7 +614,8 @@ def('recordstatus', 'Record entries', "Friend's view: states", function (s) {
     return '<div class="row"><span class="grow"><span class="value">' + day + ': ' + value + '</span>' + (why ? '<span class="label">' + why + '</span>' : '') + '</span><span class="chip ' + cls + '">' + chip + '</span></div>';
   }
   var body = card(entry('Today', 'done', 'Waiting', 'off', 'For Anna\'s phone') + entry('Fri 11 Dec', 'done', 'Saved', 'ok') +
-    entry('Thu 10 Dec', 'done', 'Not saved', 'warn', 'Anna already has an entry for this day') + entry('Wed 9 Dec', 'done', 'Undone', 'warn', 'Anna undid it'));
+    entry('Thu 10 Dec', 'done', 'Not saved', 'warn', 'Anna already has an entry for this day') + entry('Wed 9 Dec', 'done', 'Undone', 'warn', 'Anna undid it') +
+    entry('Mon 7 Dec', 'done', 'Not saved', 'warn', 'This day is too far back'));
   if (s === 'loading') body = skeletonCards(2);
   if (s === 'empty') body = hero('🌱', 'Nothing recorded yet', 'What you record for Anna shows up here.');
   if (s === 'offline') body = offline('Your entry is kept and sent later.') + body;
@@ -753,7 +761,7 @@ function render() {
   history.replaceState(null, '', '#screen=' + current.screen + '&state=' + current.state + '&theme=' + current.theme + (current.bare ? '&bare=1' : ''));
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest('[data-go],[data-set],[data-switch],[data-period],[data-lock],[data-can],[data-days],[data-notify],[data-kind],[data-allow]');
+  var t = e.target.closest('[data-go],[data-set],[data-switch],[data-period],[data-lock],[data-can],[data-days],[data-notify],[data-kind],[data-allow],[data-day],[data-earlier]');
   if (!t || t.disabled) return;
   if (t.dataset.allow) { can[t.dataset.allow] = true; switches[t.dataset.allow] = true; }
   if (t.dataset.set) current[t.dataset.set] = t.dataset.value;
@@ -764,6 +772,8 @@ document.addEventListener('click', function (e) {
     if (!can[t.dataset.can] && t.dataset.can === 'Ben') { current.screen = 'warnrecord'; current.state = 'normal'; }
     else can[t.dataset.can] = !can[t.dataset.can];
   }
+  else if (t.dataset.day) recordDay = t.dataset.day;
+  else if (t.dataset.earlier) earlier = true;
   else if (t.dataset.days) daysBack[t.dataset.days] += Number(t.dataset.by);
   else if (t.dataset.notify) notify = !notify;
   else if (t.dataset.kind) kind = t.dataset.kind;
