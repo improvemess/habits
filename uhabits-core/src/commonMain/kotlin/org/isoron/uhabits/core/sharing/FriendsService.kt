@@ -33,7 +33,8 @@ import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 
 /**
  * The friend's side of sharing: keep followed habits up to date, stop
- * following. New habits arrive as grants, see [GrantInbox]. Followed habits are read-only by construction: they
+ * following. New habits arrive as grants, see [GrantInbox]. Followed habits
+ * are read-only by construction: they
  * live in [FriendStore], never in the own habit list, and no command can
  * change them.
  */
