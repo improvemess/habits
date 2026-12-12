@@ -22,9 +22,11 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.sharing.SharingApiException
 
 /** Where "sharing" of a habit leads: to who can see it, or to sharing it if nobody was given it yet. */
 fun sharingIntent(context: Context, habit: Habit): Intent {
@@ -41,6 +43,51 @@ fun sharingIntent(context: Context, habit: Habit): Intent {
 fun sharingIntent(context: Context, uri: Uri): Intent? {
     val component = (context.applicationContext as HabitsApplication).component
     return component.habitList.getById(ContentUris.parseId(uri))?.let { sharingIntent(context, it) }
+}
+
+/**
+ * What the habit screen says under "Sharing"; null if sharing is nothing this
+ * user does (no share and no friends). Uses what is known on this phone.
+ */
+fun sharingSummary(context: Context, habit: Habit): String? {
+    val component = (context.applicationContext as HabitsApplication).component
+    val pins = component.friendConnections.pins().filter { it.friendshipId != null }
+    if (component.sharingService.sharesOf(habit).isEmpty()) {
+        return if (pins.isEmpty()) null else context.getString(R.string.sharing_not_shared)
+    }
+    val status = FriendsStatus(context)
+    if (habit.uuid in status.seenByNobody) return context.getString(R.string.sharing_not_shared)
+    val shared = status.sharedByFriendship.orEmpty()
+    val names = pins.filter { habit.uuid in shared[it.friendshipId].orEmpty() }
+        .map { context.friendName(it) }
+        .sortedBy { it.lowercase() }
+    return when (names.size) {
+        0 -> context.getString(R.string.shared_icon)
+        1 -> context.getString(R.string.sharing_with_one, names.first())
+        else -> context.resources.getQuantityString(
+            R.plurals.sharing_with_more,
+            names.size - 1,
+            names.first(),
+            names.size - 1
+        )
+    }
+}
+
+/** Asks the server who sees [habit] and keeps it for [sharingSummary]; without a connection nothing changes. */
+suspend fun refreshAudience(context: Context, habit: Habit) {
+    val component = (context.applicationContext as HabitsApplication).component
+    val share = component.sharingService.sharesOf(habit).firstOrNull() ?: return
+    val uuid = habit.uuid ?: return
+    try {
+        val readers = component.sharingService.readers(share)
+        val friends = (
+            readers.mapNotNull { it.friendshipId } +
+                component.grantService.pending(share).map { it.friendshipId }
+            ).toSet()
+        FriendsStatus(context).setAudience(uuid, friends, friends.isEmpty() && readers.isEmpty())
+    } catch (e: SharingApiException) {
+        Log.i("HabitSharing", "Who sees the habit cannot be asked right now", e)
+    }
 }
 
 /** "Anna", "Anna and Ben", "Anna, Ben and Carol". */

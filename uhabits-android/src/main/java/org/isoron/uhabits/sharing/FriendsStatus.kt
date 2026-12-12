@@ -85,6 +85,21 @@ class FriendsStatus(context: Context) {
             prefs.edit().putLong(KEY_CODE_OPEN, value).apply()
         }
 
+    /** Habits with a share that nobody can see, so that they are not marked as shared. */
+    var seenByNobody: Set<String>
+        get() = prefs.getStringSet(KEY_NOBODY, null).orEmpty().toSet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_NOBODY, value).apply()
+        }
+
+    /** Keeps what the server said about who sees the habit of [habitUuid]. */
+    fun setAudience(habitUuid: String, friendshipIds: Set<String>, nobody: Boolean) {
+        val shared = sharedByFriendship.orEmpty().mapValues { it.value - habitUuid }.toMutableMap()
+        friendshipIds.forEach { shared[it] = shared[it].orEmpty() + habitUuid }
+        sharedByFriendship = shared.filterValues { it.isNotEmpty() }
+        seenByNobody = if (nobody) seenByNobody + habitUuid else seenByNobody - habitUuid
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -94,6 +109,7 @@ class FriendsStatus(context: Context) {
         private const val KEY_WAITING = "waiting"
         private const val KEY_SHARED = "shared"
         private const val KEY_WARNINGS = "warnings"
+        private const val KEY_NOBODY = "nobody"
         private const val KEY_KNOWN = "known-requests"
         private const val KEY_CODE_OPEN = "code-open-until"
     }

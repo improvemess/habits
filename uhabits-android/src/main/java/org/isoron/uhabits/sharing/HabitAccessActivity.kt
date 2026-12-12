@@ -108,7 +108,12 @@ class HabitAccessActivity : FriendsScreenActivity() {
         render()
         scope.launch {
             try {
-                people = fetch(current)
+                val found = fetch(current)
+                people = found
+                habit.uuid?.let { uuid ->
+                    FriendsStatus(this@HabitAccessActivity)
+                        .setAudience(uuid, found.mapNotNull { it.friendshipId }.toSet(), found.isEmpty())
+                }
                 offline = false
             } catch (e: SharingApiException) {
                 Log.w("HabitAccessActivity", "Loading who can see it failed", e)
@@ -380,6 +385,7 @@ class HabitAccessActivity : FriendsScreenActivity() {
             getString(R.string.share_stop)
         ) {
             component.sharingService.stopSharing(current)
+            habit.uuid?.let { FriendsStatus(this).setAudience(it, emptySet(), nobody = false) }
             people = emptyList()
             offline = false
             error = null
