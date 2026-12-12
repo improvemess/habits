@@ -68,6 +68,8 @@ class WriteInbox(
     private val commandRunner: CommandRunner,
     private val entryWriter: ExternalEntryWriter,
     private val maxAppliedPerDay: Int = MAX_APPLIED_PER_DAY,
+    /** Sends changed entries to the friends, so that they see them once the answer arrives. */
+    private val publish: suspend () -> Unit = {},
     private val now: () -> Long
 ) {
     /** A request whose sender is verified and whose content could be opened. */
@@ -114,6 +116,7 @@ class WriteInbox(
             }
         }
         val processed = candidates.sortedBy { it.request.createdAt }.mapNotNull { process(it) }
+        publish()
         sendAnswers(errors)
         WriteSync(processed, errors)
     }
@@ -135,9 +138,17 @@ class WriteInbox(
                 undone = true
             }
         }
-        if (undone) sendAnswers(mutableMapOf())
+        if (undone) {
+            publish()
+            sendAnswers(mutableMapOf())
+        }
         undone
     }
+
+    /** Whether [sync] has to run regularly: a friend may write, or an answer is not sent yet. */
+    fun isNeeded(): Boolean =
+        writers.findAll().any { shares.findByShareId(it.shareId)?.ended == false } ||
+            history.findUnacknowledged().any { it.writeRequestId != null && it.senderFingerprint != null }
 
     /** Servers with a share that a friend may or could write to. */
     private fun servers(): List<String> {
