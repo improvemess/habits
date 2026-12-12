@@ -89,4 +89,5 @@ if [ $status -ne 0 ]; then
     $ADB logcat -d > "$OUT/logcat.txt"
     $ADB pull "/sdcard/Android/data/$PACKAGE/files/test-screenshots" "$OUT/test-screenshots" > /dev/null 2>&1 || true
 fi
+$ADB pull "/sdcard/Android/data/$PACKAGE/files/friends-shots" "$OUT/friends-shots" > /dev/null 2>&1 || true
 exit $status
