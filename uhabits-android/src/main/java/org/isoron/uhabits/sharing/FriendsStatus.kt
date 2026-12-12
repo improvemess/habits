@@ -162,4 +162,5 @@ suspend fun HabitsApplicationComponent.refreshFriends(
 /** Whether an answer is expected: an own code is open, or a sent request. */
 fun HabitsApplicationComponent.isWaitingForFriends(context: Context): Boolean =
     FriendsStatus(context).codeOpenUntil > System.currentTimeMillis() ||
-        friendConnections.pins().any { it.state == FriendPin.State.PROVISIONAL }
+        friendConnections.pins().any { it.state == FriendPin.State.PROVISIONAL } ||
+        writeSender.hasPending()

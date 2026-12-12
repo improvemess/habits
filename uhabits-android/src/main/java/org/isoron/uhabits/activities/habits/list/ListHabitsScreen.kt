@@ -348,6 +348,7 @@ class ListHabitsScreen(
         (activity.applicationContext as? HabitsApplication)?.component?.friendConnections?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.shareWriterStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.inboundWriteStore?.clear()
+        (activity.applicationContext as? HabitsApplication)?.component?.outboundWriteStore?.clear()
         // Reminder alarms of deleted habits are ignored by ReminderReceiver; remove shown notifications.
         activity.getSystemService(NotificationManager::class.java)?.cancelAll()
         (activity.applicationContext as? HabitsApplication)?.component?.widgetUpdater?.updateWidgets()

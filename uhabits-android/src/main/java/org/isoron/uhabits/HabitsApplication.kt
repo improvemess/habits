@@ -33,6 +33,7 @@ import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -115,6 +116,7 @@ class HabitsApplication : Application() {
             if (component.friendsService.friendShares().isNotEmpty() || component.grantInbox.servers().isNotEmpty()) {
                 ShareSyncWork.scheduleFriendsSync(this)
             }
+            if (component.writeSender.hasPending()) ShareSyncWork.scheduleFriendsWaiting(this)
             if (habitList.any { it.healthConnectDataType != null }) HealthConnectSyncWork.schedulePeriodicSync(this)
         }
 

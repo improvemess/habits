@@ -304,7 +304,8 @@ class LoopDBImporter(
     /**
      * Takes over the history of write requests of friends; known request ids are skipped. The
      * write permissions (`ShareWriters`) are deliberately not imported, see
-     * [org.isoron.uhabits.core.sharing.ShareWriterStore].
+     * [org.isoron.uhabits.core.sharing.ShareWriterStore]. Neither are the requests this device
+     * sent itself (`OutboundWrites`): they belong to its identity.
      */
     private fun importInboundWrites(db: Database) {
         InboundWriteStore(db).findAll().forEach { inboundWriteStore.insert(it) }

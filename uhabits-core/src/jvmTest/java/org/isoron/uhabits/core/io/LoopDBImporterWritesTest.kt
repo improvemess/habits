@@ -28,10 +28,14 @@ import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.sharing.InboundWrite
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.OutboundWrite
+import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareWriter
 import org.isoron.uhabits.core.sharing.ShareWriterStore
+import org.isoron.uhabits.core.sharing.SharedEntry
+import org.isoron.uhabits.core.sharing.WriteRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -100,6 +104,27 @@ class LoopDBImporterWritesTest : BaseUnitTest() {
             ShareWriterStore(db).put(ShareWriter("https://a", "s1", "f1", "p1", 1))
         }
         assertTrue(ShareWriterStore(localDb).findAll().isEmpty())
+    }
+
+    @Test
+    fun testOwnPendingRequestsAreNotImported() = runTest {
+        localDb = buildMemoryDatabase()
+        importBackup(DATABASE_VERSION) { db ->
+            OutboundWriteStore(db).insert(
+                OutboundWrite(
+                    requestId = "r3",
+                    serverUrl = "https://a",
+                    shareId = "s1",
+                    date = applied.date,
+                    op = WriteRequest.Op.SET,
+                    entry = SharedEntry(SharedEntry.State.YES),
+                    timeOfDay = null,
+                    createdAt = 1,
+                    expiresAt = 2
+                )
+            )
+        }
+        assertTrue(OutboundWriteStore(localDb).findAll().isEmpty())
     }
 
     @Test

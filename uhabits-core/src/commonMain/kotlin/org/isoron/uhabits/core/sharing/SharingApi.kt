@@ -78,7 +78,9 @@ data class ShareContent(
     val status: String,
     val meta: String?,
     val entries: List<ReadEntry>,
-    val revision: Long
+    val revision: Long,
+    /** `read`, and `write` if this device may record entries; empty on servers without writes. */
+    val permissions: List<String> = emptyList()
 )
 
 /**

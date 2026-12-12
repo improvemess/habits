@@ -55,6 +55,7 @@ import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
+import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.SasStore
 import org.isoron.uhabits.core.sharing.ServerSessions
@@ -66,6 +67,7 @@ import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.core.sharing.WriteAccess
+import org.isoron.uhabits.core.sharing.WriteSender
 import org.isoron.uhabits.core.sharing.WritesApi
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import org.isoron.uhabits.core.tasks.TaskRunner
@@ -89,6 +91,8 @@ import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
+import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -131,6 +135,8 @@ abstract class HabitsApplicationComponent(
     abstract val shareStore: ShareStore
     abstract val shareWriterStore: ShareWriterStore
     abstract val inboundWriteStore: InboundWriteStore
+    abstract val outboundWriteStore: OutboundWriteStore
+    abstract val writeSender: WriteSender
     abstract val shareSyncer: ShareSyncer
     abstract val sharingService: SharingService
     abstract val taskRunner: TaskRunner
@@ -194,6 +200,10 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun inboundWriteStore(): InboundWriteStore = InboundWriteStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun outboundWriteStore(): OutboundWriteStore = OutboundWriteStore(providedDb)
 
     @AppScope
     @Provides
@@ -376,6 +386,33 @@ abstract class HabitsApplicationComponent(
     @Provides
     open fun friendsService(friendStore: FriendStore, sharingApi: SharingApi, logging: Logging): FriendsService =
         FriendsService(friendStore, sharingApi, logging)
+
+    @AppScope
+    @Provides
+    open fun writeSender(
+        store: OutboundWriteStore,
+        friendStore: FriendStore,
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        writes: WritesApi,
+        sharingApi: SharingApi,
+        pins: FriendPinStore,
+        logging: Logging
+    ): WriteSender = WriteSender(
+        store,
+        friendStore,
+        identity,
+        friendships,
+        writes,
+        sharingApi,
+        pins,
+        logging,
+        { System.currentTimeMillis() }
+    ) {
+        // Sends right away if there is a connection, then looks for the answer every 15 minutes.
+        ShareSyncWork.scheduleFriendsSync(appContext)
+        ShareSyncWork.scheduleFriendsWaiting(appContext)
+    }
 
     @AppScope
     @Provides

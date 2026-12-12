@@ -114,7 +114,13 @@ class FriendsService(
                 logger.error("Skipping unreadable entry ${entry.date} of ${friendShare.shareId}: ${e.message}")
             }
         }
-        store.update(friendShare.id, FriendShare.Status.of(content.status), content.revision, metadata)
+        store.update(
+            friendShare.id,
+            FriendShare.Status.of(content.status),
+            content.revision,
+            metadata,
+            canWrite = "write" in content.permissions
+        )
         return true
     }
 
