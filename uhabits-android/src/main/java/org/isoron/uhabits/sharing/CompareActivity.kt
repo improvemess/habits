@@ -20,6 +20,7 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import kotlinx.coroutines.Job
@@ -27,6 +28,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.R
+import org.isoron.uhabits.activities.habits.list.ListHabitsActivity
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.sharing.DigitsReason
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.SharingApiException
@@ -127,12 +130,65 @@ class CompareActivity : FriendsScreenActivity() {
 
     private fun answerScreen(pin: FriendPin, body: List<View>, title: String, emojis: Boolean) {
         val match = ui.button(getString(R.string.friends_they_match)) {
-            component.friendConnections.setVerified(pin() ?: pin, true)
-            finish()
+            val current = pin() ?: pin
+            component.friendConnections.setVerified(current, true)
+            done(current)
         }
         val differ = ui.button(getString(R.string.friends_they_differ), ButtonKind.DESTRUCTIVE) { mismatch(pin, emojis) }
         val later = ui.button(getString(R.string.inbox_later), ButtonKind.TEXT) { finish() }
         show(body = body, footerViews = listOf(match, differ, later), title = title, navigation = Navigation.CLOSE)
+    }
+
+    /** After "They match": what follows, which is sharing a habit with the friend. */
+    private fun done(pin: FriendPin) {
+        answered = true
+        polling?.cancel()
+        val name = friendName(pin)
+        val friendshipId = pin.friendshipId
+        val accepted = pin.state == FriendPin.State.PINNED && friendshipId != null
+        val habits = component.habitList.filter { !it.isArchived }
+        val text = mutableListOf(
+            getString(if (accepted) R.string.friends_done_checked else R.string.friends_done_pending, name)
+        )
+        if (accepted && habits.isEmpty()) text.add(getString(R.string.friends_done_no_habits))
+        val footer = mutableListOf<View>()
+        if (accepted) {
+            footer.add(
+                if (habits.isEmpty()) {
+                    ui.button(getString(R.string.friends_create_habit)) { openHabitList() }
+                } else {
+                    ui.button(getString(R.string.friends_share_with, name)) { pickHabit(habits) }
+                }
+            )
+        }
+        val kind = if (footer.isEmpty()) ButtonKind.PRIMARY else ButtonKind.TEXT
+        footer.add(ui.button(getString(R.string.friends_done), kind) { finish() })
+        show(
+            body = listOf(
+                ui.hero(
+                    "🎉",
+                    if (accepted) getString(R.string.friends_done_title, name) else getString(R.string.fc_verified),
+                    text.joinToString(" ")
+                )
+            ),
+            footerViews = footer,
+            navigation = Navigation.CLOSE
+        )
+    }
+
+    private fun openHabitList() {
+        startActivity(Intent(this, ListHabitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        finish()
+    }
+
+    private fun pickHabit(habits: List<Habit>) {
+        val rows = habits.map { habit ->
+            ui.row(habit.name, tail = ui.chevron()) {
+                startActivity(Intent(this, ShareHabitActivity::class.java).setData(Uri.parse(habit.uriString)))
+                finish()
+            }
+        }
+        sheet(getString(R.string.friends_pick_habit), ui.column(*rows.toTypedArray()))
     }
 
     /** The friend has to open the app first; asks the server now and then while this screen is open. */

@@ -138,6 +138,9 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** What the arrow or cross at the top does; screens with steps go one back. */
+    protected open fun navigateUp() = finish()
+
     /** Replaces what is on the screen. */
     protected fun show(
         body: List<View>,
@@ -178,7 +181,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
             if (navigation == Navigation.BACK) R.string.friends_back else R.string.friends_close
         )
         layoutParams = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48))
-        setOnClickListener { finish() }
+        setOnClickListener { navigateUp() }
     }
 
     /** A bottom sheet with a title, used for confirmations and short inputs. */
