@@ -207,7 +207,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
         val scanButton = ui.button(getString(R.string.friends_scan_code), ButtonKind.SECONDARY) { scan.launch(Unit) }
         scanButton.margins(top = 8)
         body.add(scanButton)
-        body.add(ui.section(getString(R.string.friends_far_apart)))
+        body.add(ui.section(getString(R.string.friends_far_apart)).apply { margins(top = 16) })
         val (row, input) = ui.inputRow(getString(R.string.friends_paste_link), linkText, "https://…")
         input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         input.contentDescription = getString(R.string.friends_paste_link)
