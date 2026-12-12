@@ -219,4 +219,28 @@ class FriendsServiceTest {
         assertEquals(Entry.SKIP, habit.computedEntries.get(today.minus(1)).value)
         assertEquals(4, habit.streaks.getBest(1).single().length)
     }
+
+    @Test
+    fun testHabitOfKeepsDurationsAndTimesOfDay() = runTest {
+        init()
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        store.setEntry(share.id, today, 60_000)
+        for ((kind, durationAndTime) in listOf(
+            HabitEvent.Kind.DURATION to (true to false),
+            HabitEvent.Kind.TIME_OF_DAY to (true to true),
+            HabitEvent.Kind.MEASURABLE to (false to false)
+        )) {
+            val numerical = metadata.copy(
+                habitType = HabitEvent.Type.NUMERICAL,
+                kind = kind,
+                unit = "min",
+                target = 90.0,
+                targetType = HabitEvent.TargetType.AT_MOST
+            )
+            val habit = service.habitOf(share.copy(metadata = numerical))!!
+            assertEquals(durationAndTime, habit.isDuration to habit.isTimeOfDay, kind.name)
+            assertEquals(if (habit.isDuration) "" else "min", habit.unit, kind.name)
+            assertTrue(habit.isCompletedOn(today), kind.name)
+        }
+    }
 }
