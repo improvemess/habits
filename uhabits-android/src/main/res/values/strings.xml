@@ -885,4 +885,12 @@
     <string name="friends_camera_preview">Camera preview</string>
     <string name="friends_no_camera_access">No camera access</string>
     <string name="friends_no_camera_text">You can still pick a picture of the code or paste the link. The camera is only used to read codes; nothing is stored.</string>
+    <string name="friends_notification_channel">Friend requests</string>
+    <string name="friends_notification_request">%1$s wants to be your friend</string>
+    <string name="friends_notification_request_text">Tap to answer.</string>
+    <string name="friends_notification_accepted">%1$s accepted</string>
+    <string name="friends_notification_accepted_text">Tap to compare and finish.</string>
+    <string name="friends_notify_question">Should we tell you when your friend answers?</string>
+    <string name="friends_notify_question_name">Should we tell you when %1$s answers?</string>
+    <string name="friends_notify_yes">Yes, notify me</string>
 </resources>
