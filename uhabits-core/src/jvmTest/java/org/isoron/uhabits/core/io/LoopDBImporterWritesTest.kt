@@ -61,7 +61,10 @@ class LoopDBImporterWritesTest : BaseUnitTest() {
         createdAt = 10,
         receivedAt = 11,
         appliedAt = 12,
-        ackedAt = 13
+        ackedAt = 13,
+        writeRequestId = "w1",
+        senderFingerprint = "fingerprint",
+        op = WriteRequest.Op.ADD
     )
 
     private val undone = applied.copy(

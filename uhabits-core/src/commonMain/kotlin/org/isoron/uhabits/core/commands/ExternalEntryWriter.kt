@@ -32,12 +32,14 @@ import kotlin.math.roundToInt
  * default allows everything else.
  *
  * @param yesNoValues the entry values that may be written to a yes/no habit. Numerical habits only
- *   take numbers.
+ *   take numbers (and see [numericalUnknown]).
  * @param earliestDate the oldest day that may be written, or null for no limit.
  */
 data class WritePolicy(
     val yesNoValues: Set<Int> = setOf(Entry.YES_MANUAL, Entry.NO, Entry.SKIP, Entry.UNKNOWN),
-    val earliestDate: LocalDate? = null
+    val earliestDate: LocalDate? = null,
+    /** Whether `unknown` (clearing the entry) is accepted for numerical habits too. */
+    val numericalUnknown: Boolean = false
 )
 
 /**
@@ -56,10 +58,11 @@ class ExternalEntryWriter(
         data object InvalidDate : Result
     }
 
+    /** A checked write; [command] is null exactly if [result] is not [Result.Ok]. */
+    data class Prepared(val result: Result, val command: CreateRepetitionCommand? = null)
+
     /**
-     * @param rawDate `YYYY-MM-DD`; today if null or blank.
-     * @param rawValue for yes/no habits `yes`/`no`/`skip`/`unknown` (or `1`/`0`, `true`/`false`);
-     *   for numerical habits a number in the habit's unit.
+     * Checks and writes an entry, see [prepare].
      */
     fun write(
         habit: Habit,
@@ -68,30 +71,58 @@ class ExternalEntryWriter(
         source: EntrySource,
         policy: WritePolicy = WritePolicy()
     ): Result {
+        val prepared = prepare(habit, rawDate, rawValue, source, policy)
+        prepared.command?.let {
+            commandRunner.run(it)
+            cancelReminder(it)
+        }
+        return prepared.result
+    }
+
+    /** A reminder of today has nothing left to ask for once [command] ran. */
+    fun cancelReminder(command: CreateRepetitionCommand) {
+        if (command.date == getToday()) notificationTray.cancel(command.habit)
+    }
+
+    /**
+     * Checks an entry without writing it, for callers that run the command themselves.
+     *
+     * @param rawDate `YYYY-MM-DD`; today if null or blank.
+     * @param rawValue for yes/no habits `yes`/`no`/`skip`/`unknown` (or `1`/`0`, `true`/`false`);
+     *   for numerical habits a number in the habit's unit.
+     * @param timeOfDay see [CreateRepetitionCommand.timeOfDay].
+     */
+    fun prepare(
+        habit: Habit,
+        rawDate: String?,
+        rawValue: String?,
+        source: EntrySource,
+        policy: WritePolicy = WritePolicy(),
+        timeOfDay: Int? = Entry.TIME_UNCHANGED
+    ): Prepared {
         val today = getToday()
         val date = when (val raw = rawDate?.trim()) {
             null, "" -> today
-            else -> parseDate(raw) ?: return Result.InvalidDate
+            else -> parseDate(raw) ?: return Prepared(Result.InvalidDate)
         }
-        if (date.isNewerThan(today)) return Result.InvalidDate
+        if (date.isNewerThan(today)) return Prepared(Result.InvalidDate)
         if (policy.earliestDate != null && date.isOlderThan(policy.earliestDate)) {
-            return Result.InvalidDate
+            return Prepared(Result.InvalidDate)
         }
 
-        val raw = rawValue?.trim()?.lowercase() ?: return Result.InvalidValue
-        val value = if (habit.isNumerical) {
-            numericalValue(raw)
-        } else {
-            yesNoValue(raw)?.takeIf { it in policy.yesNoValues }
+        val raw = rawValue?.trim()?.lowercase() ?: return Prepared(Result.InvalidValue)
+        val value = when {
+            !habit.isNumerical -> yesNoValue(raw)?.takeIf { it in policy.yesNoValues }
+            raw == "unknown" && policy.numericalUnknown -> Entry.UNKNOWN
+            else -> numericalValue(raw)
         }
-        if (value == null) return Result.InvalidValue
+        if (value == null) return Prepared(Result.InvalidValue)
 
         val notes = habit.originalEntries.get(date).notes
-        commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, value, notes, source)
+        return Prepared(
+            Result.Ok(date, value),
+            CreateRepetitionCommand(habitList, habit, date, value, notes, source, timeOfDay)
         )
-        if (date == today) notificationTray.cancel(habit)
-        return Result.Ok(date, value)
     }
 
     private fun yesNoValue(raw: String): Int? = when (raw) {
