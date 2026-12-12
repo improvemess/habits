@@ -1,0 +1,118 @@
+/*
+ * Copyright (C) 2016-2025 Álinson Santos Xavier <git@axavier.org>
+ *
+ * This file is part of Loop Habit Tracker.
+ *
+ * Loop Habit Tracker is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version.
+ *
+ * Loop Habit Tracker is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.isoron.uhabits.acceptance
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import org.isoron.platform.time.LocalDate
+import org.isoron.uhabits.BaseUserInterfaceTest
+import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
+import org.isoron.uhabits.core.events.HabitEvent
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.FriendStore
+import org.isoron.uhabits.core.sharing.Redemption
+import org.isoron.uhabits.core.sharing.ShareKey
+import org.isoron.uhabits.core.sharing.SharedHabitMetadata
+import org.isoron.uhabits.sharing.FriendsActivity
+import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+@LargeTest
+class FriendsTest : BaseUserInterfaceTest() {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val store by lazy {
+        FriendStore((context.applicationContext as HabitsApplication).component.db)
+    }
+    private val pins by lazy { SharedPreferencesFriendPins(context) }
+
+    @After
+    fun removeFriendData() {
+        store.findAll().forEach { store.delete(it.id) }
+        pins.clear()
+    }
+
+    @Test
+    fun shouldShowWhoseHabitItIs() {
+        pin("Alice", "friendship-alice")
+        pin("Bob", "friendship-bob")
+        follow("share-alice", "friendship-alice")
+        follow("share-bob", "friendship-bob")
+        follow("share-link", null)
+
+        startActivity(FriendsActivity::class.java)
+
+        verifyDisplaysText("Alice")
+        verifyDisplaysText("Bob")
+        verifyDisplaysText("From an old invite link ($HOST)")
+    }
+
+    private fun pin(name: String, friendshipId: String) = pins.put(
+        FriendPin(
+            serverUrl = SERVER,
+            personId = name,
+            x25519PublicKey = "x",
+            ed25519PublicKey = "ed",
+            fingerprint = "1",
+            displayName = name,
+            pinnedAt = 0,
+            state = FriendPin.State.PINNED,
+            friendshipId = friendshipId,
+            verified = false
+        )
+    )
+
+    private fun follow(shareId: String, friendshipId: String?) {
+        val share = store.insert(
+            SERVER,
+            Redemption(shareId, "reader", "token", "active"),
+            ShareKey.generate(),
+            createdAt = 0,
+            friendshipId = friendshipId
+        )
+        store.update(
+            share.id,
+            share.status,
+            1,
+            SharedHabitMetadata(
+                name = "Running",
+                description = "",
+                category = "",
+                color = 3,
+                frequencyNumerator = 1,
+                frequencyDenominator = 1,
+                habitType = HabitEvent.Type.YES_NO,
+                unit = "",
+                target = null,
+                targetType = null,
+                historyStart = LocalDate(2015, 1, 1)
+            )
+        )
+    }
+
+    private companion object {
+        const val HOST = "habits.invalid"
+        const val SERVER = "https://$HOST"
+    }
+}
