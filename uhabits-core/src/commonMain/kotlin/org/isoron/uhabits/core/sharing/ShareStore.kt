@@ -119,13 +119,21 @@ class ShareStore(private val db: Database) {
         findAll().filter { !it.ended }.map { it.serverUrl }.distinct()
 
     fun markEnded(id: Long) {
+        removeWriters(id)
         db.run("UPDATE Shares SET ended = 1 WHERE id = ?") { bindLong(1, id) }
     }
 
     /** Removes the share and its outbox, e.g. once the server knows it has ended. */
     fun delete(id: Long) {
+        removeWriters(id)
         db.run("DELETE FROM ShareOutbox WHERE share = ?") { bindLong(1, id) }
         db.run("DELETE FROM Shares WHERE id = ?") { bindLong(1, id) }
+    }
+
+    /** Nobody can record entries in a share that has ended. */
+    private fun removeWriters(id: Long) {
+        val share = findById(id) ?: return
+        ShareWriterStore(db).removeShare(share.serverUrl, share.shareId)
     }
 
     /** Records a change; a later change of the same item replaces it. */

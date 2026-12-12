@@ -24,6 +24,7 @@ class FakeSharingApi : SharingApi {
     val metas = mutableMapOf<String, String>()
     val entries = mutableMapOf<String, MutableList<EntryUpload>>()
     var registrations = 0
+    var features = emptyList<String>()
     var apiVersions = listOf("v1")
     val readers = mutableMapOf<String, MutableList<Reader>>()
     private var shareCount = 0
@@ -52,7 +53,7 @@ class FakeSharingApi : SharingApi {
 
     override suspend fun discover(serverUrl: String): ServerInfo {
         record("discover")
-        return ServerInfo(apiVersions, "1.0.1")
+        return ServerInfo(apiVersions, "1.0.1", features)
     }
 
     override suspend fun createShare(serverUrl: String, deviceToken: String, meta: String): String {

@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.text.format.DateUtils
 import android.util.Log
 import android.view.View
+import androidx.appcompat.widget.SwitchCompat
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Habit
@@ -32,6 +33,7 @@ import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.KeyRenewal
 import org.isoron.uhabits.core.sharing.RenewalFailure
 import org.isoron.uhabits.core.sharing.Share
+import org.isoron.uhabits.core.sharing.ShareWriter
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.sharing.ui.ButtonKind
 import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
@@ -44,7 +46,8 @@ import java.time.format.DateTimeParseException
 /**
  * "Who can see this habit" (#351): the friends who have it, stop sharing with
  * one (with the key change as an explained option) or with everybody, and what
- * that did, in plain words. Opened with the habit's URI as data.
+ * that did, in plain words; also who may record entries (#371). Opened with the
+ * habit's URI as data.
  */
 class HabitAccessActivity : FriendsScreenActivity() {
 
@@ -78,6 +81,9 @@ class HabitAccessActivity : FriendsScreenActivity() {
     private var offline = false
     private var loading = false
 
+    /** The server can relay entries of friends; without this, nobody can be allowed to record. */
+    private var writes = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val found = intent.data?.let { component.habitList.getById(ContentUris.parseId(it)) }
@@ -109,6 +115,12 @@ class HabitAccessActivity : FriendsScreenActivity() {
         scope.launch {
             try {
                 val found = fetch(current)
+                writes = try {
+                    component.writeAccess.isSupported(current.serverUrl)
+                } catch (e: SharingApiException) {
+                    // The list is worth showing also without this answer.
+                    writes
+                }
                 people = found
                 habit.uuid?.let { uuid ->
                     FriendsStatus(this@HabitAccessActivity)
@@ -183,7 +195,10 @@ class HabitAccessActivity : FriendsScreenActivity() {
             known == null && loading -> body.add(ui.skeleton(2))
             known != null && known.isEmpty() ->
                 body.add(ui.hero("🔒", getString(R.string.share_only_you), getString(R.string.share_only_you_text)))
-            known != null -> body.add(ui.card(*known.map { row(it) }.toTypedArray()))
+            known != null -> {
+                body.add(ui.card(*known.map { entry(it) }.toTypedArray()))
+                if (writes && known.any { canRecord(it) }) body.add(ui.note(getString(R.string.write_note)))
+            }
         }
         val nobody = known != null && known.isEmpty()
         footer.add(
@@ -206,6 +221,63 @@ class HabitAccessActivity : FriendsScreenActivity() {
             )
         }
         show(body = body, footerViews = footer, title = getString(R.string.share_access_title))
+    }
+
+    /** Only friends whose key is pinned here can sign entries. */
+    private fun canRecord(person: Person) = person.friendshipId != null && person.pin?.state == FriendPin.State.PINNED
+
+    /** The friend and, below, what they may record. */
+    private fun entry(person: Person): View {
+        val current = share()
+        val friendshipId = person.friendshipId
+        val pin = person.pin
+        if (!writes || current == null || friendshipId == null || pin == null || !canRecord(person)) return row(person)
+        val rows = recordingRows(
+            person.name,
+            component.writeAccess.find(current, friendshipId)?.maxDaysBack,
+            !offline,
+            onSwitch = { toggle, on -> setRecording(current, person.name, pin, toggle, on) },
+            onDays = {
+                component.writeAccess.setMaxDaysBack(current, friendshipId, it)
+                render()
+            }
+        )
+        return ui.column(row(person), *rows.toTypedArray())
+    }
+
+    private fun setRecording(current: Share, name: String, pin: FriendPin, toggle: SwitchCompat, on: Boolean) {
+        val friendshipId = pin.friendshipId ?: return
+        val allow = {
+            change(current, getString(R.string.write_not_allowed_title, name)) {
+                component.writeAccess.allow(current, pin, ShareWriter.DEFAULT_DAYS_BACK)
+            }
+        }
+        if (!on) {
+            toggle.isEnabled = false
+            change(current, getString(R.string.write_server_not_told_title, name)) {
+                component.writeAccess.forbid(current, friendshipId)
+            }
+        } else if (pin.verified) {
+            toggle.isEnabled = false
+            allow()
+        } else {
+            // The switch stays off until the user has decided.
+            render()
+            confirmRecording(pin) { allow() }
+        }
+    }
+
+    private fun change(current: Share, failure: String, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+                render()
+            } catch (e: SharingApiException) {
+                Log.w("HabitAccessActivity", "Changing who may record failed", e)
+                render()
+                sheet(failure, ui.paragraph(message(e, current.serverUrl)))
+            }
+        }
     }
 
     private fun row(person: Person): View {

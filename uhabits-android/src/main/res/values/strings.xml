@@ -930,4 +930,19 @@
         <item quantity="one">Shared with %1$s and %2$d more</item>
         <item quantity="other">Shared with %1$s and %2$d more</item>
     </plurals>
+    <string name="share_note_writes">Notes are never shared. Friends can only look, unless you allow them to record entries.</string>
+    <string name="write_can_record">Can record entries</string>
+    <string name="write_can_record_name">%1$s can record entries</string>
+    <string name="write_how_far">How far back</string>
+    <string name="write_today_yesterday">Today and yesterday</string>
+    <string name="write_last_days">The last %1$d days</string>
+    <string name="write_day_less">One day less</string>
+    <string name="write_day_more">One day more</string>
+    <string name="write_note">Your own entries always win. You see every entry a friend records, and can undo it.</string>
+    <string name="write_unchecked_title">Let %1$s record entries?</string>
+    <string name="write_unchecked_message">You have not compared emojis with %1$s, so it is not certain that this really is %1$s.</string>
+    <string name="write_allow_anyway">Allow anyway</string>
+    <string name="write_not_allowed_title">%1$s cannot record entries yet</string>
+    <string name="write_not_allowed_later">Turn it on under \"Who can see this habit\".</string>
+    <string name="write_server_not_told_title">%1$s can no longer record entries</string>
 </resources>

@@ -25,6 +25,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -34,6 +35,8 @@ import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import org.hamcrest.CoreMatchers.allOf
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.BaseUserInterfaceTest
@@ -58,6 +61,10 @@ import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -162,6 +169,27 @@ class FriendsTest : BaseUserInterfaceTest() {
     }
 
     @Test
+    fun shouldAllowAFriendToRecordEntries() {
+        ServerSocket(0, 0, InetAddress.getByName("127.0.0.1")).use { socket ->
+            val server = "http://127.0.0.1:${socket.localPort}"
+            thread { answerDiscovery(socket) }
+            component.preferences.sharingServerUrl = server
+            pin("Alice", "friendship-alice", serverUrl = server)
+            shareHabit()
+
+            onView(withContentDescription("Share with Alice")).perform(click())
+            assertTrue(device.wait(Until.hasObject(By.desc("Alice can record entries").enabled(true)), 10_000))
+            onView(withContentDescription("Alice can record entries")).perform(scrollTo(), click())
+            verifyDisplaysText("Let Alice record entries?")
+            clickText("Allow anyway")
+
+            verifyDisplaysText("Today and yesterday")
+            onView(withContentDescription("One day more")).perform(scrollTo(), click())
+            verifyDisplaysText("The last 3 days")
+        }
+    }
+
+    @Test
     fun shouldShowOnTheHabitScreenWhetherItIsShared() {
         component.preferences.sharingServerUrl = SERVER
         pin("Alice", "friendship-alice")
@@ -175,14 +203,40 @@ class FriendsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Who can see it?")
     }
 
+    /** A sharing server that only says what it can do, until [socket] is closed. */
+    private fun answerDiscovery(socket: ServerSocket) {
+        val body = """{"apiVersions":["v1"],"version":"test","features":["writes-v1"]}"""
+        while (true) {
+            try {
+                socket.accept().use { client ->
+                    val request = client.getInputStream().bufferedReader()
+                    while (!request.readLine().isNullOrEmpty()) Unit
+                    client.getOutputStream().write(
+                        (
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+                                "Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+                            ).toByteArray()
+                    )
+                }
+            } catch (e: IOException) {
+                if (socket.isClosed) return
+            }
+        }
+    }
+
     private fun shareHabit() = context.startActivity(
         ShareHabitActivity.intent(context, component.habitList.getByPosition(0))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     )
 
-    private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
+    private fun pin(
+        name: String,
+        friendshipId: String,
+        emojis: List<Int>? = null,
+        serverUrl: String = SERVER
+    ) = pins.put(
         FriendPin(
-            serverUrl = SERVER,
+            serverUrl = serverUrl,
             personId = name,
             x25519PublicKey = "x",
             ed25519PublicKey = "ed",

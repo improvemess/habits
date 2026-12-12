@@ -37,6 +37,7 @@ import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendsException
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.Share
+import org.isoron.uhabits.core.sharing.ShareWriter
 import org.isoron.uhabits.core.sharing.SharedHistory
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SharingServers
@@ -49,7 +50,8 @@ import org.isoron.uhabits.sharing.ui.margins
 /**
  * Shares one habit with friends in one step (#350): a switch per friend, the
  * history, one button. The share on the server and the grants are made while
- * a spinner shows, also if the screen is left.
+ * a spinner shows, also if the screen is left. A selected friend can also be
+ * allowed to record entries (#371).
  *
  * Opened with the habit's URI as data.
  */
@@ -59,7 +61,13 @@ class ShareHabitActivity : FriendsScreenActivity() {
         data object Loading : State()
         data object Form : State()
         data object Sharing : State()
-        data class Done(val reached: List<String>, val failed: List<Failure>, val skipped: List<String>) : State()
+        data class Done(
+            val reached: List<String>,
+            val failed: List<Failure>,
+            val skipped: List<String>,
+            /** Friends who got the habit, but could not be allowed to record entries. */
+            val readOnly: List<String>
+        ) : State()
     }
 
     private data class Failure(val friend: FriendPin, val reason: String)
@@ -74,6 +82,12 @@ class ShareHabitActivity : FriendsScreenActivity() {
     private val selected = mutableSetOf<String>()
     private var wholeHistory = false
 
+    /** How far back, per friendship id, the selected friends will be allowed to record. */
+    private val recording = mutableMapOf<String, Int>()
+
+    /** Whether the server can relay entries of friends; null while that is not known. */
+    private var writes: Boolean? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val found = intent.data?.let { component.habitList.getById(ContentUris.parseId(it)) }
@@ -87,6 +101,8 @@ class ShareHabitActivity : FriendsScreenActivity() {
         savedInstanceState?.let {
             selected.addAll(it.getStringArray(STATE_SELECTED).orEmpty())
             wholeHistory = it.getBoolean(STATE_HISTORY)
+            val days = it.getIntArray(STATE_RECORDING_DAYS) ?: IntArray(0)
+            it.getStringArray(STATE_RECORDING).orEmpty().zip(days.toList()).toMap(recording)
         }
     }
 
@@ -100,6 +116,8 @@ class ShareHabitActivity : FriendsScreenActivity() {
         super.onSaveInstanceState(outState)
         outState.putStringArray(STATE_SELECTED, selected.toTypedArray())
         outState.putBoolean(STATE_HISTORY, wholeHistory)
+        outState.putStringArray(STATE_RECORDING, recording.keys.toTypedArray())
+        outState.putIntArray(STATE_RECORDING_DAYS, recording.values.toIntArray())
     }
 
     private fun load() {
@@ -119,7 +137,20 @@ class ShareHabitActivity : FriendsScreenActivity() {
             }
             state = State.Form
             render()
+            // Afterwards, so that the screen does not wait for the server.
+            checkWrites()
         }
+    }
+
+    private suspend fun checkWrites() {
+        val server = server() ?: return
+        writes = try {
+            component.writeAccess.isSupported(server)
+        } catch (e: SharingApiException) {
+            // Without a connection the switches stay, but cannot be used.
+            if (e.isTemporary) null else false
+        }
+        if (state == State.Form) render()
     }
 
     /** The server the habit is or will be shared on. */
@@ -180,7 +211,7 @@ class ShareHabitActivity : FriendsScreenActivity() {
             )
         }
         body.add(ui.section(getString(R.string.share_who)))
-        val rows = friends.map { friendRow(it, it.serverUrl == server) }.toMutableList()
+        val rows = friends.map { friendEntry(it, it.serverUrl == server) }.toMutableList()
         rows.add(
             ui.row(
                 getString(R.string.share_add_friend_row),
@@ -216,13 +247,49 @@ class ShareHabitActivity : FriendsScreenActivity() {
                 )
             )
         }
-        body.add(ui.note(getString(R.string.share_note)))
+        body.add(ui.note(getString(if (writes == true) R.string.share_note_writes else R.string.share_note)))
         if (chosen().any { it.mcp }) {
             body.add(ui.banner(Tone.AI, getString(R.string.share_ai_title), getString(R.string.share_ai_text)))
         }
         val button = ui.button(getString(R.string.share_start)) { confirm() }
         button.isEnabled = chosen().isNotEmpty()
         screen(body, listOf(button))
+    }
+
+    /** The friend and, once selected, what they will be allowed to record. */
+    private fun friendEntry(friend: FriendPin, sameServer: Boolean): View {
+        val row = friendRow(friend, sameServer)
+        val id = friend.friendshipId.orEmpty()
+        if (writes == false || !sameServer || id in having || id !in selected) return row
+        val rows = recordingRows(
+            friendName(friend),
+            recording[id],
+            writes == true,
+            onSwitch = { _, on -> setRecording(friend, on) },
+            onDays = {
+                recording[id] = it
+                render()
+            }
+        )
+        return ui.column(row, *rows.toTypedArray())
+    }
+
+    private fun setRecording(friend: FriendPin, on: Boolean) {
+        val id = friend.friendshipId.orEmpty()
+        val allow = {
+            recording[id] = ShareWriter.DEFAULT_DAYS_BACK
+            render()
+        }
+        if (!on) {
+            recording.remove(id)
+            render()
+        } else if (friend.verified) {
+            allow()
+        } else {
+            // The switch stays off until the user has decided.
+            render()
+            confirmRecording(friend) { allow() }
+        }
     }
 
     private fun friendRow(friend: FriendPin, sameServer: Boolean): View {
@@ -282,6 +349,7 @@ class ShareHabitActivity : FriendsScreenActivity() {
         message = null
         render()
         val history = if (wholeHistory) SharedHistory.ALL else SharedHistory.FROM_TODAY
+        val allowed = recording.toMap()
         val preference = component.preferences.sharingServerUrl
         // Not the scope of the screen: leaving it must not stop half way.
         background.launch {
@@ -300,12 +368,21 @@ class ShareHabitActivity : FriendsScreenActivity() {
                 val reached = mutableListOf<String>()
                 val failed = mutableListOf<Failure>()
                 val skipped = mutableListOf<String>()
+                val readOnly = mutableListOf<String>()
                 for (friend in friends) {
                     try {
                         val sent = component.grantService.shareWithFriend(current, friend, current.keyRevision)
                         if (sent.skippedDevices > 0) skipped.add(friendName(friend))
                         reached.add(friendName(friend))
                         having = having + friend.friendshipId.orEmpty()
+                        allowed[friend.friendshipId.orEmpty()]?.let { days ->
+                            try {
+                                component.writeAccess.allow(current, friend, days)
+                            } catch (e: SharingApiException) {
+                                Log.w("ShareHabitActivity", "Allowing to record failed", e)
+                                readOnly.add(friendName(friend))
+                            }
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -316,7 +393,7 @@ class ShareHabitActivity : FriendsScreenActivity() {
                 habit.uuid?.let {
                     FriendsStatus(applicationContext).setAudience(it, having, having.isEmpty() && reached.isEmpty())
                 }
-                finished(State.Done(reached, failed, skipped))
+                finished(State.Done(reached, failed, skipped, readOnly))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -371,6 +448,16 @@ class ShareHabitActivity : FriendsScreenActivity() {
             )
             if (done.reached.isNotEmpty()) body.add(ui.paragraph(success))
         }
+        if (done.readOnly.isNotEmpty()) {
+            val names = joinNames(done.readOnly)
+            body.add(
+                ui.banner(
+                    Tone.DANGER,
+                    getString(R.string.write_not_allowed_title, names),
+                    getString(R.string.write_not_allowed_later)
+                )
+            )
+        }
         if (done.skipped.isNotEmpty()) {
             body.add(ui.note(getString(R.string.share_phone_skipped, joinNames(done.skipped)), center = true))
         }
@@ -390,6 +477,8 @@ class ShareHabitActivity : FriendsScreenActivity() {
         private const val EXTRA_FRIENDSHIP = "friendship"
         private const val STATE_SELECTED = "selected"
         private const val STATE_HISTORY = "history"
+        private const val STATE_RECORDING = "recording"
+        private const val STATE_RECORDING_DAYS = "recording-days"
 
         /** Lives as long as the process, so that a started sharing is finished. */
         private val background = MainScope()

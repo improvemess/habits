@@ -859,4 +859,19 @@
         <item quantity="one">Geteilt mit %1$s und %2$d weiterem</item>
         <item quantity="other">Geteilt mit %1$s und %2$d weiteren</item>
     </plurals>
+    <string name="share_note_writes">Notizen werden nie geteilt. Freunde können nur ansehen, außer du erlaubst ihnen, Einträge zu erfassen.</string>
+    <string name="write_can_record">Darf Einträge erfassen</string>
+    <string name="write_can_record_name">%1$s darf Einträge erfassen</string>
+    <string name="write_how_far">Wie weit zurück</string>
+    <string name="write_today_yesterday">Heute und gestern</string>
+    <string name="write_last_days">Die letzten %1$d Tage</string>
+    <string name="write_day_less">Einen Tag weniger</string>
+    <string name="write_day_more">Einen Tag mehr</string>
+    <string name="write_note">Deine eigenen Einträge haben immer Vorrang. Du siehst jeden Eintrag von Freunden und kannst ihn rückgängig machen.</string>
+    <string name="write_unchecked_title">Darf %1$s Einträge erfassen?</string>
+    <string name="write_unchecked_message">Ihr habt noch keine Emojis verglichen. Deshalb ist nicht sicher, dass das wirklich %1$s ist.</string>
+    <string name="write_allow_anyway">Trotzdem erlauben</string>
+    <string name="write_not_allowed_title">%1$s kann noch keine Einträge erfassen</string>
+    <string name="write_not_allowed_later">Schalte es unter „Wer diese Gewohnheit sieht“ ein.</string>
+    <string name="write_server_not_told_title">%1$s darf keine Einträge mehr erfassen</string>
 </resources>

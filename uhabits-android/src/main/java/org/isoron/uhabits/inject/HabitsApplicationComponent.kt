@@ -65,6 +65,7 @@ import org.isoron.uhabits.core.sharing.ShareWriterStore
 import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
+import org.isoron.uhabits.core.sharing.WriteAccess
 import org.isoron.uhabits.core.sharing.WritesApi
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import org.isoron.uhabits.core.tasks.TaskRunner
@@ -135,6 +136,7 @@ abstract class HabitsApplicationComponent(
     abstract val taskRunner: TaskRunner
     abstract val widgetPreferences: WidgetPreferences
     abstract val widgetUpdater: WidgetUpdater
+    abstract val writeAccess: WriteAccess
 
     val db: AndroidDatabase
         get() = providedDb
@@ -251,8 +253,11 @@ abstract class HabitsApplicationComponent(
         identity: IdentityService,
         api: FriendshipsApi,
         pins: FriendPinStore,
-        sas: SasStore
-    ): FriendConnections = FriendConnections(identity, api, pins, sas) { System.currentTimeMillis() }
+        sas: SasStore,
+        writers: ShareWriterStore
+    ): FriendConnections = FriendConnections(identity, api, pins, sas, writers::removeFriendship) {
+        System.currentTimeMillis()
+    }
 
     @AppScope
     @Provides
@@ -291,15 +296,33 @@ abstract class HabitsApplicationComponent(
         pins: FriendPinStore,
         deviceTokenStore: DeviceTokenStore,
         ownerIdentityStore: OwnerIdentityStore,
-        deviceIdentity: DeviceIdentity
+        deviceIdentity: DeviceIdentity,
+        writers: ShareWriterStore
     ): ShareAccess = ShareAccess(
         shareStore,
         sharingApi,
         grantService,
         pins,
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        writers,
         { System.currentTimeMillis() }
     ) { ShareSyncWork.scheduleSync(appContext) }
+
+    @AppScope
+    @Provides
+    open fun writeAccess(
+        writers: ShareWriterStore,
+        sharingApi: SharingApi,
+        writesApi: WritesApi,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity
+    ): WriteAccess = WriteAccess(
+        writers,
+        sharingApi,
+        writesApi,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity)
+    ) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

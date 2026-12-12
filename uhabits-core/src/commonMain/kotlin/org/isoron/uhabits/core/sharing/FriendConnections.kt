@@ -113,6 +113,8 @@ class FriendConnections(
     private val api: FriendshipsApi,
     private val pins: FriendPinStore,
     private val sas: SasStore,
+    /** Called once a friendship was removed here, e.g. to forget what the friend was allowed to do. */
+    private val onRemoved: (serverUrl: String, friendshipId: String) -> Unit = { _, _ -> },
     private val now: () -> Long
 ) {
     /** The name this person shows to friends, remembered between uses. */
@@ -664,6 +666,7 @@ class FriendConnections(
         }
         pins.remove(pin.serverUrl, pin.personId)
         sas.removeRequester(pin.serverUrl, pin.fingerprint)
+        friendshipId?.let { onRemoved(pin.serverUrl, it) }
     }
 
     /**
