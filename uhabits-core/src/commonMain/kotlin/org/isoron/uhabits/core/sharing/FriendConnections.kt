@@ -612,6 +612,7 @@ class FriendConnections(
         if (expectedFingerprint != null && expectedFingerprint != fingerprint) {
             throw FriendsException(FriendsError.FINGERPRINT_MISMATCH)
         }
+        val existing = pins.find(server, detail.personId)
         val pin = FriendPin(
             serverUrl = server,
             personId = detail.personId,
@@ -624,7 +625,8 @@ class FriendConnections(
             friendshipId = detail.friendshipId,
             verified = verified,
             mcp = mcp,
-            localName = pins.find(server, detail.personId)?.localName
+            localName = existing?.localName,
+            notifyEntries = existing?.notifyEntries ?: true
         )
         pins.put(pin)
         return pin
@@ -634,6 +636,11 @@ class FriendConnections(
     fun rename(pin: FriendPin, name: String) {
         val label = name.trim().take(MAX_NAME).takeIf { it.isNotEmpty() && it != pin.displayName }
         pins.put(pin.copy(localName = label))
+    }
+
+    /** Turns the notification about entries [pin] records on or off. */
+    fun setNotifyEntries(pin: FriendPin, notify: Boolean) {
+        pins.put(pin.copy(notifyEntries = notify))
     }
 
     /** Records whether the user says [pin] is an MCP server. */

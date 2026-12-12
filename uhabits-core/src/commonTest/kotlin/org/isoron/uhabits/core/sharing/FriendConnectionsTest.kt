@@ -519,6 +519,8 @@ class FriendConnectionsTest {
         friends.setMcp(pin, false)
         assertFalse(pins.find(server, "alice-id")!!.mcp)
         friends.setMcp(pin, true)
+        assertTrue(pin.notifyEntries)
+        friends.setNotifyEntries(pins.find(server, "alice-id")!!, false)
         val keys = alice.keys
         api.details["fs-1"] = FriendshipDetail(
             "fs-1",
@@ -527,6 +529,8 @@ class FriendConnectionsTest {
             "Alice",
             listOf(FriendDevice("alice-id", keys.x25519PublicKeyEncoded, keys.ed25519PublicKeyEncoded, "", null, true))
         )
-        assertTrue(friends.repin(pin, alice.fingerprint).mcp)
+        val repinned = friends.repin(pin, alice.fingerprint)
+        assertTrue(repinned.mcp)
+        assertFalse(repinned.notifyEntries)
     }
 }

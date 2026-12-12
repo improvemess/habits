@@ -110,7 +110,8 @@ class FriendActivity : FriendsScreenActivity() {
                 ) { rename(pin) },
                 ui.row(getString(compareTitle(pin)), label = getString(R.string.friends_check), tail = ui.chevron()) {
                     startActivity(CompareActivity.intent(this, server, personId))
-                }
+                },
+                notifyRow(pin, name)
             )
         )
         body.add(
@@ -124,6 +125,20 @@ class FriendActivity : FriendsScreenActivity() {
         body.add(remove)
         show(body = body, title = name)
         return true
+    }
+
+    /** "Tell me about entries" (#373). */
+    private fun notifyRow(pin: FriendPin, name: String): View {
+        val toggle = ui.switch(pin.notifyEntries, getString(R.string.write_notify_name, name)) {
+            component.friendConnections.setNotifyEntries(pin, it)
+            // The other rows hold the pin as well and would write the old choice back.
+            render()
+        }
+        return ui.row(
+            getString(R.string.write_notify),
+            sublabel = getString(R.string.write_notify_note, name),
+            tail = toggle
+        ) { toggle.toggle() }
     }
 
     private fun compareTitle(pin: FriendPin) =

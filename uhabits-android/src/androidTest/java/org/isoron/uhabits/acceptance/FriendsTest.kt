@@ -38,15 +38,20 @@ import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.hamcrest.CoreMatchers.allOf
+import org.hamcrest.CoreMatchers.startsWith
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getToday
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.core.events.HabitEvent
+import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendStore
+import org.isoron.uhabits.core.sharing.InboundWrite
 import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
@@ -58,6 +63,8 @@ import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.ShareHabitActivity
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +87,7 @@ class FriendsTest : BaseUserInterfaceTest() {
     fun removeFriendData() {
         store.findAll().forEach { store.delete(it.id) }
         pins.clear()
+        component.inboundWriteStore.clear()
         FriendsStatus(context).clear()
     }
 
@@ -217,6 +225,58 @@ class FriendsTest : BaseUserInterfaceTest() {
         clickText("Not shared")
         verifyDisplaysText("Who can see it?")
     }
+
+    @Test
+    fun shouldShowWhoRecordedAnEntryAndUndoIt() {
+        pin("Alice", "friendship-alice")
+        val habit = component.habitList.getByPosition(0)
+        habit.originalEntries.add(Entry(getToday(), Entry.YES_MANUAL))
+        habit.recompute()
+        record(habit)
+        context.startActivity(
+            IntentFactory().startShowHabitActivity(context, habit.id!!).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
+        verifyDisplaysText("Recorded by friends")
+        verifyDisplaysText("Today: done")
+        onView(withText(startsWith("Recorded by Alice, "))).check(matches(isDisplayed()))
+
+        clickText("Undo")
+
+        assertTrue(device.wait(Until.gone(By.text("Today: done")), 10_000))
+        assertEquals(Entry.UNKNOWN, habit.originalEntries.get(getToday()).value)
+    }
+
+    @Test
+    fun shouldTurnOffTheNotificationAboutEntriesOfAFriend() {
+        pin("Alice", "friendship-alice")
+        startActivity(FriendsActivity::class.java)
+        clickText("Alice")
+
+        onView(withContentDescription("Tell me about entries from Alice")).perform(scrollTo(), click())
+
+        assertFalse(pins.find(SERVER, "Alice")!!.notifyEntries)
+    }
+
+    private fun record(habit: Habit) = component.inboundWriteStore.insert(
+        InboundWrite(
+            requestId = "request-1",
+            shareId = "share-mine",
+            habitUuid = habit.uuid!!,
+            friendshipId = "friendship-alice",
+            senderIdentityId = "Alice",
+            date = getToday(),
+            prevValue = Entry.UNKNOWN,
+            prevTime = null,
+            newValue = Entry.YES_MANUAL,
+            newTime = null,
+            status = InboundWrite.Status.APPLIED,
+            reason = null,
+            createdAt = 0,
+            receivedAt = 0,
+            appliedAt = 0
+        )
+    )
 
     /** A sharing server that only says what it can do, until [socket] is closed. */
     private fun answerDiscovery(socket: ServerSocket) {

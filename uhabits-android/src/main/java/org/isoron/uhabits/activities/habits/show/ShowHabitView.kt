@@ -26,6 +26,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -39,6 +40,7 @@ import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitState
 import org.isoron.uhabits.databinding.ShowHabitBinding
+import org.isoron.uhabits.sharing.RecordedRow
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyToolbarInsets
@@ -61,6 +63,44 @@ class ShowHabitView(context: Context) : FrameLayout(context) {
         binding.sharingIcon.text = FontAwesome.SHARE
         binding.sharingIcon.typeface = InterfaceUtils.getFontAwesome(context)
         binding.sharingRow.setOnClickListener { onClick() }
+    }
+
+    /** The card "Recorded by friends" (#373); hidden without [rows]. */
+    fun setRecorded(rows: List<RecordedRow>, color: Int, onUndo: (String) -> Unit) {
+        binding.recordedCard.visibility = if (rows.isEmpty()) GONE else VISIBLE
+        binding.recordedTitle.setTextColor(color)
+        binding.recordedList.removeAllViews()
+        val dp = resources.displayMetrics.density
+        for (entry in rows) {
+            val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(
+                TextView(context).apply {
+                    text = entry.value
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                }
+            )
+            texts.addView(
+                TextView(context).apply {
+                    text = entry.label
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                }
+            )
+            val undo = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                setText(R.string.undo)
+                isAllCaps = false
+                setTextColor(color)
+                contentDescription = context.getString(R.string.recorded_undo_description, entry.value)
+                setOnClickListener { onUndo(entry.requestId) }
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (56 * dp).toInt()
+            }
+            row.addView(texts, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(undo, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            binding.recordedList.addView(row)
+        }
     }
 
     fun setState(data: ShowHabitState) {

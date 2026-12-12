@@ -19,6 +19,7 @@
 package org.isoron.uhabits.sharing
 
 import android.app.TimePickerDialog
+import android.content.Context
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -50,7 +51,7 @@ import java.util.Date
 import java.util.TimeZone
 
 /** A day of a friend's habit as text: "Today", "Yesterday" or the date. */
-fun FriendsScreenActivity.friendDay(date: LocalDate): String = when (date) {
+fun Context.friendDay(date: LocalDate): String = when (date) {
     getToday() -> getString(R.string.today)
     getToday().minus(1) -> getString(R.string.yesterday)
     else -> shortDate(date)

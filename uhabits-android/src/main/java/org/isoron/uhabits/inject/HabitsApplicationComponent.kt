@@ -93,6 +93,7 @@ import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
+import org.isoron.uhabits.sharing.WriteNotifications
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.sharing.schedulePeriodicWriteInbox
@@ -137,6 +138,7 @@ abstract class HabitsApplicationComponent(
     abstract val shareAccess: ShareAccess
     abstract val shareStore: ShareStore
     abstract val shareWriterStore: ShareWriterStore
+    abstract val friendPinStore: FriendPinStore
     abstract val inboundWriteStore: InboundWriteStore
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
@@ -318,7 +320,8 @@ abstract class HabitsApplicationComponent(
         habitList: HabitList,
         commandRunner: CommandRunner,
         notificationTray: NotificationTray,
-        shareSyncer: ShareSyncer
+        shareSyncer: ShareSyncer,
+        pendingIntentFactory: PendingIntentFactory
     ): WriteInbox = WriteInbox(
         identity,
         friendships,
@@ -331,7 +334,8 @@ abstract class HabitsApplicationComponent(
         habitList,
         commandRunner,
         ExternalEntryWriter(habitList, commandRunner, notificationTray),
-        publish = { shareSyncer.sync() }
+        publish = { shareSyncer.sync() },
+        onApplied = { WriteNotifications.applied(appContext, pins, habitList, pendingIntentFactory, it) }
     ) { System.currentTimeMillis() }
 
     @AppScope

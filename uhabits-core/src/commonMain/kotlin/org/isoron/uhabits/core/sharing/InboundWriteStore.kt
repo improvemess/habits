@@ -134,6 +134,10 @@ class InboundWriteStore(private val db: Database) {
             bindLong(2, date.unixTime)
         }
 
+    /** All requests for a habit, the oldest first. */
+    fun findByHabit(habitUuid: String): List<InboundWrite> =
+        query("WHERE habit_uuid = ?") { bindText(1, habitUuid) }
+
     /** The whole history, the oldest first. */
     fun findAll(): List<InboundWrite> = query("") {}
 
