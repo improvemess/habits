@@ -21,8 +21,6 @@ package org.isoron.uhabits.sharing
 import android.content.ContentUris
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
@@ -32,8 +30,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +41,10 @@ import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.core.models.Habit
-import org.isoron.uhabits.core.sharing.InviteLink
+import org.isoron.uhabits.core.sharing.FriendCrypto
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.FriendsException
+import org.isoron.uhabits.core.sharing.KeyRenewal
 import org.isoron.uhabits.core.sharing.Reader
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.Share
@@ -57,13 +56,10 @@ import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.currentTheme
 import org.isoron.uhabits.utils.setupToolbar
-import java.text.DateFormat
-import java.time.Instant
-import java.util.Date
 
 /**
- * Shares one habit with friends (#34): choose the history, share, invite
- * friends with a link or QR code, see and remove them, stop sharing.
+ * Shares one habit with friends (#34): choose the history, share, give the key
+ * to friends (also an MCP server, #330), see and remove them, stop sharing.
  *
  * Opened from the habit screen with the habit's URI as data.
  */
@@ -100,7 +96,7 @@ class ShareHabitActivity : AppCompatActivity() {
             theme = appTheme
         )
         accentColor = appTheme.color(habit.color).toInt()
-        listOf(binding.shareButton, binding.inviteButton, binding.sendLinkButton, binding.stopButton)
+        listOf(binding.shareButton, binding.friendButton, binding.mcpButton, binding.stopButton)
             .forEach { colorButton(it) }
         val radioTint = ColorStateList.valueOf(accentColor)
         binding.historyToday.buttonTintList = radioTint
@@ -111,7 +107,8 @@ class ShareHabitActivity : AppCompatActivity() {
         val server = component.preferences.sharingServerUrl
         binding.newShareServer.text = getString(R.string.share_server, sharingHost(server))
         binding.shareButton.setOnClickListener { onShare(server) }
-        binding.inviteButton.setOnClickListener { onInvite() }
+        binding.friendButton.setOnClickListener { onShareWithFriend() }
+        binding.mcpButton.setOnClickListener { onShareWithMcp() }
         binding.stopButton.setOnClickListener { onStopSharing() }
 
         share = service.sharesOf(habit).firstOrNull()
@@ -157,23 +154,53 @@ class ShareHabitActivity : AppCompatActivity() {
         }
     }
 
-    private fun onInvite() {
+    private fun onShareWithFriend() = pickFriend(mcpOnly = false)
+
+    /** Like [onShareWithFriend], but only offers the friends the user marked as MCP server (#330). */
+    private fun onShareWithMcp() = pickFriend(mcpOnly = true)
+
+    /** Seals the share key to a friend's device and uploads it (#326). */
+    private fun pickFriend(mcpOnly: Boolean) {
         val current = share ?: return
-        busy(current.serverUrl) { showInvite(service.createInvite(current)) }
+        val component = (application as HabitsApplication).component
+        val server = FriendCrypto.canonicalServerUrl(current.serverUrl)
+        val friends = component.friendConnections.pins().filter {
+            it.state == FriendPin.State.PINNED && it.friendshipId != null && it.serverUrl == server && (it.mcp || !mcpOnly)
+        }
+        val title = if (mcpOnly) R.string.share_with_mcp else R.string.share_with_friend
+        if (friends.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(if (mcpOnly) R.string.share_mcp_none else R.string.share_friend_none)
+                .setPositiveButton(R.string.friend_connections) { _, _ ->
+                    startActivity(Intent(this, FriendConnectionsActivity::class.java))
+                }
+                .setNegativeButton(R.string.no, null)
+                .show()
+            return
+        }
+        val names = friends.map { it.displayName?.takeIf { name -> name.isNotBlank() } ?: getString(R.string.fc_unnamed) }
+        AlertDialog.Builder(this)
+            .setTitle(if (mcpOnly) R.string.share_mcp_pick_title else R.string.share_friend_pick_title)
+            .setItems(names.toTypedArray()) { _, index -> confirmShareWithFriend(current, friends[index], names[index]) }
+            .setNegativeButton(R.string.no, null)
+            .show()
     }
 
-    private fun showInvite(link: InviteLink) {
-        binding.invitePanel.visibility = View.VISIBLE
-        binding.inviteQr.setImageBitmap(qrCode(link.url))
-        binding.inviteLink.text = link.url
-        binding.inviteHint.text = getString(R.string.share_invite_hint, formatDate(link.expiresAt))
-        binding.sendLinkButton.setOnClickListener {
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, getString(R.string.share_invite_message, habit.name, link.url))
+    private fun confirmShareWithFriend(current: Share, friend: FriendPin, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_friend_confirm_title, name))
+            .setMessage(R.string.share_friend_confirm)
+            .setPositiveButton(R.string.share_friend_confirm_button) { _, _ ->
+                busy(current.serverUrl) {
+                    val sent = (application as HabitsApplication).component.grantService.shareWithFriend(current, friend, current.keyRevision)
+                    var message = getString(R.string.share_friend_done, name, sent.grants.size)
+                    if (sent.skippedDevices > 0) message += "\n" + getString(R.string.share_friend_skipped, sent.skippedDevices)
+                    showStatus(message)
+                }
             }
-            startActivity(Intent.createChooser(send, getString(R.string.share_send_link)))
-        }
+            .setNegativeButton(R.string.no, null)
+            .show()
     }
 
     private fun loadFriends(current: Share) {
@@ -203,22 +230,65 @@ class ShareHabitActivity : AppCompatActivity() {
                 MaterialButton(this, null, R.attr.borderlessButtonStyle).apply {
                     colorButton(this)
                     text = getString(R.string.share_remove_friend)
-                    setOnClickListener {
-                        AlertDialog.Builder(this@ShareHabitActivity)
-                            .setTitle(getString(R.string.share_remove_friend_title, name))
-                            .setPositiveButton(R.string.share_remove_friend) { _, _ ->
-                                busy(current.serverUrl) {
-                                    service.removeReader(current, reader.readerId)
-                                    showFriends(current, service.readers(current))
-                                }
-                            }
-                            .setNegativeButton(R.string.no, null)
-                            .show()
-                    }
+                    setOnClickListener { confirmRevoke(current, reader, name) }
                 }
             )
             list.addView(row)
         }
+    }
+
+    /**
+     * Two ways to take access away (#328): *Revoke access* stops new data and is quick; *Revoke and renew key*
+     * also moves the share to a new key, which is the only way to really exclude somebody. Both say what stays with the friend.
+     */
+    private fun confirmRevoke(current: Share, reader: Reader, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_revoke_title, name))
+            .setMessage(getString(R.string.share_revoke_message, name))
+            .setPositiveButton(R.string.share_revoke) { _, _ -> revoke(current, reader, renewKey = false) }
+            .setNeutralButton(R.string.share_revoke_renew) { _, _ -> confirmRenew(current, reader, name) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun confirmRenew(current: Share, reader: Reader, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.share_renew_title, name))
+            .setMessage(getString(R.string.share_renew_message, name))
+            .setPositiveButton(R.string.share_revoke_renew) { _, _ -> revoke(current, reader, renewKey = true) }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun revoke(current: Share, reader: Reader, renewKey: Boolean) {
+        val component = (application as HabitsApplication).component
+        busy(current.serverUrl) {
+            val friendshipId = reader.friendshipId
+            if (friendshipId != null) {
+                component.shareAccess.revokeFriend(current, friendshipId)
+            } else {
+                service.removeReader(current, reader.readerId)
+            }
+            var message = getString(R.string.share_revoked)
+            if (renewKey) {
+                // Everybody who is left is found on the server after the revocation.
+                val renewal = component.shareAccess.renewKey(habit, current)
+                share = service.sharesOf(habit).firstOrNull()
+                message = renewalMessage(renewal)
+            }
+            showFriends(share ?: current, service.readers(current))
+            showStatus(message)
+        }
+    }
+
+    private fun renewalMessage(renewal: KeyRenewal): String {
+        val lines = mutableListOf(getString(R.string.share_renewed, renewal.keyRevision, renewal.regranted.size))
+        if (renewal.failed.isNotEmpty()) {
+            val names = renewal.failed.joinToString { it.name ?: getString(R.string.fc_unnamed) }
+            lines.add(getString(R.string.share_renew_failed, names))
+        }
+        if (renewal.linkReadersLeft > 0) lines.add(getString(R.string.share_renew_link_readers, renewal.linkReadersLeft))
+        return lines.joinToString("\n")
     }
 
     /** Text and ripple in the habit color, like the toolbar (#96). */
@@ -235,7 +305,6 @@ class ShareHabitActivity : AppCompatActivity() {
             .setPositiveButton(R.string.share_stop) { _, _ ->
                 service.stopSharing(current)
                 share = null
-                binding.invitePanel.visibility = View.GONE
                 render()
             }
             .setNegativeButton(R.string.no, null)
@@ -251,7 +320,13 @@ class ShareHabitActivity : AppCompatActivity() {
                 block()
             } catch (e: SharingApiException) {
                 Log.w("ShareHabitActivity", "Sharing request failed", e)
-                showStatus(sharingErrorMessage(e, server))
+                showStatus(friendsErrorMessage(e.friendsError) ?: sharingErrorMessage(e, server))
+            } catch (e: FriendsException) {
+                showStatus(friendsErrorMessage(e.error) ?: e.message ?: e.error.code)
+            } catch (e: IllegalArgumentException) {
+                // E.g. the friend lives on another server than the share.
+                Log.w("ShareHabitActivity", "Cannot share with this friend", e)
+                showStatus(getString(R.string.share_friend_other_server))
             } finally {
                 binding.progress.visibility = View.GONE
             }
@@ -261,19 +336,6 @@ class ShareHabitActivity : AppCompatActivity() {
     private fun showStatus(message: String) {
         binding.status.text = message
         binding.status.visibility = View.VISIBLE
-    }
-
-    private fun formatDate(iso: String): String = try {
-        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(Instant.parse(iso)))
-    } catch (e: Exception) {
-        iso
-    }
-
-    private fun qrCode(text: String): Bitmap {
-        val size = 512
-        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size)
-        val pixels = IntArray(size * size) { i -> if (matrix[i % size, i / size]) Color.BLACK else Color.WHITE }
-        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
 
     companion object {

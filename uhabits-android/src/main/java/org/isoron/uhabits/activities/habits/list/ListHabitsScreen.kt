@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.BridgedUnit
 import org.isoron.uhabits.core.models.CheatDayNotices
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
@@ -133,11 +134,24 @@ class ListHabitsScreen(
 
     val activity = (context as AppCompatActivity)
     private var cheatDayNotice: AlertDialog? = null
+    private val listSwitcher by lazy {
+        HabitListSwitcher(activity, allHabits, preferences) { onListChanged() }
+    }
+
+    /** Applies the selected list to the filter and the title and reloads the habits. */
+    fun onListChanged() {
+        val list = listSwitcher.current()
+        adapter.filter?.let { adapter.setFilter(it.copy(listId = list?.id)) }
+        activity.supportActionBar?.title = (list?.name ?: activity.getString(R.string.main_activity_title)) + " ▾"
+        refresh()
+    }
 
     fun onAttached() {
         commandRunner.addListener(this)
         midnightTimer.addListener(this)
         rootView.value.onLoadedDaysChanged = { refresh() }
+        rootView.value.tbar.setOnClickListener { listSwitcher.show() }
+        onListChanged()
     }
 
     fun onDetached() {
@@ -323,6 +337,9 @@ class ListHabitsScreen(
             SharedPreferencesDeviceIdStorage.FILE_NAME,
             SharedPreferencesDeviceTokenStore.FILE_NAME
         ).forEach { activity.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
+        // The device identity for link-less sharing (its keys; habits-server lets the identity expire).
+        (activity.applicationContext as? HabitsApplication)?.component?.identityService?.deleteIdentity()
+        (activity.applicationContext as? HabitsApplication)?.component?.friendConnections?.clear()
         // Reminder alarms of deleted habits are ignored by ReminderReceiver; remove shown notifications.
         activity.getSystemService(NotificationManager::class.java)?.cancelAll()
         (activity.applicationContext as? HabitsApplication)?.component?.widgetUpdater?.updateWidgets()
@@ -359,6 +376,12 @@ class ListHabitsScreen(
             .show()
     }
 
+    override fun showMoveToListDialog(
+        lists: List<HabitCollection>,
+        current: Long?,
+        onPicked: (listId: Long?, newName: String?) -> Unit
+    ) = listSwitcher.showMove(lists, current, onPicked)
+
     override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
         val fm = (context as AppCompatActivity).supportFragmentManager
         val dialog = CategoryDialog()
@@ -389,7 +412,9 @@ class ListHabitsScreen(
         timeOfDay: Int?,
         isDuration: Boolean,
         isTimeOfDay: Boolean,
+        unit: String,
         amounts: List<Amount>,
+        timerHabitId: Long?,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
@@ -401,8 +426,10 @@ class ListHabitsScreen(
             putInt("timeOfDay", timeOfDay ?: -1)
             putBoolean("isDuration", isDuration)
             putBoolean("isTimeOfDay", isTimeOfDay)
+            putString("unit", unit)
             putIntArray("amountValues", amounts.map { it.value }.toIntArray())
             putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
+            putLong("timerHabitId", timerHabitId ?: -1)
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")

@@ -106,6 +106,11 @@ class ListHabitsSelectionMenu(
                 return true
             }
 
+            R.id.action_move_to_list -> {
+                behavior.onChooseListToMoveTo()
+                return true
+            }
+
             R.id.action_categorize -> {
                 behavior.onChangeCategory()
                 return true

@@ -31,8 +31,9 @@ import org.isoron.uhabits.core.database.EntryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.CheatDayChange
-import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.CheatDayOverrides
+import org.isoron.uhabits.core.models.CheatDayPeriod
+import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
 import org.isoron.uhabits.core.models.Frequency
@@ -42,6 +43,7 @@ import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.PeriodUnit
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeeklyPlan
@@ -68,9 +70,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
     private val pauseEnd = LocalDate(9004)
     private val cheatDayOverrides = CheatDayOverrides(
         listOf(
-            CheatDayChange(LocalDate(9100), CheatDayLevel.STRICT.id),
+            CheatDayChange(LocalDate(9100), CustomCheatDays(0, CheatDayPeriod.WEEK).id),
             CheatDayChange(LocalDate(9200), CheatDayOverrides.FOLLOW_GLOBAL_ID),
-            CheatDayChange(LocalDate(9300), CheatDayLevel.RELAXED.id)
+            CheatDayChange(LocalDate(9300), CustomCheatDays(3, CheatDayPeriod.MONTH).id)
         )
     )
 
@@ -118,15 +120,18 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         val weekdays = habitList.getByUUID("uuid-weekdays")!!
         assertEquals(DueDays(listOf(DueDaysChange(created, 42))), weekdays.dueDays)
         assertEquals(StreakUnit.DAYS, weekdays.streakUnit)
-        assertFalse(weekdays.showStreak)
+        assertEquals(StreakDisplay.NONE, weekdays.streakDisplay)
         assertFalse(weekdays.hasStreak)
-        assertTrue(duration.showStreak)
+        assertEquals(StreakDisplay.DEFAULT, duration.streakDisplay)
+        assertEquals(StreakDisplay.SCORE, interval.streakDisplay)
+        assertFalse(interval.hasStreak)
+        assertEquals(StreakDisplay.STREAK, timeOfDay.streakDisplay)
 
         // The cheat day level of a habit comes back with its history, all other habits follow the global level (see #228)
         assertEquals(cheatDayOverrides, duration.cheatDayOverrides)
-        assertEquals(CheatDayLevel.STRICT, duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
+        assertEquals(CustomCheatDays(0, CheatDayPeriod.WEEK), duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
         assertNull(duration.cheatDayOverrides.overrideOn(LocalDate(9250)))
-        assertEquals(CheatDayLevel.RELAXED, duration.cheatDayOverrides.current)
+        assertEquals(CustomCheatDays(3, CheatDayPeriod.MONTH), duration.cheatDayOverrides.current)
         assertEquals(CheatDayOverrides(), weekdays.cheatDayOverrides)
         assertEquals(CheatDayOverrides(), habitList.getByUUID("uuid-plain")!!.cheatDayOverrides)
 
@@ -252,6 +257,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             HabitData(
                 name = "Get up",
                 uuid = "uuid-time",
+                showStreak = StreakDisplay.STREAK.id,
                 type = HabitType.TIME_OF_DAY.value,
                 targetType = NumericalHabitType.AT_MOST.value,
                 targetValue = 420.0,
@@ -282,6 +288,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             HabitData(
                 name = "Water plants",
                 uuid = "uuid-interval",
+                showStreak = StreakDisplay.SCORE.id,
                 freqNum = 1,
                 freqDen = 3,
                 freqUnit = PeriodUnit.DAY.id,
@@ -294,7 +301,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 name = "Gym",
                 uuid = "uuid-weekdays",
                 dueDays = DueDays(listOf(DueDaysChange(created, 42))).encode(),
-                showStreak = 0,
+                showStreak = StreakDisplay.NONE.id,
                 streakUnit = StreakUnit.DAYS.id,
                 position = 4
             )

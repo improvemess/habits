@@ -72,6 +72,11 @@
         <item name="android:colorBackground">@color/color_background</item>
         <item name="android:textColorAlertDialogListItem">@color/grey_800</item>
         <item name="singleLineTitle">false</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.App.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.App.MediumComponent</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.App.Dialog.Alert</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
+        <item name="dialogTheme">@style/ThemeOverlay.App.Dialog</item>
         <item name="dialogFormLabelColor">@color/white</item>
     </style>
 
@@ -124,10 +129,13 @@
         <item name="widgetShadowAlpha">0.25</item>
         <item name="windowActionModeOverlay">true</item>
         <item name="windowBackgroundColor">@color/grey_900</item>
-        <item name="buttonBarNegativeButtonStyle">@style/DialogButtonStyle</item>
-        <item name="buttonBarPositiveButtonStyle">@style/DialogButtonStyle</item>
         <item name="android:textColorAlertDialogListItem">@color/grey_100</item>
         <item name="singleLineTitle">false</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.App.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.App.MediumComponent</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.App.Dialog.Alert</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
+        <item name="dialogTheme">@style/ThemeOverlay.App.Dialog</item>
         <item name="dialogFormLabelColor">@color/grey_800</item>
     </style>
 
@@ -156,7 +164,8 @@
         <item name="dialogFormLabelColor">@color/grey_800</item>
     </style>
 
-    <style name="BaseDialog" parent="Theme.AppCompat.Light.Dialog">
+    <style name="BaseDialog" parent="Theme.MaterialComponents.Light.Dialog">
+        <item name="colorAccent">@color/blue_800</item>
         <item name="contrast0">@color/white</item>
         <item name="contrast20">@color/grey_300</item>
         <item name="contrast40">@color/grey_350</item>
@@ -165,9 +174,18 @@
         <item name="contrast100">@color/grey_800</item>
         <item name="palette">@array/lightPalette</item>
         <item name="dialogFormLabelColor">@color/white</item>
+        <item name="android:windowBackground">@drawable/checkmark_dialog_bg</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.App.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.App.MediumComponent</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButtonStyle</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+        <item name="editorCard">#FFFFFF</item>
+        <item name="editorMuted">#5C657B</item>
     </style>
 
-    <style name="BaseDialogDark" parent="Theme.AppCompat.Dialog">
+    <style name="BaseDialogDark" parent="Theme.MaterialComponents.Dialog">
+        <item name="colorAccent">@color/blue_300</item>
         <item name="contrast0">@color/grey_900</item>
         <item name="contrast20">@color/grey_800</item>
         <item name="contrast40">@color/grey_750</item>
@@ -176,6 +194,14 @@
         <item name="contrast100">@color/grey_100</item>
         <item name="palette">@array/darkPalette</item>
         <item name="dialogFormLabelColor">@color/grey_800</item>
+        <item name="android:windowBackground">@drawable/checkmark_dialog_bg</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.App.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.App.MediumComponent</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButtonStyle</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+        <item name="editorCard">#212121</item>
+        <item name="editorMuted">#B0B6C3</item>
     </style>
 
     <style name="PreferenceThemeOverlay.v14.Material.PureBlack">
@@ -194,9 +220,49 @@
         <item name="widgetShadowAlpha">0</item>
     </style>
 
+
+
+    <!-- One look for all dialogs (#307), taken from the frequency sheet: rounded surface in the
+         editor card color, slightly rounded buttons, a filled positive button and borderless
+         others. Set through the theme so every dialog gets it without per-dialog overrides. -->
+    <style name="ShapeAppearance.App.SmallComponent" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="ShapeAppearance.App.MediumComponent" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
     <style name="DialogButtonStyle" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
         <item name="android:textSize">@dimen/regularTextSize</item>
-        <item name="android:textColor">@color/grey_100</item>
+        <item name="android:textColor">?attr/contrast100</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.App.SmallComponent</item>
+    </style>
+
+    <style name="DialogPositiveButtonStyle" parent="Widget.MaterialComponents.Button">
+        <item name="android:textSize">@dimen/regularTextSize</item>
+        <item name="android:textColor">?attr/contrast0</item>
+        <item name="backgroundTint">?attr/colorAccent</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.App.SmallComponent</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Dialog.Alert" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/checkmark_dialog_bg</item>
+        <item name="colorSurface">?attr/editorCard</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+    </style>
+
+    <style name="ThemeOverlay.App.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">?attr/editorCard</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog">
+        <item name="android:windowBackground">@drawable/checkmark_dialog_bg</item>
     </style>
 
     <style name="SmallSpinner">
@@ -551,7 +617,7 @@
     </style>
 
     <!-- Same problem for dialog buttons: they use colorPrimary, which is near black in dark themes. -->
-    <style name="PauseDialogDark" parent="@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+    <style name="PauseDialogDark" parent="@style/ThemeOverlay.App.MaterialAlertDialog">
         <item name="colorPrimary">#E0E0E0</item>
         <item name="colorOnPrimary">#121212</item>
     </style>
@@ -561,15 +627,6 @@
          near black. -->
     <style name="ShareTextButton" parent="@style/Widget.MaterialComponents.Button.TextButton">
         <item name="android:textSize">@dimen/regularTextSize</item>
-    </style>
-
-    <!-- Invite dialog (#96): borderless buttons in the app's accent color, light and dark. -->
-    <style name="AcceptInviteDialog" parent="@style/Theme.AppCompat.Light.Dialog.Alert">
-        <item name="colorAccent">@color/blue_800</item>
-    </style>
-
-    <style name="AcceptInviteDialogDark" parent="@style/Theme.AppCompat.Dialog.Alert">
-        <item name="colorAccent">@color/blue_300</item>
     </style>
 
 </resources>

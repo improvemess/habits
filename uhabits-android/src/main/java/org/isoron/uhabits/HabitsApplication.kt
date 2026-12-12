@@ -112,7 +112,9 @@ class HabitsApplication : Application() {
         if (!isTestMode()) {
             ShareSyncWork.scheduleHeartbeat(this)
             if (component.shareStore.sharesWithPending().isNotEmpty()) ShareSyncWork.scheduleSync(this)
-            if (component.friendsService.friendShares().isNotEmpty()) ShareSyncWork.scheduleFriendsSync(this)
+            if (component.friendsService.friendShares().isNotEmpty() || component.grantInbox.servers().isNotEmpty()) {
+                ShareSyncWork.scheduleFriendsSync(this)
+            }
             if (habitList.any { it.healthConnectDataType != null }) HealthConnectSyncWork.schedulePeriodicSync(this)
         }
 

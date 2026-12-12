@@ -91,6 +91,7 @@ class LoopDBImporter(
         }
 
         importCategoryList(db)
+        importCollectionList(db)
         val habitDataList = loadHabits(db)
         for (habitData in habitDataList) {
             var habit = habitList.getByUUID(habitData.uuid)
@@ -127,6 +128,7 @@ class LoopDBImporter(
             }
             importPauses(db, habitData.id, habit)
             importCategories(db, habitData.id, habit)
+            importCollection(db, habitData.id, habit)
             habit.recompute()
         }
         habitList.resort()
@@ -203,6 +205,29 @@ class LoopDBImporter(
         habitList.update(listOf(habit))
     }
 
+    /** Creates the lists of the backup that do not exist yet, so that empty lists survive too. */
+    private fun importCollectionList(db: Database) {
+        db.query("SELECT name FROM habit_lists ORDER BY position, id") { stmt ->
+            habitList.collections.getOrCreate(stmt.getText(0))
+        }
+    }
+
+    /**
+     * Puts [habit] in the list of the backup. Lists are matched by name and created when they
+     * do not exist yet. Backups from before lists existed have none; their habits are filed in
+     * the list the migration of the backup file puts them in, which is the default one.
+     */
+    private fun importCollection(db: Database, backupHabitId: Long?, habit: Habit) {
+        if (backupHabitId == null) return
+        val name = db.querySingle(
+            "SELECT l.name FROM Habits h JOIN habit_lists l ON l.id = h.list_id WHERE h.id = ?",
+            backupHabitId.toString()
+        ) { it.getText(0) }
+        val collection = name?.let { habitList.collections.getOrCreate(it) } ?: return
+        habit.listId = collection.id!!
+        habitList.update(listOf(habit))
+    }
+
     /**
      * Takes over the owner identity of the backup, so that restoring a backup
      * on a new device keeps the same owner. Backups without an identity (older
@@ -242,7 +267,7 @@ class LoopDBImporter(
      */
     private fun importShares(db: Database) {
         db.query(
-            "SELECT share_id, habit_uuid, server_url, share_key, history_start, ended, created_at FROM Shares"
+            "SELECT share_id, habit_uuid, server_url, share_key, history_start, ended, created_at, key_revision FROM Shares"
         ) { stmt ->
             val shareId = stmt.getTextOrNull(0) ?: return@query
             val habitUuid = stmt.getTextOrNull(1) ?: return@query
@@ -251,8 +276,17 @@ class LoopDBImporter(
             val historyStart = stmt.getLongOrNull(4) ?: return@query
             val ended = stmt.getIntOrNull(5) ?: 0
             val createdAt = stmt.getLongOrNull(6) ?: return@query
+            val keyRevision = stmt.getIntOrNull(7) ?: 1
             if (shareStore.findByShareId(shareId) != null) return@query
-            val share = shareStore.insert(shareId, habitUuid, serverUrl, key, LocalDate.fromUnixTime(historyStart), createdAt)
+            val share = shareStore.insert(
+                shareId,
+                habitUuid,
+                serverUrl,
+                key,
+                LocalDate.fromUnixTime(historyStart),
+                createdAt,
+                keyRevision
+            )
             if (ended != 0) shareStore.markEnded(share.id)
         }
     }

@@ -107,6 +107,17 @@ class LoopDBImporterOwnerIdentityTest : BaseUnitTest() {
     }
 
     @Test
+    fun testBackupKeepsTheKeyRevisionOfAShare() = runTest {
+        initStores()
+        val key = ShareKey.generate()
+        importBackup { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            ShareStore(db).insert("s1", "h1", "https://a", key, LocalDate(2026, 11, 24), 42, keyRevision = 3)
+        }
+        assertEquals(3, shareStore.findByShareId("s1")?.keyRevision)
+    }
+
+    @Test
     fun testBackupWithEndedShareIsImportedAsEnded() = runTest {
         initStores()
         importBackup { db ->

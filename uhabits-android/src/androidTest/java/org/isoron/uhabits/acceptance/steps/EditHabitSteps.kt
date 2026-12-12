@@ -90,8 +90,8 @@ object EditHabitSteps {
         }
     }
 
-    /** Flips the "Show streak" option of the editor (see #227). */
-    fun toggleShowStreak() {
+    /** Opens the "Show streak" choice of the editor: streak, score or neither (see #227, #272). */
+    fun openShowStreakPicker() {
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())

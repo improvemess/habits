@@ -31,32 +31,16 @@ import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 
-/** Result of [FriendsService.accept]. */
-sealed class AcceptResult {
-    data class Accepted(val friendShare: FriendShare) : AcceptResult()
-    object InvalidLink : AcceptResult()
-
-    /** `http` link in a release build. */
-    object InsecureServer : AcceptResult()
-
-    /** No usable answer; [error] says why (DNS, TLS, timeout, ...). */
-    data class Unreachable(val error: SharingApiException) : AcceptResult()
-    object Incompatible : AcceptResult()
-
-    /** Already redeemed, expired, or the share has ended. */
-    object InviteGone : AcceptResult()
-}
-
 /**
- * The friend's side of sharing: accept invites, keep followed habits up to
- * date, stop following. Followed habits are read-only by construction: they
+ * The friend's side of sharing: keep followed habits up to date, stop
+ * following. New habits arrive as grants, see [GrantInbox]. Followed habits
+ * are read-only by construction: they
  * live in [FriendStore], never in the own habit list, and no command can
  * change them.
  */
 class FriendsService(
     private val store: FriendStore,
     private val api: SharingApi,
-    private val now: () -> Long,
     logging: Logging
 ) {
     enum class Result { DONE, RETRY }
@@ -65,37 +49,11 @@ class FriendsService(
 
     fun friendShares(): List<FriendShare> = store.findAll()
 
-    /**
-     * Redeems the invite in [link] and fetches the habit. [displayName] is
-     * what the owner sees in their list of friends.
-     */
-    suspend fun accept(link: String, displayName: String?, allowInsecure: Boolean = false): AcceptResult {
-        val invite = InviteLinks.parse(link) ?: return AcceptResult.InvalidLink
-        val serverUrl = SharingServers.normalize(invite.serverUrl, allowInsecure) ?: return AcceptResult.InsecureServer
-        try {
-            if ("v1" !in api.discover(serverUrl).apiVersions) return AcceptResult.Incompatible
-        } catch (e: SharingApiException) {
-            return if (e.isTemporary) AcceptResult.Unreachable(e) else AcceptResult.Incompatible
-        }
-        val redemption = try {
-            api.redeemInvite(serverUrl, invite.code, displayName?.trim()?.takeIf { it.isNotEmpty() })
-        } catch (e: SharingApiException) {
-            return when {
-                e.isTemporary -> AcceptResult.Unreachable(e)
-                e.status == 404 || e.status == 410 -> AcceptResult.InviteGone
-                else -> AcceptResult.Incompatible
-            }
-        }
-        val friendShare = store.insert(serverUrl, redemption, invite.key, now())
-        syncOne(friendShare)
-        return AcceptResult.Accepted(store.findById(friendShare.id)!!)
-    }
-
     /** Fetches what changed for every followed habit. One unreachable server does not stop the others. */
     suspend fun sync(): Result {
         var result = Result.DONE
         for (friendShare in store.findAll()) {
-            if (friendShare.status == FriendShare.Status.REMOVED) continue
+            if (friendShare.status == FriendShare.Status.REMOVED || friendShare.status == FriendShare.Status.STALE) continue
             if (!syncOne(friendShare)) result = Result.RETRY
         }
         return result
@@ -111,6 +69,9 @@ class FriendsService(
         store.delete(friendShare.id)
     }
 
+    /** Fetches what changed for [friendShare], e.g. right after a grant was redeemed. Returns false if it should be retried later. */
+    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare)
+
     /** Returns false if it should be retried later. */
     private suspend fun syncOne(friendShare: FriendShare): Boolean {
         val content = try {
@@ -118,6 +79,10 @@ class FriendsService(
         } catch (e: SharingApiException) {
             return when {
                 e.isTemporary -> false
+                e.friendsError == FriendsError.KEY_ROTATED -> {
+                    store.setStatus(friendShare.id, FriendShare.Status.STALE)
+                    true
+                }
                 e.isUnauthorized -> {
                     store.setStatus(friendShare.id, FriendShare.Status.REMOVED)
                     true

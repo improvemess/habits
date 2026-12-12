@@ -25,6 +25,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.show.views.BarCardPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.views.BarCardState
@@ -54,6 +55,8 @@ data class ShowHabitState(
     val hasTarget: Boolean = true,
     /** False when the streak is hidden for this habit (see #227): no flame, the score ring shows instead. */
     val hasStreak: Boolean = true,
+    /** False when the habit shows neither streak nor score (see #272): no score card. */
+    val hasScore: Boolean = true,
     val color: PaletteColor = PaletteColor(1),
     val cheatDays: CheatDaysCardState,
     val subtitle: SubtitleCardState,
@@ -107,6 +110,7 @@ class ShowHabitPresenter(
                 isNumerical = habit.isNumerical && !habit.isTimeOfDay,
                 hasTarget = habit.hasTarget,
                 hasStreak = habit.hasStreak,
+                hasScore = habit.streakDisplay != StreakDisplay.NONE,
                 theme = theme,
                 pauses = habit.pauses.getAll().filter { !it.end.isOlderThan(getToday()) },
                 cheatDays = CheatDaysCardPresenter.buildState(

@@ -43,12 +43,21 @@
         android:text=""
         android:textSize="@dimen/smallTextSize" />
 
-    <TextView
-        android:id="@+id/amountsText"
+    <org.isoron.uhabits.activities.common.views.AmountListView
+        android:id="@+id/amountsList"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
         android:padding="8dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/timerBtn"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:background="@drawable/ripple_transparent"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
         android:textSize="@dimen/smallTextSize"
         android:visibility="gone" />
 

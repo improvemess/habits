@@ -27,6 +27,7 @@ import org.isoron.platform.utils.StringUtils.Companion.splitLongs
 import org.isoron.uhabits.core.models.CheatDayHistory
 import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HabitTimer
 import org.isoron.uhabits.core.models.TimeFormat
 import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.ui.ThemeSwitcher
@@ -103,6 +104,13 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_save_time_of_day", value)
         }
 
+    /** Id of the habit list that is shown on the main screen (see #290). */
+    open var selectedListId: Long
+        get() = storage.getLong("pref_selected_list", 1L)
+        set(value) {
+            storage.putLong("pref_selected_list", value)
+        }
+
     open var showArchived: Boolean
         get() = storage.getBoolean("pref_show_archived", false)
         set(showArchived) {
@@ -156,6 +164,28 @@ open class Preferences(private val storage: Storage) {
 
     open fun removeListener(listener: Listener) {
         listeners.remove(listener)
+    }
+
+    /** Timers running for duration habits, by habit id (see #24). */
+    open fun getRunningTimers(): List<HabitTimer> =
+        HabitTimer.deserialize(storage.getString("running_timers", ""))
+
+    open fun getRunningTimer(habitId: Long): HabitTimer? =
+        getRunningTimers().firstOrNull { it.habitId == habitId }
+
+    /** Starts a timer for the habit unless one is already running. */
+    open fun startTimer(timer: HabitTimer) {
+        val timers = getRunningTimers()
+        if (timers.any { it.habitId == timer.habitId }) return
+        storage.putString("running_timers", HabitTimer.serialize(timers + timer))
+    }
+
+    /** Removes the running timer of the habit and returns it, or null if none was running. */
+    open fun stopTimer(habitId: Long): HabitTimer? {
+        val timers = getRunningTimers()
+        val timer = timers.firstOrNull { it.habitId == habitId } ?: return null
+        storage.putString("running_timers", HabitTimer.serialize(timers - timer))
+        return timer
     }
 
     open fun clear() {

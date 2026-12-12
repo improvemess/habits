@@ -166,33 +166,29 @@
                 android:value="org.isoron.uhabits.activities.habits.list.ListHabitsActivity" />
         </activity>
 
-        <!-- Invite links to follow a friend's habit (#35). -->
+        <!-- Friends for link-less sharing: friend codes, requests, fingerprints (#325). -->
         <activity
-            android:name=".sharing.AcceptInviteActivity"
+            android:name=".sharing.FriendConnectionsActivity"
             android:exported="true"
-            android:label="@string/accept_invite"
-            android:theme="@style/AcceptInviteDialog">
-            <!-- From the invite landing page of any sharing server. -->
+            android:label="@string/friend_connections"
+            android:launchMode="singleTop">
+            <!-- Friends links (form C of the spec): QR codes and the landing page of any sharing server (#329). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="uhabits" android:host="invite" />
+                <data android:scheme="improvemess-habits" android:host="friend" />
             </intent-filter>
-            <!-- Links of the default server; open the app directly once the server serves
-                 assetlinks.json (uhabits-server#10). -->
+            <!-- Friends links of the productive default server (habits-server#45 serves assetlinks.json). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="uhabits.oliverlorenz.com" android:pathPrefix="/invite/" />
+                <data android:scheme="https" android:host="uhabits.oliverlorenz.com" android:pathPrefix="/friend/" />
             </intent-filter>
-            <!-- "Share to Loop" with an invite link from a messenger. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.sharing.FriendsActivity" />
         </activity>
 
         <activity
@@ -318,6 +314,10 @@
                 <action android:name="org.isoron.uhabits.SET_ENTRY" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".receivers.TimerReceiver"
+            android:exported="false" />
 
         <receiver android:name=".receivers.WidgetReceiver"
             android:exported="true"

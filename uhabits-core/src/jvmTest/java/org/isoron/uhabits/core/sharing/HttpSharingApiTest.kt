@@ -41,6 +41,7 @@ class HttpSharingApiTest {
     private val requests = mutableListOf<Request>()
     private var status = 200
     private var response = "{}"
+    private val notFoundPaths = mutableSetOf<String>()
     private val api = HttpSharingApi()
     private val identity = OwnerIdentity.generate()
 
@@ -56,8 +57,13 @@ class HttpSharingApiTest {
                     exchange.requestBody.readBytes().decodeToString()
                 )
             )
-            val bytes = response.encodeToByteArray()
-            if (status == 204) {
+            val missing = exchange.requestURI.rawPath in notFoundPaths
+            val body = if (missing) "{\"error\":\"Route not found\"}" else response
+            val bytes = body.encodeToByteArray()
+            if (missing) {
+                exchange.sendResponseHeaders(404, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            } else if (status == 204) {
                 exchange.sendResponseHeaders(204, -1)
             } else {
                 exchange.sendResponseHeaders(status, bytes.size.toLong())
@@ -133,18 +139,36 @@ class HttpSharingApiTest {
     fun testDiscover() = runTest {
         response = "{\"apiVersions\":[\"v1\"],\"version\":\"1.0.1\"}"
         assertEquals(ServerInfo(listOf("v1"), "1.0.1"), api.discover(url))
-        assertEquals("GET /.well-known/uhabits-server", requests.single().let { "${it.method} ${it.path}" })
+        assertEquals(
+            "GET /.well-known/improvemess-habits-server",
+            requests.single().let { "${it.method} ${it.path}" }
+        )
     }
 
     @Test
-    fun testCreateShareAndInvite() = runTest {
+    fun testDiscoverFallsBackToLegacyPathOfOlderServers() = runTest {
+        notFoundPaths.add("/.well-known/improvemess-habits-server")
+        response = "{\"apiVersions\":[\"v1\"],\"version\":\"1.0.1\"}"
+        assertEquals(ServerInfo(listOf("v1"), "1.0.1"), api.discover(url))
+        assertEquals(
+            listOf("/.well-known/improvemess-habits-server", "/.well-known/uhabits-server"),
+            requests.map { it.path }
+        )
+    }
+
+    @Test
+    fun testDiscoverFailsIfNeitherPathExists() = runTest {
+        notFoundPaths.addAll(listOf("/.well-known/improvemess-habits-server", "/.well-known/uhabits-server"))
+        val e = assertFailsWith<SharingApiException> { api.discover(url) }
+        assertEquals(404, e.status)
+    }
+
+    @Test
+    fun testCreateShare() = runTest {
         status = 201
         response = "{\"shareId\":\"s9\",\"status\":\"active\",\"revision\":1}"
         assertEquals("s9", api.createShare(url, "dt", "v1.META"))
         assertEquals("{\"meta\":\"v1.META\"}", requests.last().body)
-        response = "{\"code\":\"c1\",\"url\":\"https://h/invite/c1\",\"expiresAt\":\"2026-12-01T10:00:00.000Z\"}"
-        assertEquals(Invite("c1", "https://h/invite/c1", "2026-12-01T10:00:00.000Z"), api.createInvite(url, "dt", "s9"))
-        assertEquals("POST /api/v1/shares/s9/invites", requests.last().let { "${it.method} ${it.path}" })
     }
 
     @Test

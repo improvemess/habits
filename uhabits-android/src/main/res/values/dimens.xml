@@ -27,4 +27,7 @@
     <dimen name="smallerTextSize">12sp</dimen>
     <dimen name="tinyTextSize">10sp</dimen>
     <dimen name="habitNameWidth">160dp</dimen>
+    <!-- Margin left and right of the rows; the header columns use the same edge (#280) -->
+    <dimen name="listSideMargin">8dp</dimen>
+    <dimen name="listRowRadius">12dp</dimen>
 </resources>

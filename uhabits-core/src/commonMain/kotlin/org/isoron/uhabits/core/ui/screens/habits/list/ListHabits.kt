@@ -33,6 +33,7 @@ import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.ui.views.Theme
 
@@ -145,6 +146,7 @@ object ListHabitsPresenter {
             isNumerical = habit.isNumerical,
             hasTarget = habit.hasTarget,
             hasStreak = habit.hasStreak,
+            streakDisplay = habit.streakDisplay,
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay,
             isNegative = habit.isNegative,
@@ -186,6 +188,8 @@ data class HabitCardState(
     val hasTarget: Boolean = true,
     /** False when the streak is hidden for this habit (see #227): no flame, the score ring shows instead. */
     val hasStreak: Boolean = true,
+    /** What the indicator slot shows: flame, score ring or nothing (see #272). */
+    val streakDisplay: StreakDisplay = StreakDisplay.DEFAULT,
     /** Values are minutes and shown as h:mm (see #167). */
     val isDuration: Boolean = false,
     val isTimeOfDay: Boolean = false,

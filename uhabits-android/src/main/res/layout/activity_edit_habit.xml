@@ -143,6 +143,7 @@
                     android:id="@+id/unitKindOuterBox"
                     style="@style/EditorRow">
                     <TextView
+                        android:id="@+id/unitKindLabel"
                         style="@style/EditorLabel"
                         android:text="@string/unit_kind" />
                     <TextView
@@ -217,6 +218,10 @@
                             android:maxLines="1" />
                         <TextView
                             android:id="@+id/targetTimePicker"
+                            style="@style/EditorValue"
+                            android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/targetDurationPicker"
                             style="@style/EditorValue"
                             android:visibility="gone" />
                         <LinearLayout
@@ -344,21 +349,23 @@
 
             <!-- More: notes, category and streak settings, collapsed by default (see #172) -->
             <LinearLayout style="@style/EditorCard">
-                <LinearLayout
+                <TextView
                     android:id="@+id/moreHeader"
-                    style="@style/EditorRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:background="?attr/selectableItemBackground"
                     android:clickable="true"
-                    android:focusable="true">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/more_summary" />
-                    <TextView
-                        android:id="@+id/moreToggle"
-                        style="@style/EditorValue"
-                        android:drawableEnd="@drawable/ic_editor_chevron"
-                        android:text="@string/more" />
-                </LinearLayout>
+                    android:drawableEnd="@drawable/ic_editor_chevron_down"
+                    android:drawablePadding="8dp"
+                    android:drawableTint="?attr/colorAccent"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/more"
+                    android:textColor="?attr/colorAccent"
+                    android:textSize="17sp" />
 
                 <LinearLayout
                     android:id="@+id/moreContent"

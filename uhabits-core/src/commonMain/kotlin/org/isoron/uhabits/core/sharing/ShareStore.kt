@@ -37,7 +37,9 @@ data class Share(
     /** First day whose entries are shared. */
     val historyStart: LocalDate,
     /** Ended locally; the server is told by an [OutboxItem.Kind.END] item. */
-    val ended: Boolean
+    val ended: Boolean,
+    /** The revision of [key]; it grows by one with every key rotation (section 7.3 of `docs/link-less-sharing.md`). */
+    val keyRevision: Int = 1
 )
 
 /** Something about a share that the server does not know yet. */
@@ -70,11 +72,12 @@ class ShareStore(private val db: Database) {
         serverUrl: String,
         key: ShareKey,
         historyStart: LocalDate,
-        createdAt: Long
+        createdAt: Long,
+        keyRevision: Int = 1
     ): Share {
         db.run(
-            "INSERT INTO Shares(share_id, habit_uuid, server_url, share_key, history_start, created_at) " +
-                "VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO Shares(share_id, habit_uuid, server_url, share_key, history_start, created_at, key_revision) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, shareId)
             bindText(2, habitUuid)
@@ -82,8 +85,18 @@ class ShareStore(private val db: Database) {
             bindText(4, key.encode())
             bindLong(5, historyStart.unixTime)
             bindLong(6, createdAt)
+            bindInt(7, keyRevision)
         }
         return findByShareId(shareId)!!
+    }
+
+    /** Replaces the key of a share after a key rotation; [keyRevision] is the new revision. */
+    fun rotateKey(id: Long, key: ShareKey, keyRevision: Int) {
+        db.run("UPDATE Shares SET share_key = ?, key_revision = ? WHERE id = ?") {
+            bindText(1, key.encode())
+            bindInt(2, keyRevision)
+            bindLong(3, id)
+        }
     }
 
     fun findByShareId(shareId: String): Share? =
@@ -174,7 +187,7 @@ class ShareStore(private val db: Database) {
 
     private fun queryShares(where: String, bind: PreparedStatement.() -> Unit): List<Share> {
         val stmt = db.prepareStatement(
-            "SELECT id, share_id, habit_uuid, server_url, share_key, history_start, ended FROM Shares $where ORDER BY id"
+            "SELECT id, share_id, habit_uuid, server_url, share_key, history_start, ended, key_revision FROM Shares $where ORDER BY id"
         )
         stmt.bind()
         val result = mutableListOf<Share>()
@@ -188,7 +201,8 @@ class ShareStore(private val db: Database) {
                     serverUrl = stmt.getText(3),
                     key = key,
                     historyStart = LocalDate.fromUnixTime(stmt.getLong(5)),
-                    ended = stmt.getInt(6) != 0
+                    ended = stmt.getInt(6) != 0,
+                    keyRevision = stmt.getInt(7)
                 )
             )
         }

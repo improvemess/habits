@@ -91,7 +91,7 @@ class ListHabitsRootView(
         hintView = HintView(context, hintPresenterFactory.create(hints))
 
         val rootView = RelativeLayout(context).apply {
-            background = sres.getDrawable(R.attr.windowBackgroundColor)
+            background = sres.getDrawable(R.attr.editorBackground)
             addAtTop(tbar)
             addBelow(header, tbar)
             addBelow(listView, header, height = MATCH_PARENT)

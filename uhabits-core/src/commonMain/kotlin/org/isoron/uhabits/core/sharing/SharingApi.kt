@@ -30,16 +30,38 @@ data class EntryUpload(
     val deviceId: String
 )
 
-/** What `/.well-known/uhabits-server` says about a server. */
-data class ServerInfo(val apiVersions: List<String>, val version: String)
+/**
+ * What `/.well-known/improvemess-habits-server` says about a server.
+ *
+ * @property features Optional features, e.g. [FEATURE_FRIENDS] (sharing with friends without a link).
+ *   Servers that predate them omit the list.
+ */
+data class ServerInfo(val apiVersions: List<String>, val version: String, val features: List<String> = emptyList()) {
+    val supportsFriends: Boolean get() = FEATURE_FRIENDS in features
 
-/** An invite created by the server; [url] has no key yet (see [SharingService.createInvite]). */
-data class Invite(val code: String, val url: String, val expiresAt: String)
+    companion object {
+        const val FEATURE_FRIENDS = "friends-v1"
+    }
+}
 
-/** A friend who redeemed an invite. */
-data class Reader(val readerId: String, val displayName: String?, val lastSeenAt: String)
+/**
+ * A person who can read a share: a friend who redeemed a grant, see [friendshipId],
+ * or somebody who joined with an invite link of an older version of the app.
+ */
+data class Reader(
+    val readerId: String,
+    val displayName: String?,
+    val lastSeenAt: String,
+    /** The friendship a grant reader belongs to; null for an invite link. */
+    val friendshipId: String? = null,
+    /** The key revision the reader's token was issued for; null if the server does not say. */
+    val keyRevision: Int? = null
+)
 
-/** Result of redeeming an invite: a read-only subscription to one share. */
+/** What the server answers to a key rotation. */
+data class KeyRotated(val keyRevision: Int, val revision: Long)
+
+/** A read-only subscription to one share, as a redeemed grant yields it. */
 data class Redemption(val shareId: String, val readerId: String, val readerToken: String, val status: String)
 
 /** An entry as a reader receives it: plain date and revision, sealed data. */
@@ -81,16 +103,23 @@ interface SharingApi {
 
     suspend fun heartbeat(serverUrl: String, deviceToken: String)
 
-    suspend fun createInvite(serverUrl: String, deviceToken: String, shareId: String): Invite
-
     suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader>
 
     suspend fun removeReader(serverUrl: String, deviceToken: String, shareId: String, readerId: String)
 
-    // Friends (readers)
+    /**
+     * Revokes every reader token of the friend of [friendshipId] for the share and deletes the
+     * pending grants. Stops new data; the friend keeps what they already decrypted and the key.
+     */
+    suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String)
 
-    /** Redeems a one-time invite; needs no token. */
-    suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption
+    /**
+     * Starts key revision [keyRevision] (the current one plus one) with the sealed [meta] of the
+     * new key. The server deletes all entries; every reader of an older revision is stale.
+     */
+    suspend fun rotateKey(serverUrl: String, deviceToken: String, shareId: String, keyRevision: Int, meta: String): KeyRotated
+
+    // Friends (readers)
 
     /** Reads a share; only entries changed after revision [since] are returned. */
     suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent
@@ -111,7 +140,9 @@ class SharingApiException(
     val status: Int?,
     message: String,
     cause: Throwable? = null,
-    val kind: Kind = if (status != null) Kind.HTTP else Kind.CONNECTION
+    val kind: Kind = if (status != null) Kind.HTTP else Kind.CONNECTION,
+    /** The machine-readable `code` of the server's error answer, if it sent one. */
+    val code: String? = null
 ) : Exception(message, cause) {
 
     enum class Kind {
@@ -150,6 +181,9 @@ class SharingApiException(
             repeat(MAX_CAUSES) { root = root.cause ?: return@repeat }
             return if (root === first) describe(first) else "${describe(first)} (caused by ${describe(root)})"
         }
+
+    /** [code] as a known [FriendsError], or null. */
+    val friendsError: FriendsError? get() = FriendsError.of(code)
 
     /** Worth trying again later: no connection, server error or rate limit. */
     val isTemporary: Boolean get() = status == null || status >= 500 || status == 429 || status == 408

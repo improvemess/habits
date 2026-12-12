@@ -27,7 +27,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -36,6 +35,7 @@ import android.widget.Switch
 import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PeriodUnit
@@ -75,6 +75,9 @@ class FrequencySheet(
     private val weekdayNames = DateFormatSymbols.getInstance().shortWeekdays
 
     private var option = initial.option
+
+    /** "Record only" has its own step in the create flow; the sheet only shows it for a habit that already is one (see #263). */
+    private val isRecordOnly = initial.option == ScheduleOption.RECORD_ONLY
     private var count = initial.count
     private var periodCount = initial.periodCount
     private var unit = initial.unit
@@ -104,14 +107,14 @@ class FrequencySheet(
             setPadding(px(20), px(20), px(20), px(8))
         }
         val scroll = ScrollView(activity).apply { addView(content) }
-        val apply = Button(activity).apply {
+        val apply = MaterialButton(activity).apply {
             id = R.id.scheduleApply
             setText(R.string.apply)
             backgroundTintList = ColorStateList.valueOf(accent)
             setTextColor(0xFFFFFFFF.toInt())
             setOnClickListener { finish() }
         }
-        val cancel = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+        val cancel = MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             id = R.id.scheduleCancel
             setText(android.R.string.cancel)
             setOnClickListener { dialog.dismiss() }
@@ -141,7 +144,10 @@ class FrequencySheet(
 
     private fun render() {
         content.removeAllViews()
-        for (candidate in ScheduleOptions.allowed(type, quit)) content.addView(card(candidate))
+        for (candidate in ScheduleOptions.allowed(type, quit)) {
+            if (candidate == ScheduleOption.RECORD_ONLY && !isRecordOnly) continue
+            content.addView(card(candidate))
+        }
     }
 
     private fun card(candidate: ScheduleOption): View {

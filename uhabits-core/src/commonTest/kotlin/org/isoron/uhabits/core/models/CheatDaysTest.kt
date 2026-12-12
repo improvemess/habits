@@ -464,7 +464,7 @@ class CheatDaysTest : BaseUnitTest() {
     fun testHabitWithStreakHiddenHasNoStreakAndNoCheatDays() {
         val habit = fixtures.createEmptyHabit()
         assertTrue(habit.hasStreak)
-        habit.showStreak = false
+        habit.streakDisplay = StreakDisplay.NONE
         assertFalse(habit.hasStreak)
         assertTrue(habit.hasTarget)
         assertFalse(ListHabitsPresenter.cardState(habit, 1, 6).hasStreak)
@@ -552,7 +552,7 @@ class CheatDaysTest : BaseUnitTest() {
     @Test
     fun testOverridesEncodeAndDecode() {
         val overrides = CheatDayOverrides(
-            listOf(CheatDayChange(LocalDate(9000), CheatDayLevel.RELAXED.id), CheatDayChange(LocalDate(9010), CheatDayOverrides.FOLLOW_GLOBAL_ID))
+            listOf(CheatDayChange(LocalDate(9000), CustomCheatDays(4, CheatDayPeriod.MONTH).id), CheatDayChange(LocalDate(9010), CheatDayOverrides.FOLLOW_GLOBAL_ID))
         )
         assertEquals(overrides, CheatDayOverrides.decode(overrides.encode()))
         assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(""))

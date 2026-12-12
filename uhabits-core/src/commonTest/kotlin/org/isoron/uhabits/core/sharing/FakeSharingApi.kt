@@ -32,13 +32,12 @@ class FakeSharingApi : SharingApi {
     val shareContents = mutableMapOf<String, ShareContent>()
     val sinceRequests = mutableListOf<Long>()
     val left = mutableListOf<String>()
-    private var inviteCount = 0
     private val failures = ArrayDeque<Pair<String, SharingApiException>>()
 
     /** The next call named [call] fails with [status] (null: no connection, or [kind]). */
-    fun failNext(call: String, status: Int?, kind: SharingApiException.Kind? = null) {
-        val e = SharingApiException(status, "fake failure")
-        failures.addLast(call to if (kind == null) e else SharingApiException(status, "fake failure", kind = kind))
+    fun failNext(call: String, status: Int?, kind: SharingApiException.Kind? = null, code: String? = null) {
+        val e = SharingApiException(status, "fake failure", code = code)
+        failures.addLast(call to if (kind == null) e else SharingApiException(status, "fake failure", kind = kind, code = code))
     }
 
     private fun record(call: String) {
@@ -63,12 +62,6 @@ class FakeSharingApi : SharingApi {
         return id
     }
 
-    override suspend fun createInvite(serverUrl: String, deviceToken: String, shareId: String): Invite {
-        record("createInvite")
-        val code = "code${++inviteCount}"
-        return Invite(code, "${serverUrl.trimEnd('/')}/invite/$code", "2026-12-01T10:00:00.000Z")
-    }
-
     override suspend fun listReaders(serverUrl: String, deviceToken: String, shareId: String): List<Reader> {
         record("listReaders")
         return readers[shareId].orEmpty()
@@ -79,9 +72,26 @@ class FakeSharingApi : SharingApi {
         readers[shareId]?.removeAll { it.readerId == readerId }
     }
 
-    override suspend fun redeemInvite(serverUrl: String, code: String, displayName: String?): Redemption {
-        record("redeemInvite")
-        return Redemption("share-of-$code", "reader-$code", "rt_$code", "active")
+    val revokedFriends = mutableListOf<Pair<String, String>>()
+    val rotations = mutableListOf<Triple<String, Int, String>>()
+
+    override suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+        record("removeFriendAccess")
+        revokedFriends.add(shareId to friendshipId)
+    }
+
+    override suspend fun rotateKey(
+        serverUrl: String,
+        deviceToken: String,
+        shareId: String,
+        keyRevision: Int,
+        meta: String
+    ): KeyRotated {
+        record("rotateKey")
+        rotations.add(Triple(shareId, keyRevision, meta))
+        metas[shareId] = meta
+        entries.remove(shareId)
+        return KeyRotated(keyRevision, 41)
     }
 
     override suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent {

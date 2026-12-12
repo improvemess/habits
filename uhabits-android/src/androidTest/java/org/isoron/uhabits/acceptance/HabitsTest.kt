@@ -41,13 +41,14 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysTextInSequence
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
+import org.isoron.uhabits.acceptance.steps.DurationPickerSteps.pickDuration
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openShowStreakPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
-import org.isoron.uhabits.acceptance.steps.EditHabitSteps.toggleShowStreak
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeDescription
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
@@ -208,10 +209,9 @@ class HabitsTest : BaseUserInterfaceTest() {
         typeName("Reading")
         clickText("Choose unit type")
         clickText("Duration (h:mm)")
-        Espresso.onView(ViewMatchers.withId(R.id.targetHours))
-            .perform(ViewActions.replaceText("1"))
-        Espresso.onView(ViewMatchers.withId(R.id.targetMinutes))
-            .perform(ViewActions.replaceText("30"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withId(R.id.targetDurationPicker))
+            .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
+        pickDuration(1, 30)
         clickSave()
         verifyShowsScreen(LIST_HABITS)
 
@@ -235,6 +235,9 @@ class HabitsTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.unitKindPicker))
             .perform(ViewActions.scrollTo())
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.unit_kind_choose)))
+        // The label carries the asterisk of a required field (see #308)
+        Espresso.onView(ViewMatchers.withId(R.id.unitKindLabel))
+            .check(ViewAssertions.matches(ViewMatchers.withText(org.hamcrest.Matchers.endsWith(" *"))))
         clickSave()
         // Still in the editor, with the error on the picker
         verifyShowsScreen(EDIT_HABIT)
@@ -302,15 +305,35 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
-        toggleShowStreak()
+        // Dismissing the dialog changes nothing (see #272)
+        openShowStreakPicker()
+        verifyDisplaysText("Streak")
+        verifyDisplaysText("Score")
+        verifyDisplaysText("Neither")
+        Espresso.pressBack()
+        Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+        // The score replaces the streak
+        openShowStreakPicker()
+        clickText("Score")
         clickSave()
         Espresso.onView(ViewMatchers.withId(R.id.streakCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
+        Espresso.onView(ViewMatchers.withId(R.id.scoreCard))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)))
+        // Neither hides the score as well
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        openShowStreakPicker()
+        clickText("Neither")
+        clickSave()
+        Espresso.onView(ViewMatchers.withId(R.id.scoreCard))
             .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
     }
 
     @Test
     @Throws(Exception::class)
-    fun shouldHideCheatDaysCardWhenHabitIsStrict() {
+    fun shouldHideCheatDaysCardWhenHabitHasNoCheatDays() {
         launchApp()
         verifyShowsScreen(LIST_HABITS)
         clickText("Track time")
@@ -319,7 +342,13 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
         openCheatDaysPicker()
-        clickText("Strict")
+        // Dismissing the dialog changes nothing, and there is no reset while the default applies (see #273)
+        Espresso.onView(ViewMatchers.withText("Reset to default")).check(ViewAssertions.doesNotExist())
+        Espresso.pressBack()
+        openCheatDaysPicker()
+        Espresso.onView(ViewMatchers.withClassName(CoreMatchers.endsWith("EditText"))).perform(ViewActions.replaceText("0"))
+        clickText("Cheat days per week")
+        clickText("OK")
         clickSave()
         // The card sits below the fold, so check its visibility state, not what is on screen
         Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
@@ -327,7 +356,10 @@ class HabitsTest : BaseUserInterfaceTest() {
         // The choice is kept when the editor is opened again
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        verifyDisplaysText("Strict")
+        verifyDisplaysText("0 per week")
+        openCheatDaysPicker()
+        clickText("Reset to default")
+        verifyDisplaysText("Follow global setting (Balanced)")
     }
 
     @Test

@@ -73,7 +73,7 @@ class HeaderView(
     init {
         setScrollerBucketSize(dim(R.dimen.checkmarkWidth).toInt())
         snapToBucket = true
-        setBackgroundColor(sres.getColor(R.attr.headerBackgroundColor))
+        setBackgroundColor(sres.getColor(R.attr.editorBackground))
         elevation = dp(2.0f)
     }
 
@@ -272,7 +272,7 @@ class HeaderView(
             // clipped to the columns area and fade with the part of them that is still visible.
             val fraction = scrollFraction
             val shift = fraction * width
-            val right = canvas.width.toFloat() - dp(3.0f)
+            val right = canvas.width.toFloat() - dim(R.dimen.listSideMargin)
             val rtl = isRTL()
             val clipLeft = right - count * width
             canvas.save()

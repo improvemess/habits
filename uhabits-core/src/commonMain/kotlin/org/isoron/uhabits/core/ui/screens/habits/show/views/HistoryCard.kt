@@ -154,7 +154,9 @@ class HistoryCardPresenter(
             timeOfDay = entry.timeOfDay,
             isDuration = habit.isDuration,
             isTimeOfDay = habit.isTimeOfDay,
-            amounts = entry.amounts
+            unit = habit.unit,
+            amounts = entry.amounts,
+            timerHabitId = habit.id.takeIf { habit.supportsTimer && date == getToday() }
         ) { newValue: Double, newNotes: String, newTime: Int? ->
             var thousands = (newValue * 1000).roundToInt()
             if (habit.isTimeOfDay && thousands >= 0) {
@@ -253,7 +255,9 @@ class HistoryCardPresenter(
             timeOfDay: Int? = null,
             isDuration: Boolean = false,
             isTimeOfDay: Boolean = false,
+            unit: String = "",
             amounts: List<Amount> = emptyList(),
+            timerHabitId: Long? = null,
             callback: NumberPickerCallback
         )
 

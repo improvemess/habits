@@ -20,6 +20,7 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.sharing.FriendsError
 import org.isoron.uhabits.core.sharing.ServerCheck
 import org.isoron.uhabits.core.sharing.SharingApiException
 import org.isoron.uhabits.core.sharing.SharingApiException.Kind
@@ -62,4 +63,16 @@ fun Context.serverCheckMessage(check: ServerCheck, server: String): String? = wh
         val detail = check.error?.let { it.detail ?: it.message }
         if (detail == null) message else message + "\n" + getString(R.string.share_error_detail, detail)
     }
+}
+
+/** What went wrong when sharing with a friend, or null for a code without a message of its own. */
+fun Context.friendsErrorMessage(error: FriendsError?): String? = when (error) {
+    FriendsError.PEER_KEY_CHANGED -> getString(R.string.share_friend_key_changed)
+    FriendsError.KEY_REVISION_CONFLICT -> getString(R.string.share_friend_revision)
+    FriendsError.OWNER_NOT_BOUND -> getString(R.string.share_friend_owner)
+    FriendsError.SHARE_ENDED, FriendsError.SHARE_NOT_FOUND -> getString(R.string.share_friend_ended)
+    FriendsError.FRIENDSHIP_ENDED, FriendsError.FRIENDSHIP_NOT_FOUND -> getString(R.string.fc_error_friendship_ended)
+    FriendsError.IDENTITY_EXPIRED -> getString(R.string.fc_error_identity_expired)
+    FriendsError.RATE_LIMITED -> getString(R.string.fc_error_rate_limited)
+    else -> null
 }
