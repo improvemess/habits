@@ -118,7 +118,7 @@ class HttpSharingApi(
             val date = decode(serverUrl) { parseDate(it.date) }
             ReadEntry(date, it.data, it.revision)
         }
-        return ShareContent(share.status, share.meta, entries, share.revision)
+        return ShareContent(share.status, share.meta, entries, share.revision, share.permissions)
     }
 
     override suspend fun leaveShare(serverUrl: String, readerToken: String) {
@@ -264,6 +264,7 @@ class HttpSharingApi(
         val status: String,
         val meta: String? = null,
         val entries: List<ReadEntryResponse> = emptyList(),
-        val revision: Long
+        val revision: Long,
+        val permissions: List<String> = emptyList()
     )
 }

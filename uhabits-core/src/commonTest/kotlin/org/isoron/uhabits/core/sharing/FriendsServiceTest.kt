@@ -90,6 +90,16 @@ class FriendsServiceTest {
     }
 
     @Test
+    fun clearForgetsFollowedHabitsAndEntries() = runTest {
+        init()
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        store.setEntry(share.id, today, Entry.YES_MANUAL)
+        store.clear()
+        assertTrue(store.findAll().isEmpty())
+        assertTrue(store.entries(share.id).isEmpty())
+    }
+
+    @Test
     fun testAShareFromAnInviteLinkStaysReadable() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes, today.minus(1) to yes)
@@ -99,6 +109,17 @@ class FriendsServiceTest {
         assertEquals(5, share.revision)
         assertEquals(mapOf(today to Entry.YES_MANUAL, today.minus(1) to Entry.YES_MANUAL), store.entries(share.id))
         assertEquals(listOf("readShare"), api.calls)
+    }
+
+    @Test
+    fun testTheWritePermissionFollowsTheServer() = runTest {
+        init()
+        api.shareContents["share-of-c1"] = content().copy(permissions = listOf("read", "write"))
+        val share = follow()
+        assertTrue(share.canWrite)
+        api.shareContents["share-of-c1"] = content().copy(permissions = listOf("read"))
+        service.refresh(share)
+        assertTrue(!store.findById(share.id)!!.canWrite)
     }
 
     @Test
@@ -207,5 +228,29 @@ class FriendsServiceTest {
         assertTrue(habit.pauses.isPaused(today.minus(1)))
         assertEquals(Entry.SKIP, habit.computedEntries.get(today.minus(1)).value)
         assertEquals(4, habit.streaks.getBest(1).single().length)
+    }
+
+    @Test
+    fun testHabitOfKeepsDurationsAndTimesOfDay() = runTest {
+        init()
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        store.setEntry(share.id, today, 60_000)
+        for ((kind, durationAndTime) in listOf(
+            HabitEvent.Kind.DURATION to (true to false),
+            HabitEvent.Kind.TIME_OF_DAY to (true to true),
+            HabitEvent.Kind.MEASURABLE to (false to false)
+        )) {
+            val numerical = metadata.copy(
+                habitType = HabitEvent.Type.NUMERICAL,
+                kind = kind,
+                unit = "min",
+                target = 90.0,
+                targetType = HabitEvent.TargetType.AT_MOST
+            )
+            val habit = service.habitOf(share.copy(metadata = numerical))!!
+            assertEquals(durationAndTime, habit.isDuration to habit.isTimeOfDay, kind.name)
+            assertEquals(if (habit.isDuration) "" else "min", habit.unit, kind.name)
+            assertTrue(habit.isCompletedOn(today), kind.name)
+        }
     }
 }

@@ -51,7 +51,9 @@ data class FriendPin(
     /** The seven indices of the emoji check with this friend, see [EmojiVerification]; null if there was none. */
     val emojiIndices: List<Int>? = null,
     /** Why there are no [emojiIndices]; null while the check can still happen. */
-    val digitsReason: DigitsReason? = null
+    val digitsReason: DigitsReason? = null,
+    /** Whether an entry this friend records is announced by a notification (#373). */
+    val notifyEntries: Boolean = true
 ) {
     /** The name to show: the user's own label first, else what the friend chose; null without either. */
     val shownName: String? get() = localName?.takeIf { it.isNotBlank() } ?: displayName?.takeIf { it.isNotBlank() }

@@ -20,6 +20,7 @@ package org.isoron.uhabits.activities.habits.show
 
 import android.content.ContentUris
 import android.os.Bundle
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
@@ -33,6 +34,7 @@ import com.google.android.material.datepicker.DateValidatorPointBackward
 import com.google.android.material.datepicker.DateValidatorPointForward
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,6 +66,8 @@ import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitPresenter
 import org.isoron.uhabits.core.ui.views.DarkTheme
 import org.isoron.uhabits.core.ui.views.OnDateClickedListener
 import org.isoron.uhabits.intents.IntentFactory
+import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.recordedRows
 import org.isoron.uhabits.sharing.refreshAudience
 import org.isoron.uhabits.sharing.sharingIntent
 import org.isoron.uhabits.sharing.sharingSummary
@@ -208,6 +212,28 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
         }
     }
 
+    /** "Recorded by friends" (#373): the entries of friends that still stand, each with "Undo". */
+    private fun showRecorded() {
+        val component = (applicationContext as HabitsApplication).component
+        view.setRecorded(
+            recordedRows(component, habit),
+            themeSwitcher.currentTheme.color(habit.color).toInt()
+        ) { requestId ->
+            scope.launch {
+                try {
+                    component.writeInbox.undo(requestId)
+                    WriteNotifications.cancel(this@ShowHabitActivity, requestId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A failed answer is sent by the next sync; the card shows what stands.
+                    Log.w("ShowHabitActivity", "Undo failed", e)
+                }
+                screen.refresh()
+            }
+        }
+    }
+
     override fun onPause() {
         dismissCurrentDialog()
         commandRunner.removeListener(this)
@@ -232,6 +258,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                         theme = themeSwitcher.currentTheme
                     )
                 )
+                showRecorded()
             }
         }
 

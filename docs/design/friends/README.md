@@ -1,6 +1,7 @@
 # Friends and AI assistants: design
 
-Design for the epic [#353](https://github.com/improvemess/habits/issues/353). It is the reference
+Design for the epic [#353](https://github.com/improvemess/habits/issues/353) and, for recording
+entries, [#376](https://github.com/improvemess/habits/issues/376). It is the reference
 for the app and for the web pages of
 [habits-mcp-server](https://github.com/improvemess/habits-mcp-server) and
 [habits-server](https://github.com/improvemess/habits-server).
@@ -38,7 +39,8 @@ verification is specified in
 - A friend card shows avatar, name, a status chip ("Checked", "Not checked", "AI assistant"), the
   habits the friend shares (same row as in the habit list, read only) and one line "You share: ...".
   This answers "whose habit is it" without a name on every row.
-- A habit opened from a friend card has the pill "From Anna · read only" and "Stop following". An
+- A habit opened from a friend card has the pill "From Anna · read only" ("From Anna · you can
+  record" if allowed, see [Recording entries](#recording-entries-365)) and "Stop following". An
   ended share keeps its card and says so.
 - Habits from a former invite link have their own card, "From an old invite link".
 - Tapping the friend header opens the friend details: what each side shares, local name, compare
@@ -99,6 +101,53 @@ verification is specified in
   change the key" (off by default) that explains when it is worth it.
 - The result uses names, never revision numbers or device counts. If a remaining friend did not get
   the new key, the screen says who and offers to send it again.
+
+### Recording entries (#365)
+
+Friends and AI assistants can check off a day or set a value, if the owner allows it
+([habits-server#52](https://github.com/improvemess/habits-server/issues/52)). People and
+assistants get the same switch, checks, warning and notification.
+
+**Allowing** (#371)
+
+- A switch "Can record entries" per friend and habit, off by default. It sits below the friend on
+  "Who can see this habit" and, once the friend is selected, on the share screen.
+- While it is on, a row "How far back" with minus and plus: "Today and yesterday" (default) up to
+  "The last 7 days". Today alone is not offered.
+- Turning it on for a friend who is not checked opens a sheet: "Compare emojis" (primary), "Allow
+  anyway", "Cancel".
+- The switch is hidden if the server cannot do it, and disabled without a connection.
+
+**Owner** (#373)
+
+- Entries are applied without asking. The notification channel "Changes by friends" is on by
+  default, grouped per friend, with "Undo" per entry. The friend details have the switch "Tell me
+  about entries".
+- The habit screen has "Recorded by friends": day, value and "Recorded by Anna, 14:02" (the time
+  the friend recorded it), with "Undo".
+- Rejected entries are not notified.
+
+**Friend** (#374, #375)
+
+- The pill says "From Anna · you can record". Below the habit: the day, then one control by habit
+  kind.
+- The friend's phone does not learn "How far back"; only the owner's app knows it
+  ([protocol](https://github.com/improvemess/habits-server/blob/main/docs/link-less-sharing.md),
+  section 17). It offers "Today" and "Yesterday"; "Earlier day" opens the days before, up to 7 days
+  including today. A day the owner does not allow ends as "Not saved" ("This day is too far back").
+
+| Habit kind | Control |
+| --- | --- |
+| Yes or no, habits to quit | "Done" and "Not done"; "Remove my entry" for an own entry |
+| Amount, record only | number with unit, "Add" (primary) and "Set as total" |
+| Duration | duration picker, "Save" |
+| Time of day | time picker, "Save" |
+
+- There is no skip, and notes cannot be written. #370 has to confirm what "Done" means for a habit
+  to quit.
+- An entry is "Waiting", then "Saved", "Not saved" (with the reason) or "Undone". It is never shown
+  as done in the friend's history before the owner's phone has confirmed it.
+- Unlike sharing, recording works without a connection: the entry is kept and sent later.
 
 ### Web pages (habits-mcp-server#47 to #50, #44, #46; habits-server#48)
 

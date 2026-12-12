@@ -27,6 +27,7 @@ import org.isoron.platform.io.DatabaseOpener
 import org.isoron.platform.io.FileOpener
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.commands.CommandRunner
+import org.isoron.uhabits.core.commands.ExternalEntryWriter
 import org.isoron.uhabits.core.io.GenericImporter
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.HabitList
@@ -53,16 +54,23 @@ import org.isoron.uhabits.core.sharing.HttpSharingApi
 import org.isoron.uhabits.core.sharing.IdentityKeyStorage
 import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
+import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.SasStore
 import org.isoron.uhabits.core.sharing.ServerSessions
 import org.isoron.uhabits.core.sharing.ShareAccess
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareSyncer
+import org.isoron.uhabits.core.sharing.ShareWriterStore
 import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
+import org.isoron.uhabits.core.sharing.WriteAccess
+import org.isoron.uhabits.core.sharing.WriteInbox
+import org.isoron.uhabits.core.sharing.WriteSender
+import org.isoron.uhabits.core.sharing.WritesApi
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.NotificationTray
@@ -85,6 +93,10 @@ import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
+import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.scheduleFriendsWaiting
+import org.isoron.uhabits.sharing.schedulePeriodicWriteInbox
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -125,11 +137,18 @@ abstract class HabitsApplicationComponent(
     abstract val reminderController: ReminderController
     abstract val shareAccess: ShareAccess
     abstract val shareStore: ShareStore
+    abstract val shareWriterStore: ShareWriterStore
+    abstract val friendPinStore: FriendPinStore
+    abstract val inboundWriteStore: InboundWriteStore
+    abstract val outboundWriteStore: OutboundWriteStore
+    abstract val writeSender: WriteSender
+    abstract val writeInbox: WriteInbox
     abstract val shareSyncer: ShareSyncer
     abstract val sharingService: SharingService
     abstract val taskRunner: TaskRunner
     abstract val widgetPreferences: WidgetPreferences
     abstract val widgetUpdater: WidgetUpdater
+    abstract val writeAccess: WriteAccess
 
     val db: AndroidDatabase
         get() = providedDb
@@ -182,6 +201,18 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
+    open fun shareWriterStore(): ShareWriterStore = ShareWriterStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun inboundWriteStore(): InboundWriteStore = InboundWriteStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun outboundWriteStore(): OutboundWriteStore = OutboundWriteStore(providedDb)
+
+    @AppScope
+    @Provides
     open fun sharingApi(): SharingApi = HttpSharingApi()
 
     @AppScope
@@ -203,6 +234,10 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun inboxApi(api: HttpFriendsApi): InboxApi = api
+
+    @AppScope
+    @Provides
+    open fun writesApi(api: HttpFriendsApi): WritesApi = api
 
     @AppScope
     @Provides
@@ -234,8 +269,11 @@ abstract class HabitsApplicationComponent(
         identity: IdentityService,
         api: FriendshipsApi,
         pins: FriendPinStore,
-        sas: SasStore
-    ): FriendConnections = FriendConnections(identity, api, pins, sas) { System.currentTimeMillis() }
+        sas: SasStore,
+        writers: ShareWriterStore
+    ): FriendConnections = FriendConnections(identity, api, pins, sas, writers::removeFriendship) {
+        System.currentTimeMillis()
+    }
 
     @AppScope
     @Provides
@@ -267,6 +305,41 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
+    open fun writeInbox(
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        writes: WritesApi,
+        pins: FriendPinStore,
+        shareStore: ShareStore,
+        shareWriterStore: ShareWriterStore,
+        inboundWriteStore: InboundWriteStore,
+        sharingApi: SharingApi,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity,
+        habitList: HabitList,
+        commandRunner: CommandRunner,
+        notificationTray: NotificationTray,
+        shareSyncer: ShareSyncer,
+        pendingIntentFactory: PendingIntentFactory
+    ): WriteInbox = WriteInbox(
+        identity,
+        friendships,
+        writes,
+        pins,
+        shareStore,
+        shareWriterStore,
+        inboundWriteStore,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        habitList,
+        commandRunner,
+        ExternalEntryWriter(habitList, commandRunner, notificationTray),
+        publish = { shareSyncer.sync() },
+        onApplied = { WriteNotifications.applied(appContext, pins, habitList, pendingIntentFactory, it) }
+    ) { System.currentTimeMillis() }
+
+    @AppScope
+    @Provides
     open fun shareAccess(
         shareStore: ShareStore,
         sharingApi: SharingApi,
@@ -274,15 +347,34 @@ abstract class HabitsApplicationComponent(
         pins: FriendPinStore,
         deviceTokenStore: DeviceTokenStore,
         ownerIdentityStore: OwnerIdentityStore,
-        deviceIdentity: DeviceIdentity
+        deviceIdentity: DeviceIdentity,
+        writers: ShareWriterStore
     ): ShareAccess = ShareAccess(
         shareStore,
         sharingApi,
         grantService,
         pins,
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        writers,
         { System.currentTimeMillis() }
     ) { ShareSyncWork.scheduleSync(appContext) }
+
+    @AppScope
+    @Provides
+    open fun writeAccess(
+        writers: ShareWriterStore,
+        sharingApi: SharingApi,
+        writesApi: WritesApi,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity
+    ): WriteAccess = WriteAccess(
+        writers,
+        sharingApi,
+        writesApi,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        onAllowed = { ShareSyncWork.schedulePeriodicWriteInbox(appContext) }
+    ) { System.currentTimeMillis() }
 
     @AppScope
     @Provides
@@ -336,6 +428,33 @@ abstract class HabitsApplicationComponent(
     @Provides
     open fun friendsService(friendStore: FriendStore, sharingApi: SharingApi, logging: Logging): FriendsService =
         FriendsService(friendStore, sharingApi, logging)
+
+    @AppScope
+    @Provides
+    open fun writeSender(
+        store: OutboundWriteStore,
+        friendStore: FriendStore,
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        writes: WritesApi,
+        sharingApi: SharingApi,
+        pins: FriendPinStore,
+        logging: Logging
+    ): WriteSender = WriteSender(
+        store,
+        friendStore,
+        identity,
+        friendships,
+        writes,
+        sharingApi,
+        pins,
+        logging,
+        { System.currentTimeMillis() }
+    ) {
+        // Sends right away if there is a connection, then looks for the answer every 15 minutes.
+        ShareSyncWork.scheduleFriendsSync(appContext)
+        ShareSyncWork.scheduleFriendsWaiting(appContext)
+    }
 
     @AppScope
     @Provides

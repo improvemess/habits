@@ -42,6 +42,8 @@ import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
+import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.ShareStore
@@ -59,7 +61,8 @@ class LoopDBImporter(
     @AppScope logging: Logging,
     @AppScope val fileOpener: FileOpener,
     @AppScope val ownerIdentityStore: OwnerIdentityStore,
-    @AppScope val shareStore: ShareStore
+    @AppScope val shareStore: ShareStore,
+    @AppScope val inboundWriteStore: InboundWriteStore
 ) : AbstractImporter() {
 
     private val logger = logging.getLogger("LoopDBImporter")
@@ -133,6 +136,7 @@ class LoopDBImporter(
         }
         habitList.resort()
         if (importOwnerIdentity(db)) importShares(db)
+        importInboundWrites(db)
         db.close()
     }
 
@@ -264,6 +268,8 @@ class LoopDBImporter(
      * anything. Only called once the backup's owner identity is the local one
      * (see [importOwnerIdentity]): a share authenticates to its server as that
      * owner, so importing it under a different local identity could never sync.
+     * The metadata of each restored share that has not ended is queued, because
+     * the server may still hold what an older version of the app sent.
      */
     private fun importShares(db: Database) {
         db.query(
@@ -287,8 +293,22 @@ class LoopDBImporter(
                 createdAt,
                 keyRevision
             )
-            if (ended != 0) shareStore.markEnded(share.id)
+            if (ended != 0) {
+                shareStore.markEnded(share.id)
+            } else {
+                shareStore.enqueue(OutboxItem(share.id, OutboxItem.Kind.META, null, 0))
+            }
         }
+    }
+
+    /**
+     * Takes over the history of write requests of friends; known request ids are skipped. The
+     * write permissions (`ShareWriters`) are deliberately not imported, see
+     * [org.isoron.uhabits.core.sharing.ShareWriterStore]. Neither are the requests this device
+     * sent itself (`OutboundWrites`): they belong to its identity.
+     */
+    private fun importInboundWrites(db: Database) {
+        InboundWriteStore(db).findAll().forEach { inboundWriteStore.insert(it) }
     }
 
     private fun loadHabits(db: Database): List<HabitData> {

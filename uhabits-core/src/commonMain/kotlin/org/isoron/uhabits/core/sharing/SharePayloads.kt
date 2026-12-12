@@ -56,7 +56,9 @@ data class SharedHabitMetadata(
     val frequencyUnit: Int? = null,
     val intervalMode: Int = 0,
     /** Paused periods (without their private titles). */
-    val pauses: List<PausePeriod> = emptyList()
+    val pauses: List<PausePeriod> = emptyList(),
+    /** What can be recorded; tells a time of day from a duration. */
+    val kind: HabitEvent.Kind = HabitEvent.Kind.of(habitType)
 ) {
     companion object {
         fun from(snapshot: HabitSnapshot, historyStart: LocalDate) = SharedHabitMetadata(
@@ -78,7 +80,8 @@ data class SharedHabitMetadata(
             calendarPeriod = snapshot.calendarPeriod,
             countDays = snapshot.countDays,
             recordOnly = snapshot.recordOnly,
-            pauses = snapshot.pauses
+            pauses = snapshot.pauses,
+            kind = snapshot.kind
         )
     }
 }
@@ -138,7 +141,11 @@ class SharePayloadException(message: String, cause: Throwable? = null) : Excepti
  *
  * Metadata, e.g.:
  * `{"v":1,"name":"Run","description":"","category":"",
- *   "color":3,"freqNum":3,"freqDen":7,"type":"YES_NO","unit":"","historyStart":"2026-11-24"}`
+ *   "color":3,"freqNum":3,"freqDen":7,"type":"YES_NO","kind":"YES_NO","unit":"","historyStart":"2026-11-24"}`
+ *
+ * `kind` is `YES_NO`, `MEASURABLE`, `DURATION`, `TIME_OF_DAY` or `RECORD_ONLY`.
+ * It is optional: without it, or with a value this version does not know, it
+ * follows from `type`.
  *
  * Optional: `"negativeSince":"2026-11-01"` for avoided habits and
  * `"calendarPeriod":true` for weekly goals per calendar week,
@@ -168,6 +175,7 @@ object SharePayloads {
             freqUnit = metadata.frequencyUnit,
             intervalMode = metadata.intervalMode.takeIf { it != 0 },
             type = metadata.habitType.name,
+            kind = metadata.kind.name,
             unit = metadata.unit,
             target = metadata.target,
             targetType = metadata.targetType?.name,
@@ -188,6 +196,7 @@ object SharePayloads {
         val m = json.decodeFromString(MetadataV1.serializer(), encoded)
         checkVersion(m.v)
         require(m.freqNum > 0 && m.freqDen > 0) { "invalid frequency" }
+        val type = HabitEvent.Type.valueOf(m.type)
         SharedHabitMetadata(
             name = m.name,
             description = m.description,
@@ -197,7 +206,8 @@ object SharePayloads {
             frequencyDenominator = m.freqDen,
             frequencyUnit = m.freqUnit,
             intervalMode = m.intervalMode ?: 0,
-            habitType = HabitEvent.Type.valueOf(m.type),
+            habitType = type,
+            kind = HabitEvent.Kind.values().firstOrNull { it.name == m.kind } ?: HabitEvent.Kind.of(type),
             unit = m.unit,
             target = m.target,
             targetType = m.targetType?.let { HabitEvent.TargetType.valueOf(it) },
@@ -246,7 +256,7 @@ object SharePayloads {
 
     private val DATE_REGEX = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
 
-    private fun parseDate(s: String): LocalDate {
+    internal fun parseDate(s: String): LocalDate {
         val (y, m, d) = DATE_REGEX.matchEntire(s)?.destructured
             ?: throw IllegalArgumentException("invalid date")
         val date = LocalDate(y.toInt(), m.toInt(), d.toInt())
@@ -274,6 +284,7 @@ object SharePayloads {
         val freqNum: Int,
         val freqDen: Int,
         val type: String,
+        val kind: String? = null,
         val unit: String = "",
         val target: Double? = null,
         val targetType: String? = null,

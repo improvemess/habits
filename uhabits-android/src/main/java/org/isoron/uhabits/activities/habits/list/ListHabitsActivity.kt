@@ -44,6 +44,9 @@ import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
+import org.isoron.uhabits.sharing.ShareSyncWork
+import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.updateWriteInbox
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.dismissCurrentDialog
 import org.isoron.uhabits.utils.restartWithFade
@@ -116,6 +119,10 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         if (appComponent.habitList.any { it.healthConnectDataType != null }) {
             HealthConnectSyncWork.syncNow(this)
         }
+
+        // Entries recorded by friends, and the answers to the ones recorded for them.
+        ShareSyncWork.updateWriteInbox(this, appComponent.writeInbox.isNeeded())
+        if (appComponent.writeSender.hasPending()) ShareSyncWork.scheduleFriendsSync(this)
 
         if (appComponent.reminderScheduler.hasHabitsWithReminders()) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {

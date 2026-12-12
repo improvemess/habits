@@ -39,8 +39,12 @@ data class EntryUpload(
 data class ServerInfo(val apiVersions: List<String>, val version: String, val features: List<String> = emptyList()) {
     val supportsFriends: Boolean get() = FEATURE_FRIENDS in features
 
+    /** Whether friends can record entries, see [WritesApi]. */
+    val supportsWrites: Boolean get() = FEATURE_WRITES in features
+
     companion object {
         const val FEATURE_FRIENDS = "friends-v1"
+        const val FEATURE_WRITES = "writes-v1"
     }
 }
 
@@ -74,7 +78,9 @@ data class ShareContent(
     val status: String,
     val meta: String?,
     val entries: List<ReadEntry>,
-    val revision: Long
+    val revision: Long,
+    /** `read`, and `write` if this device may record entries; empty on servers without writes. */
+    val permissions: List<String> = emptyList()
 )
 
 /**

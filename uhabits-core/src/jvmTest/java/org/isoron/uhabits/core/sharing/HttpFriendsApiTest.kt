@@ -31,7 +31,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HttpFriendsApiTest {
-    private data class Request(val method: String, val path: String, val auth: String?, val body: String)
+    private data class Request(
+        val method: String,
+        val path: String,
+        val auth: String?,
+        val body: String,
+        val query: String?
+    )
 
     private lateinit var server: HttpServer
     private lateinit var url: String
@@ -49,7 +55,8 @@ class HttpFriendsApiTest {
                     exchange.requestMethod,
                     exchange.requestURI.rawPath,
                     exchange.requestHeaders.getFirst("Authorization"),
-                    exchange.requestBody.readBytes().decodeToString()
+                    exchange.requestBody.readBytes().decodeToString(),
+                    exchange.requestURI.rawQuery
                 )
             )
             val bytes = response.encodeToByteArray()
@@ -360,6 +367,78 @@ class HttpFriendsApiTest {
         val e = assertFailsWith<SharingApiException> { api.createChallenge(url, "i-1") }
         assertNull(e.code)
         assertNull(e.friendsError)
+    }
+
+    @Test
+    fun testWritePermission() = runTest {
+        status = 204
+        response = ""
+        api.allowWrite(url, "dt_x", "s-1", "f-1")
+        api.forbidWrite(url, "dt_x", "s-1", "f-1")
+        assertEquals(listOf("PUT", "DELETE"), requests.map { it.method })
+        for (r in requests) {
+            assertEquals("/api/v1/shares/s-1/friends/f-1/write", r.path)
+            assertEquals("Bearer dt_x", r.auth)
+        }
+    }
+
+    private val sentWriteRequest = """{"writeRequestId":"w-1","requestId":"r-1","shareId":"s-1","keyRevision":2,
+        "payload":"v1.p","signature":"SIG","state":"pending","createdAt":"t","ack":null}"""
+
+    @Test
+    fun testSubmitAndListSentWriteRequests() = runTest {
+        status = 201
+        response = sentWriteRequest
+        val pending = SentWriteRequest("w-1", "r-1", "s-1", 2, "v1.p", "SIG", "t", null)
+        assertEquals(pending, api.submitWriteRequest(url, "it_s", "s-1", WriteRequestUpload("r-1", 2, "v1.p", "SIG")))
+        assertEquals("POST", requests[0].method)
+        assertEquals("/api/v1/shares/s-1/write-requests", requests[0].path)
+        assertEquals("Bearer it_s", requests[0].auth)
+        assertEquals("""{"requestId":"r-1","keyRevision":2,"payload":"v1.p","signature":"SIG"}""", requests[0].body)
+
+        status = 200
+        val ack = """{"keyRevision":3,"signerIdentityId":"i-1","payload":"v1.a","signature":"S2","ackedAt":"t2"}"""
+        response = """{"writeRequests":[${sentWriteRequest.replace("\"ack\":null", "\"ack\":$ack")}]}"""
+        assertEquals(
+            listOf(pending.copy(ack = SealedWriteAck(3, "i-1", "v1.a", "S2", "t2"))),
+            api.listSentWriteRequests(url, "it_s", "s-1")
+        )
+        assertEquals("GET", requests[1].method)
+        assertEquals("/api/v1/shares/s-1/write-requests", requests[1].path)
+    }
+
+    @Test
+    fun testPendingWriteRequestsAndAcknowledge() = runTest {
+        response = """{"writeRequests":[{"writeRequestId":"w-1","requestId":"r-1","shareId":"s-1",
+            "friendshipId":"f-1","senderIdentityId":"i-2","keyRevision":2,"payload":"v1.p",
+            "signature":"SIG","createdAt":"t"}]}"""
+        assertEquals(
+            listOf(PendingWriteRequest("w-1", "r-1", "s-1", "f-1", "i-2", 2, "v1.p", "SIG", "t")),
+            api.listPendingWriteRequests(url, "dt_x")
+        )
+        assertEquals("/api/v1/write-requests", requests[0].path)
+        assertEquals("state=pending", requests[0].query)
+        assertEquals("Bearer dt_x", requests[0].auth)
+
+        status = 409
+        response = """{"error":"x","code":"write_already_acked"}"""
+        val e = assertFailsWith<SharingApiException> {
+            api.acknowledgeWriteRequest(url, "dt_x", "w-1", WriteAckUpload("i-1", 2, "v1.a", "S2"))
+        }
+        assertEquals(FriendsError.WRITE_ALREADY_ACKED, e.friendsError)
+        assertEquals("/api/v1/write-requests/w-1/ack", requests[1].path)
+        assertEquals(
+            """{"signerIdentityId":"i-1","keyRevision":2,"payload":"v1.a","signature":"S2"}""",
+            requests[1].body
+        )
+    }
+
+    @Test
+    fun testDiscoverDetectsWrites() = runTest {
+        response = """{"apiVersions":["v1"],"features":["friends-v1","writes-v1"]}"""
+        assertTrue(api.discover(url).supportsWrites)
+        response = """{"apiVersions":["v1"],"features":["friends-v1"]}"""
+        assertFalse(api.discover(url).supportsWrites)
     }
 
     @Test

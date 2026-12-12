@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.HealthConnectDataType
+import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -124,7 +125,8 @@ class LoopDBImporterHealthConnectTest : BaseUnitTest() {
             StandardLogging(),
             fileOpener,
             OwnerIdentityStore(buildMemoryDatabase()),
-            ShareStore(buildMemoryDatabase())
+            ShareStore(buildMemoryDatabase()),
+            InboundWriteStore(buildMemoryDatabase())
         ).importHabitsFromFile(userFile)
     }
 }

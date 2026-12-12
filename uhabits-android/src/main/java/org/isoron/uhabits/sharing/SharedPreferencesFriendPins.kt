@@ -86,6 +86,7 @@ class SharedPreferencesFriendPins(
         .put("localName", pin.localName ?: JSONObject.NULL)
         .put("emojis", pin.emojiIndices?.let { JSONArray(it) } ?: JSONObject.NULL)
         .put("digitsReason", pin.digitsReason?.code ?: JSONObject.NULL)
+        .put("notifyEntries", pin.notifyEntries)
         .toString()
 
     private fun decode(text: String): FriendPin? = try {
@@ -104,7 +105,8 @@ class SharedPreferencesFriendPins(
             mcp = json.optBoolean("mcp", false),
             localName = if (json.isNull("localName")) null else json.getString("localName"),
             emojiIndices = json.optJSONArray("emojis")?.let { array -> List(array.length()) { array.getInt(it) } },
-            digitsReason = DigitsReason.of(json.optString("digitsReason"))
+            digitsReason = DigitsReason.of(json.optString("digitsReason")),
+            notifyEntries = json.optBoolean("notifyEntries", true)
         )
     } catch (e: JSONException) {
         null

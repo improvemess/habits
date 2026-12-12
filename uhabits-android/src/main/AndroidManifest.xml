@@ -376,6 +376,11 @@
             android:name=".receivers.TimerReceiver"
             android:exported="false" />
 
+        <!-- "Undo" in the notification about an entry a friend recorded (#373). -->
+        <receiver
+            android:name=".sharing.WriteUndoReceiver"
+            android:exported="false" />
+
         <receiver android:name=".receivers.WidgetReceiver"
             android:exported="true"
             android:permission="false">

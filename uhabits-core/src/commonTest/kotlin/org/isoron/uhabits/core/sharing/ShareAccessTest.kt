@@ -72,7 +72,7 @@ class ShareAccessTest : BaseUnitTest() {
             listOf(FriendDevice(bob.id, bob.keys.x25519PublicKeyEncoded, bob.keys.ed25519PublicKeyEncoded, bob.fingerprint, null, true))
         )
         pins.put(pinOf(bob.keys, "fs-1"))
-        access = ShareAccess(store, api, GrantService(identity, friendshipsApi, grantsApi, tokens), pins, tokens, { 99 }) {
+        access = ShareAccess(store, api, GrantService(identity, friendshipsApi, grantsApi, tokens), pins, tokens, ShareWriterStore(db), { 99 }) {
             outboxChanges++
         }
         habit = fixtures.createEmptyHabit()
@@ -103,7 +103,10 @@ class ShareAccessTest : BaseUnitTest() {
     @Test
     fun testRevokeFriendOnlyTellsTheServer() = runTest {
         init()
+        val writers = ShareWriterStore(db)
+        writers.put(ShareWriter(server, "s1", "fs-1", bob.id, 1))
         access.revokeFriend(share, "fs-1")
+        assertTrue(writers.findAll().isEmpty(), "the write permission goes with the access")
         assertEquals(listOf("s1" to "fs-1"), api.revokedFriends)
         assertEquals(share, store.findById(share.id), "the key stays: revoking does not exclude for real")
         assertTrue(api.rotations.isEmpty())

@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.PeriodUnit
+import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 
 /**
@@ -114,7 +115,13 @@ class FriendsService(
                 logger.error("Skipping unreadable entry ${entry.date} of ${friendShare.shareId}: ${e.message}")
             }
         }
-        store.update(friendShare.id, FriendShare.Status.of(content.status), content.revision, metadata)
+        store.update(
+            friendShare.id,
+            FriendShare.Status.of(content.status),
+            content.revision,
+            metadata,
+            canWrite = "write" in content.permissions
+        )
         return true
     }
 
@@ -131,8 +138,14 @@ class FriendsService(
         habit.description = meta.description
         habit.color = PaletteColor(meta.color)
         habit.frequency = Frequency(meta.frequencyNumerator, meta.frequencyDenominator, meta.frequencyUnit?.let { PeriodUnit.fromId(it) })
-        habit.type = if (meta.habitType == HabitEvent.Type.NUMERICAL) HabitType.NUMERICAL else HabitType.YES_NO
-        habit.unit = meta.unit
+        habit.type = when {
+            meta.habitType != HabitEvent.Type.NUMERICAL -> HabitType.YES_NO
+            meta.kind == HabitEvent.Kind.TIME_OF_DAY -> HabitType.TIME_OF_DAY
+            else -> HabitType.NUMERICAL
+        }
+        if (meta.kind == HabitEvent.Kind.DURATION) habit.unitKind = UnitKind.DURATION
+        // The wire unit of durations and times is only the plain text "min".
+        habit.unit = if (habit.isDuration) "" else meta.unit
         meta.target?.let { habit.targetValue = it }
         meta.targetUpper?.let { habit.targetValueUpper = it }
         habit.targetType = when (meta.targetType) {
