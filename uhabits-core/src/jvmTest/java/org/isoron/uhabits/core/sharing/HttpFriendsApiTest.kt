@@ -194,6 +194,33 @@ class HttpFriendsApiTest {
     }
 
     @Test
+    fun testTheFieldsOfTheEmojiCheck() = runTest {
+        status = 201
+        response = """{"codeId":"c-1","code":"CODE","url":"u","fingerprint":"111","expiresAt":"t","sasCommitment":"C"}"""
+        assertEquals("C", api.createFriendCode(url, "it_s", null, null, "C").sasCommitment)
+        assertEquals("""{"sasCommitment":"C"}""", requests[0].body)
+
+        response = """{"issuer":$peerJson,"expiresAt":"t","sasCommitment":null}"""
+        assertNull(api.resolveFriendCode(url, "Zq3v1mT0cX8yWb2nA5rK4g").sasCommitment)
+
+        val sas = """"sas":{"commitment":"C","requesterNonce":"R","issuerNonce":null}"""
+        response = """{"requestId":"r-1","state":"pending","issuer":$peerJson,"expiresAt":"t",$sas}"""
+        val sent = api.sendFriendRequest(url, "it_s", "CODE1234567890123", null, "R")
+        assertEquals(SasValues("C", "R", null), sent.sas)
+        assertEquals("""{"sasNonce":"R"}""", requests[2].body)
+
+        response = """{"requests":[{"requestId":"r-1","direction":"incoming","state":"accepted","peer":$peerJson,
+            "createdAt":"a","expiresAt":"b","sas":{"commitment":"C","requesterNonce":"R","issuerNonce":"I"}}]}"""
+        assertEquals(SasValues("C", "R", "I"), api.listFriendRequests(url, "it_s").single().sas)
+
+        status = 204
+        response = ""
+        api.revealFriendRequest(url, "it_s", "r-1", "I")
+        assertEquals("/api/v1/friend-requests/r-1/reveal", requests.last().path)
+        assertEquals("""{"sasNonce":"I"}""", requests.last().body)
+    }
+
+    @Test
     fun testListFriendships() = runTest {
         response = """{"friendships":[
             {"friendshipId":"f-1","state":"active","endedReason":null,"peer":{"personId":"p-2","displayName":"Alice","fingerprint":"111"},"createdAt":"a","endedAt":null},
