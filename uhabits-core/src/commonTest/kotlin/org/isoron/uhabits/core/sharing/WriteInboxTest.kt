@@ -111,6 +111,7 @@ class WriteInboxTest : BaseUnitTest() {
     private val friendshipsApi = FakeFriendshipsApi()
     private val writesApi = FakeInboxWritesApi()
     private val events = mutableListOf<CreateRepetitionCommand>()
+    private val announced = mutableListOf<InboundWrite>()
 
     private suspend fun init() {
         setToday(today)
@@ -153,7 +154,8 @@ class WriteInboxTest : BaseUnitTest() {
         ExternalEntryWriter(habitList, commandRunner, mock()),
         now = { now },
         maxAppliedPerDay = maxAppliedPerDay,
-        publish = publish
+        publish = publish,
+        onApplied = { announced.add(it) }
     )
 
     private fun befriend(person: TestPerson, friendshipId: String) {
@@ -952,6 +954,34 @@ class WriteInboxTest : BaseUnitTest() {
         writesApi.failAck = null
         inbox.sync()
         assertFalse(inbox.isNeeded())
+    }
+
+    // What the owner is told
+
+    @Test
+    fun testOnlyAppliedRequestsAreAnnounced() = runTest {
+        init()
+        val habit = shared()
+        val applied = request(habit, yes())
+        request(habit, yes(), date = today.minus(5))
+        inbox.sync()
+        inbox.sync()
+        assertEquals(listOf(applied), announced.map { it.requestId })
+    }
+
+    @Test
+    fun testRecordedListsOneEntryPerDayThatStillStands() = runTest {
+        init()
+        val habit = shared()
+        val earlier = request(habit, yes(), date = yesterday)
+        val first = request(habit, yes())
+        val second = request(habit, no())
+        inbox.sync()
+        assertEquals(listOf(second, earlier), inbox.recorded(habit.habit).map { it.requestId })
+        inbox.undo(second)
+        assertEquals(listOf(first, earlier), inbox.recorded(habit.habit).map { it.requestId })
+        habit.ownerWrites(Entry.NO)
+        assertEquals(listOf(earlier), inbox.recorded(habit.habit).map { it.requestId })
     }
 
     // The server

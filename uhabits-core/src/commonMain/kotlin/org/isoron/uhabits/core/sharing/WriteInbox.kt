@@ -70,6 +70,8 @@ class WriteInbox(
     private val maxAppliedPerDay: Int = MAX_APPLIED_PER_DAY,
     /** Sends changed entries to the friends, so that they see them once the answer arrives. */
     private val publish: suspend () -> Unit = {},
+    /** Called for every request [sync] has just applied, so that the owner hears of it (#373). */
+    private val onApplied: (InboundWrite) -> Unit = {},
     private val now: () -> Long
 ) {
     /** A request whose sender is verified and whose content could be opened. */
@@ -115,7 +117,9 @@ class WriteInbox(
                 }
             }
         }
-        val processed = candidates.sortedBy { it.request.createdAt }.mapNotNull { process(it) }
+        val processed = candidates.sortedBy { it.request.createdAt }.mapNotNull { candidate ->
+            process(candidate)?.also { if (it.status == InboundWrite.Status.APPLIED) onApplied(it) }
+        }
         publish()
         sendAnswers(errors)
         WriteSync(processed, errors)
@@ -150,6 +154,17 @@ class WriteInbox(
         writers.findAll().any { shares.findByShareId(it.shareId)?.ended == false } ||
             history.findUnacknowledged().any { it.writeRequestId != null && it.senderFingerprint != null }
 
+    /**
+     * The applied requests of [habit] whose entry still stands, so that [undo] works for them: at
+     * most one per day, the newest day first.
+     */
+    fun recorded(habit: Habit): List<InboundWrite> = history.findByHabit(habit.uuid ?: "")
+        .filter { it.status == InboundWrite.Status.APPLIED && stands(habit, it) }
+        .groupBy { it.date }
+        .values
+        .map { day -> day.maxWith(compareBy<InboundWrite> { it.appliedAt }.thenBy { it.createdAt }) }
+        .sortedByDescending { it.date.unixTime }
+
     /** Servers with a share that a friend may or could write to. */
     private fun servers(): List<String> {
         val ids = (writers.findAll().map { it.shareId } + history.findAll().map { it.shareId }).toSet()
@@ -163,8 +178,8 @@ class WriteInbox(
         val write = history.find(requestId) ?: return null
         if (write.status != InboundWrite.Status.APPLIED) return null
         val habit = habitList.getByUUID(write.habitUuid) ?: return null
+        if (!stands(habit, write)) return null
         val current = habit.originalEntries.get(write.date)
-        if (current.value != write.newValue || current.timeOfDay != write.newTime) return null
         return CreateRepetitionCommand(
             habitList,
             habit,
@@ -174,6 +189,12 @@ class WriteInbox(
             EntrySource.APP,
             write.prevTime
         )
+    }
+
+    /** Whether the day still holds what [write] wrote. */
+    private fun stands(habit: Habit, write: InboundWrite): Boolean {
+        val current = habit.originalEntries.get(write.date)
+        return current.value == write.newValue && current.timeOfDay == write.newTime
     }
 
     /**
