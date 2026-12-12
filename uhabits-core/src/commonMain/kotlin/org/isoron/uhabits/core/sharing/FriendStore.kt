@@ -169,6 +169,12 @@ class FriendStore(private val db: Database) {
         db.run("DELETE FROM FriendShares WHERE id = ?") { bindLong(1, id) }
     }
 
+    /** Forgets all followed habits and their entries, e.g. when all data is deleted. */
+    fun clear() {
+        db.run("DELETE FROM FriendEntries")
+        db.run("DELETE FROM FriendShares")
+    }
+
     /** Stores the value of a day as in [org.isoron.uhabits.core.models.Entry.value]; UNKNOWN removes it. */
     fun setEntry(friendShare: Long, date: LocalDate, value: Int?) {
         if (value == null) {

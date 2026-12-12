@@ -55,6 +55,16 @@ class ShareStoreTest {
     }
 
     @Test
+    fun testClearRemovesSharesAndOutbox() = runTest {
+        val store = store()
+        val share = store.add()
+        store.enqueue(OutboxItem(share.id, OutboxItem.Kind.META, null, 1))
+        store.clear()
+        assertTrue(store.findAll().isEmpty())
+        assertTrue(store.pending(share.id).isEmpty())
+    }
+
+    @Test
     fun testEndedSharesAreNotActive() = runTest {
         val store = store()
         val a = store.add("s1", server = "https://a")

@@ -43,6 +43,10 @@ class OwnerIdentityStore(private val db: Database) {
         }
     }
 
+    fun clear() {
+        db.run("DELETE FROM OwnerIdentity")
+    }
+
     /** Returns the stored identity, generating and storing one if needed. */
     fun getOrCreate(): OwnerIdentity =
         load() ?: OwnerIdentity.generate().also { save(it) }
