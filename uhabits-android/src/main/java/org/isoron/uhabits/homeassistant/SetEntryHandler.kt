@@ -20,16 +20,13 @@ package org.isoron.uhabits.homeassistant
 
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.time.LocalDate
-import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.CommandRunner
-import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.EntrySource
-import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.commands.ExternalEntryWriter
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.ui.NotificationTray
 import java.security.MessageDigest
-import kotlin.math.roundToInt
 
 /**
  * Handles a "set entry" command sent by Home Assistant.
@@ -48,9 +45,11 @@ import kotlin.math.roundToInt
 @Inject
 class SetEntryHandler(
     private val habitList: HabitList,
-    private val commandRunner: CommandRunner,
-    private val notificationTray: NotificationTray
+    commandRunner: CommandRunner,
+    notificationTray: NotificationTray
 ) {
+    private val writer = ExternalEntryWriter(habitList, commandRunner, notificationTray)
+
     sealed interface Result {
         data class Ok(val habit: Habit, val date: LocalDate, val value: Int) : Result
 
@@ -74,54 +73,22 @@ class SetEntryHandler(
             ?.let { habitList.getByUUID(it) }
             ?: return Result.UnknownHabit
 
-        val today = getToday()
-        val date = when (val raw = extras(EXTRA_DATE)?.trim()) {
-            null, "" -> today
-            else -> parseDate(raw) ?: return Result.InvalidDate
-        }
-        if (date.isNewerThan(today)) return Result.InvalidDate
-
-        val raw = extras(EXTRA_VALUE)?.trim()?.lowercase() ?: return Result.InvalidValue
-        val value = (if (habit.isNumerical) numericalValue(raw) else yesNoValue(raw))
-            ?: return Result.InvalidValue
-
-        val notes = habit.originalEntries.get(date).notes
-        commandRunner.run(
-            CreateRepetitionCommand(habitList, habit, date, value, notes, EntrySource.EXTERNAL)
+        val result = writer.write(
+            habit,
+            extras(EXTRA_DATE),
+            extras(EXTRA_VALUE),
+            EntrySource.EXTERNAL
         )
-        if (date == today) notificationTray.cancel(habit)
-        return Result.Ok(habit, date, value)
+        return when (result) {
+            is ExternalEntryWriter.Result.Ok -> Result.Ok(habit, result.date, result.value)
+            ExternalEntryWriter.Result.InvalidDate -> Result.InvalidDate
+            ExternalEntryWriter.Result.InvalidValue -> Result.InvalidValue
+        }
     }
 
     private fun tokenMatches(given: String?, expected: String): Boolean {
         if (given == null) return false
         return MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
-    }
-
-    private fun yesNoValue(raw: String): Int? = when (raw) {
-        "yes", "1", "true" -> Entry.YES_MANUAL
-        "no", "0", "false" -> Entry.NO
-        "skip" -> Entry.SKIP
-        "unknown" -> Entry.UNKNOWN
-        else -> null
-    }
-
-    /** Numerical entries are stored in thousandths of the habit's unit. */
-    private fun numericalValue(raw: String): Int? {
-        val number = raw.toDoubleOrNull() ?: return null
-        if (number.isNaN() || number < 0 || number > MAX_NUMERICAL_VALUE) return null
-        return (number * 1000).roundToInt()
-    }
-
-    private fun parseDate(raw: String): LocalDate? {
-        val match = DATE_PATTERN.matchEntire(raw) ?: return null
-        val (y, m, d) = match.destructured
-        val month = m.toInt()
-        val day = d.toInt()
-        if (month !in 1..12 || day !in 1..31) return null
-        val date = LocalDate(y.toInt(), month, day)
-        // Rejects days that do not exist in that month, e.g. 2026-02-30.
-        return date.takeIf { it.toCSVString() == raw }
     }
 
     companion object {
@@ -130,9 +97,5 @@ class SetEntryHandler(
         const val EXTRA_HABIT_UUID = "habit_uuid"
         const val EXTRA_VALUE = "value"
         const val EXTRA_DATE = "date"
-
-        /** Keeps `value * 1000` well within [Int]. */
-        private const val MAX_NUMERICAL_VALUE = 1_000_000.0
-        private val DATE_PATTERN = Regex("""(\d{4})-(\d{2})-(\d{2})""")
     }
 }
