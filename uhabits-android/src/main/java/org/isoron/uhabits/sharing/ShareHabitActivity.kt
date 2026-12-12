@@ -59,7 +59,7 @@ class ShareHabitActivity : FriendsScreenActivity() {
         data object Loading : State()
         data object Form : State()
         data object Sharing : State()
-        data class Done(val reached: List<String>, val failed: List<Failure>, val skipped: Int) : State()
+        data class Done(val reached: List<String>, val failed: List<Failure>, val skipped: List<String>) : State()
     }
 
     private data class Failure(val friend: FriendPin, val reason: String)
@@ -299,11 +299,11 @@ class ShareHabitActivity : FriendsScreenActivity() {
                 share = current
                 val reached = mutableListOf<String>()
                 val failed = mutableListOf<Failure>()
-                var skipped = 0
+                val skipped = mutableListOf<String>()
                 for (friend in friends) {
                     try {
                         val sent = component.grantService.shareWithFriend(current, friend, current.keyRevision)
-                        skipped += sent.skippedDevices
+                        if (sent.skippedDevices > 0) skipped.add(friendName(friend))
                         reached.add(friendName(friend))
                         having = having + friend.friendshipId.orEmpty()
                     } catch (e: CancellationException) {
@@ -368,7 +368,9 @@ class ShareHabitActivity : FriendsScreenActivity() {
             )
             if (done.reached.isNotEmpty()) body.add(ui.paragraph(success))
         }
-        if (done.skipped > 0) body.add(ui.note(getString(R.string.share_friend_skipped, done.skipped), center = true))
+        if (done.skipped.isNotEmpty()) {
+            body.add(ui.note(getString(R.string.share_phone_skipped, joinNames(done.skipped)), center = true))
+        }
         footer.add(
             ui.button(
                 getString(R.string.friends_done),
