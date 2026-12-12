@@ -58,7 +58,7 @@ class ListHabitsMenu(
         inflater.inflate(R.menu.list_habits, menu)
         createSearchBar(menu)
         createMenuItems(menu)
-        createFriendsButton(menu)
+        updateFriendsButton()
         updateArrows(menu)
     }
 
@@ -73,8 +73,8 @@ class ListHabitsMenu(
     }
 
     /** The friends button with the number of requests and offered habits that wait for an answer. */
-    private fun createFriendsButton(menu: Menu) {
-        val item = menu.findItem(R.id.actionFriends)
+    fun updateFriendsButton() {
+        val item = menu?.findItem(R.id.actionFriends) ?: return
         val view = item.actionView ?: return
         val waiting = FriendsStatus(activity).waiting
         view.findViewById<TextView>(R.id.friendsBadge).apply {

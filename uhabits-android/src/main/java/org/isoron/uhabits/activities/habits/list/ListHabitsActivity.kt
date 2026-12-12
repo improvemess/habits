@@ -106,6 +106,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     override fun onResume() {
         screen.refresh()
         screen.onAttached()
+        menu.updateFriendsButton()
         screen.showCheatDayNoticeIfNeeded()
         rootView.postInvalidate()
         midnightTimer.onResume()
@@ -160,7 +161,8 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        invalidateOptionsMenu()
+        // Opening a submenu changes nothing; recreating the menu meanwhile can leave its popup empty.
+        if (!item.hasSubMenu()) invalidateOptionsMenu()
         return menu.onItemSelected(item)
     }
 
