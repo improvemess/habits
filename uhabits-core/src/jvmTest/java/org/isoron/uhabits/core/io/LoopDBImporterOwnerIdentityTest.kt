@@ -27,6 +27,7 @@ import org.isoron.platform.io.run
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
+import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentity
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
@@ -107,6 +108,17 @@ class LoopDBImporterOwnerIdentityTest : BaseUnitTest() {
     }
 
     @Test
+    fun testRestoredShareQueuesItsMetadata() = runTest {
+        initStores()
+        importBackup { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            ShareStore(db).insert("s1", "h1", "https://a", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
+        }
+        val id = shareStore.findByShareId("s1")!!.id
+        assertEquals(listOf(OutboxItem(id, OutboxItem.Kind.META, null, 0)), shareStore.pending(id))
+    }
+
+    @Test
     fun testBackupKeepsTheKeyRevisionOfAShare() = runTest {
         initStores()
         val key = ShareKey.generate()
@@ -125,7 +137,9 @@ class LoopDBImporterOwnerIdentityTest : BaseUnitTest() {
             val share = ShareStore(db).insert("s1", "h1", "https://a", ShareKey.generate(), LocalDate(2026, 11, 24), 0)
             ShareStore(db).markEnded(share.id)
         }
-        assertEquals(true, shareStore.findByShareId("s1")?.ended)
+        val imported = shareStore.findByShareId("s1")!!
+        assertEquals(true, imported.ended)
+        assertEquals(emptyList(), shareStore.pending(imported.id))
     }
 
     @Test

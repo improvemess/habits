@@ -42,6 +42,7 @@ import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
+import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.ShareStore
@@ -264,6 +265,8 @@ class LoopDBImporter(
      * anything. Only called once the backup's owner identity is the local one
      * (see [importOwnerIdentity]): a share authenticates to its server as that
      * owner, so importing it under a different local identity could never sync.
+     * The metadata of each restored share that has not ended is queued, because
+     * the server may still hold what an older version of the app sent.
      */
     private fun importShares(db: Database) {
         db.query(
@@ -287,7 +290,11 @@ class LoopDBImporter(
                 createdAt,
                 keyRevision
             )
-            if (ended != 0) shareStore.markEnded(share.id)
+            if (ended != 0) {
+                shareStore.markEnded(share.id)
+            } else {
+                shareStore.enqueue(OutboxItem(share.id, OutboxItem.Kind.META, null, 0))
+            }
         }
     }
 
