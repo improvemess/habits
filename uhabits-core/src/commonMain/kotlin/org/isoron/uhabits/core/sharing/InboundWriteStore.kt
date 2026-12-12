@@ -21,6 +21,8 @@ package org.isoron.uhabits.core.sharing
 import org.isoron.platform.io.Database
 import org.isoron.platform.io.PreparedStatement
 import org.isoron.platform.io.StepResult
+import org.isoron.platform.io.begin
+import org.isoron.platform.io.commit
 import org.isoron.platform.io.run
 import org.isoron.platform.time.LocalDate
 
@@ -49,7 +51,12 @@ data class InboundWrite(
     val appliedAt: Long? = null,
     val undoneAt: Long? = null,
     /** When the server accepted the acknowledgement of [status]; null while it still has to be sent. */
-    val ackedAt: Long? = null
+    val ackedAt: Long? = null,
+    /** Id assigned by the server, needed to answer (again). */
+    val writeRequestId: String? = null,
+    /** Fingerprint of the verified device that sent the request, signed into the answer. */
+    val senderFingerprint: String? = null,
+    val op: WriteRequest.Op? = null
 ) {
     /** The values are those of the acknowledgement. */
     enum class Status(val value: String) {
@@ -72,12 +79,27 @@ data class InboundWrite(
  */
 class InboundWriteStore(private val db: Database) {
 
+    /** Runs [block] in one database transaction, so that an entry and its history are stored together. */
+    fun <T> transaction(block: () -> T): T {
+        db.begin()
+        var success = false
+        try {
+            val result = block()
+            db.commit()
+            success = true
+            return result
+        } finally {
+            if (!success) db.run("ROLLBACK")
+        }
+    }
+
     /** Stores [write], unless its request id is known already. */
     fun insert(write: InboundWrite) {
         db.run(
             "INSERT OR IGNORE INTO InboundWrites(request_id, share, habit_uuid, friendship_id, sender_identity_id, " +
                 "date, prev_value, prev_time, new_value, new_time, status, reason, created_at, received_at, " +
-                "applied_at, undone_at, acked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "applied_at, undone_at, acked_at, write_request_id, sender_fingerprint, op) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, write.requestId)
             bindText(2, write.shareId)
@@ -90,13 +112,15 @@ class InboundWriteStore(private val db: Database) {
             bindNullableInt(9, write.newValue)
             bindNullableInt(10, write.newTime)
             bindText(11, write.status.value)
-            val reason = write.reason
-            if (reason == null) bindNull(12) else bindText(12, reason)
+            bindNullableText(12, write.reason)
             bindLong(13, write.createdAt)
             bindLong(14, write.receivedAt)
             bindNullableLong(15, write.appliedAt)
             bindNullableLong(16, write.undoneAt)
             bindNullableLong(17, write.ackedAt)
+            bindNullableText(18, write.writeRequestId)
+            bindNullableText(19, write.senderFingerprint)
+            bindNullableText(20, write.op?.code)
         }
     }
 
@@ -151,11 +175,15 @@ class InboundWriteStore(private val db: Database) {
         if (value == null) bindNull(index) else bindLong(index, value)
     }
 
+    private fun PreparedStatement.bindNullableText(index: Int, value: String?) {
+        if (value == null) bindNull(index) else bindText(index, value)
+    }
+
     private fun query(where: String, bind: PreparedStatement.() -> Unit): List<InboundWrite> {
         val stmt = db.prepareStatement(
             "SELECT request_id, share, habit_uuid, friendship_id, sender_identity_id, date, prev_value, prev_time, " +
-                "new_value, new_time, status, reason, created_at, received_at, applied_at, undone_at, acked_at " +
-                "FROM InboundWrites $where ORDER BY created_at, request_id"
+                "new_value, new_time, status, reason, created_at, received_at, applied_at, undone_at, acked_at, " +
+                "write_request_id, sender_fingerprint, op FROM InboundWrites $where ORDER BY created_at, request_id"
         )
         stmt.bind()
         val result = mutableListOf<InboundWrite>()
@@ -179,7 +207,10 @@ class InboundWriteStore(private val db: Database) {
                     receivedAt = stmt.getLong(13),
                     appliedAt = stmt.getLongOrNull(14),
                     undoneAt = stmt.getLongOrNull(15),
-                    ackedAt = stmt.getLongOrNull(16)
+                    ackedAt = stmt.getLongOrNull(16),
+                    writeRequestId = stmt.getTextOrNull(17),
+                    senderFingerprint = stmt.getTextOrNull(18),
+                    op = stmt.getTextOrNull(19)?.let { code -> WriteRequest.Op.entries.firstOrNull { it.code == code } }
                 )
             )
         }

@@ -27,6 +27,7 @@ import org.isoron.platform.io.DatabaseOpener
 import org.isoron.platform.io.FileOpener
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.commands.CommandRunner
+import org.isoron.uhabits.core.commands.ExternalEntryWriter
 import org.isoron.uhabits.core.io.GenericImporter
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.HabitList
@@ -67,6 +68,7 @@ import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
 import org.isoron.uhabits.core.sharing.WriteAccess
+import org.isoron.uhabits.core.sharing.WriteInbox
 import org.isoron.uhabits.core.sharing.WriteSender
 import org.isoron.uhabits.core.sharing.WritesApi
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
@@ -137,6 +139,7 @@ abstract class HabitsApplicationComponent(
     abstract val inboundWriteStore: InboundWriteStore
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
+    abstract val writeInbox: WriteInbox
     abstract val shareSyncer: ShareSyncer
     abstract val sharingService: SharingService
     abstract val taskRunner: TaskRunner
@@ -296,6 +299,37 @@ abstract class HabitsApplicationComponent(
         store: FriendStore,
         friends: FriendsService
     ): GrantInbox = GrantInbox(identity, friendships, inbox, pins, store, friends) { System.currentTimeMillis() }
+
+    @AppScope
+    @Provides
+    open fun writeInbox(
+        identity: IdentityService,
+        friendships: FriendshipsApi,
+        writes: WritesApi,
+        pins: FriendPinStore,
+        shareStore: ShareStore,
+        shareWriterStore: ShareWriterStore,
+        inboundWriteStore: InboundWriteStore,
+        sharingApi: SharingApi,
+        deviceTokenStore: DeviceTokenStore,
+        ownerIdentityStore: OwnerIdentityStore,
+        deviceIdentity: DeviceIdentity,
+        habitList: HabitList,
+        commandRunner: CommandRunner,
+        notificationTray: NotificationTray
+    ): WriteInbox = WriteInbox(
+        identity,
+        friendships,
+        writes,
+        pins,
+        shareStore,
+        shareWriterStore,
+        inboundWriteStore,
+        ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
+        habitList,
+        commandRunner,
+        ExternalEntryWriter(habitList, commandRunner, notificationTray)
+    ) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

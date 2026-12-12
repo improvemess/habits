@@ -104,6 +104,24 @@ class ExternalEntryWriterTest : BaseUnitTest() {
     }
 
     @Test
+    fun testClearingANumericalEntryNeedsThePolicy() {
+        numerical.originalEntries.add(Entry(today, 1000))
+        assertEquals(Result.InvalidValue, write(numerical, "unknown"))
+        assertEquals(
+            Result.Ok(today, Entry.UNKNOWN),
+            write(numerical, "unknown", policy = WritePolicy(numericalUnknown = true))
+        )
+    }
+
+    @Test
+    fun testPreparingWritesNothing() {
+        val prepared = writer.prepare(yesNo, null, "yes", EntrySource.FRIEND, timeOfDay = 420)
+        assertEquals(Result.Ok(today, Entry.YES_MANUAL), prepared.result)
+        assertEquals(420, prepared.command?.timeOfDay)
+        assertEquals(Entry.UNKNOWN, yesNo.originalEntries.get(today).value)
+    }
+
+    @Test
     fun testPolicyLimitsTheDateRange() {
         val earliest = today.minus(1)
         val policy = WritePolicy(earliestDate = earliest)

@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.core.commands
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.tatarka.inject.annotations.Inject
@@ -50,6 +51,32 @@ open class CommandRunner(
                 }
             }
         )
+    }
+
+    /**
+     * Runs [block] while no other command runs, for callers that must look at the data and change
+     * it in one step. [block] runs its command itself and returns it, or null if it changed
+     * nothing; listeners hear of it as after [run]. Returns once they did.
+     */
+    open suspend fun runExclusively(block: () -> Command?) {
+        val done = CompletableDeferred<Unit>()
+        taskRunner.execute(
+            object : Task {
+                private var outcome: Result<Command?> = Result.success(null)
+
+                override suspend fun doInBackground() {
+                    outcome = runCatching { executionLock.withLock { block() } }
+                }
+
+                override fun onPostExecute() {
+                    outcome.onSuccess { command ->
+                        command?.let { notifyListeners(it) }
+                        done.complete(Unit)
+                    }.onFailure { done.completeExceptionally(it) }
+                }
+            }
+        )
+        done.await()
     }
 
     open fun addListener(l: Listener) {

@@ -35,5 +35,8 @@ enum class EntrySource {
     AUTOMATION,
 
     /** An external integration writing back into the app. */
-    EXTERNAL
+    EXTERNAL,
+
+    /** A friend (or an AI assistant acting as one), see [org.isoron.uhabits.core.sharing.WriteInbox]. */
+    FRIEND
 }
