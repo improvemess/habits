@@ -32,12 +32,14 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import org.isoron.platform.gui.FontAwesome
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitState
 import org.isoron.uhabits.databinding.ShowHabitBinding
+import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyToolbarInsets
 import org.isoron.uhabits.utils.setupToolbar
@@ -50,6 +52,15 @@ class ShowHabitView(context: Context) : FrameLayout(context) {
     init {
         binding.toolbar.applyToolbarInsets()
         addView(binding.root)
+    }
+
+    /** The row "Sharing" with [text]; hidden if null. */
+    fun setSharing(text: String?, onClick: () -> Unit) {
+        binding.sharingRow.visibility = if (text == null) GONE else VISIBLE
+        binding.sharingText.text = text
+        binding.sharingIcon.text = FontAwesome.SHARE
+        binding.sharingIcon.typeface = InterfaceUtils.getFontAwesome(context)
+        binding.sharingRow.setOnClickListener { onClick() }
     }
 
     fun setState(data: ShowHabitState) {

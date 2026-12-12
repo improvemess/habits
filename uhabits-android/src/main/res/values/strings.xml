@@ -541,7 +541,6 @@
     <string name="pref_streak_flame_title">Show streak flame</string>
     <string name="pref_streak_flame_description">Show a flame with the number of days you completed the habit in a row instead of the score circle. Days off allowed by the habit frequency keep the streak alive without adding to the number.</string>
     <string name="share_with_friends">Share with friends</string>
-    <string name="shared_with_friends">Shared with friends</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Share</string>
     <string name="share_unnamed_friend">Unnamed friend</string>
@@ -921,4 +920,14 @@
     <string name="share_stop_all_message">Nobody gets new entries of this habit.</string>
     <string name="share_stop_all_note">What your friends already received stays with them.</string>
     <string name="share_phone_skipped">A phone of %1$s could not be verified and was left out.</string>
+    <string name="shared_icon">Shared</string>
+    <string name="pref_shared_icon_title">Show shared icon</string>
+    <string name="pref_shared_icon_description">Mark habits in the list that others can see.</string>
+    <string name="sharing_row_label">Sharing</string>
+    <string name="sharing_not_shared">Not shared</string>
+    <string name="sharing_with_one">Shared with %1$s</string>
+    <plurals name="sharing_with_more">
+        <item quantity="one">Shared with %1$s and %2$d more</item>
+        <item quantity="other">Shared with %1$s and %2$d more</item>
+    </plurals>
 </resources>

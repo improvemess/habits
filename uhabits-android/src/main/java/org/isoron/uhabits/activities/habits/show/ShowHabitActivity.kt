@@ -64,6 +64,9 @@ import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitPresenter
 import org.isoron.uhabits.core.ui.views.DarkTheme
 import org.isoron.uhabits.core.ui.views.OnDateClickedListener
 import org.isoron.uhabits.intents.IntentFactory
+import org.isoron.uhabits.sharing.refreshAudience
+import org.isoron.uhabits.sharing.sharingIntent
+import org.isoron.uhabits.sharing.sharingSummary
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.currentTheme
 import org.isoron.uhabits.utils.dismissCurrentAndShow
@@ -191,6 +194,18 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             (it as HistoryEditorDialog).setOnDateClickedListener(presenter.historyCardPresenter)
         }
         screen.refresh()
+        showSharing()
+        scope.launch {
+            refreshAudience(this@ShowHabitActivity, habit)
+            showSharing()
+        }
+    }
+
+    /** The row "Sharing" (#352): who sees the habit, leading to the access or the share screen. */
+    private fun showSharing() {
+        view.setSharing(sharingSummary(this, habit)) {
+            intent.data?.let { startActivity(sharingIntent(this, it)) }
+        }
     }
 
     override fun onPause() {

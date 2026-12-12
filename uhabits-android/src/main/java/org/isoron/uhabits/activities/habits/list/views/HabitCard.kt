@@ -309,10 +309,10 @@ class HabitCardView(
         }
 
         sharedIcon = TextView(context).apply {
-            text = FontAwesome.USERS
+            text = FontAwesome.SHARE
             typeface = InterfaceUtils.getFontAwesome(context)
             textSize = 12f
-            contentDescription = resources.getString(R.string.shared_with_friends)
+            contentDescription = resources.getString(R.string.shared_icon)
             val margin = dp(4f).toInt()
             layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 setMargins(0, dp(1f).toInt(), 0, dp(1f).toInt())

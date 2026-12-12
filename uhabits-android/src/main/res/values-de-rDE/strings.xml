@@ -430,7 +430,6 @@
     <string name="select_public_backup_folder">Öffentlichen Backup-Ordner auswählen</string>
     <string name="no_public_backup_folder_selected">Kein Ordner ausgewählt</string>
     <string name="share_with_friends">Mit Freunden teilen</string>
-    <string name="shared_with_friends">Mit Freunden geteilt</string>
     <string name="share_server">Server: %1$s</string>
     <string name="share_start">Teilen</string>
     <string name="share_unnamed_friend">Unbenannter Freund</string>
@@ -850,4 +849,14 @@
     <string name="share_stop_all_message">Niemand bekommt neue Einträge dieser Gewohnheit.</string>
     <string name="share_stop_all_note">Was deine Freunde schon erhalten haben, bleibt dort.</string>
     <string name="share_phone_skipped">Ein Handy von %1$s konnte nicht geprüft werden und wurde ausgelassen.</string>
+    <string name="shared_icon">Geteilt</string>
+    <string name="pref_shared_icon_title">Teilen-Symbol zeigen</string>
+    <string name="pref_shared_icon_description">Gewohnheiten in der Liste markieren, die andere sehen können.</string>
+    <string name="sharing_row_label">Teilen</string>
+    <string name="sharing_not_shared">Nicht geteilt</string>
+    <string name="sharing_with_one">Geteilt mit %1$s</string>
+    <plurals name="sharing_with_more">
+        <item quantity="one">Geteilt mit %1$s und %2$d weiterem</item>
+        <item quantity="other">Geteilt mit %1$s und %2$d weiteren</item>
+    </plurals>
 </resources>

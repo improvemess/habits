@@ -94,6 +94,9 @@ class SharedPreferencesStorage(
             "pref_streak_flame" -> {
                 preferences.isStreakFlameEnabled = getBoolean(key, true)
             }
+            "pref_shared_icon" -> {
+                preferences.isSharedIconEnabled = getBoolean(key, true)
+            }
             "pref_cheat_days" -> {
                 CheatDayLevel.fromId(getString(key, "1").toIntOrNull() ?: 1)?.let { preferences.cheatDayLevel = it }
             }

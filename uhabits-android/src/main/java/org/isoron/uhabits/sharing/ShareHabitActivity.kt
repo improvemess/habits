@@ -313,6 +313,9 @@ class ShareHabitActivity : FriendsScreenActivity() {
                         failed.add(Failure(friend, errorMessage(e, current.serverUrl)))
                     }
                 }
+                habit.uuid?.let {
+                    FriendsStatus(applicationContext).setAudience(it, having, having.isEmpty() && reached.isEmpty())
+                }
                 finished(State.Done(reached, failed, skipped))
             } catch (e: CancellationException) {
                 throw e

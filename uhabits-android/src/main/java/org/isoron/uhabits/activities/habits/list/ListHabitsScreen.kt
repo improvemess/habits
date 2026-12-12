@@ -177,7 +177,11 @@ class ListHabitsScreen(
                 },
                 theme = themeSwitcher.currentTheme!!,
                 showStreak = preferences.isStreakFlameEnabled,
-                sharedHabits = shareStore.sharedHabitUuids(),
+                sharedHabits = if (preferences.isSharedIconEnabled) {
+                    shareStore.sharedHabitUuids() - FriendsStatus(activity).seenByNobody
+                } else {
+                    emptySet()
+                },
                 cheatDayHistory = preferences.cheatDayHistory
             )
         )

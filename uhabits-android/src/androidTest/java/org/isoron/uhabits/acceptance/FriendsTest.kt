@@ -47,6 +47,7 @@ import org.isoron.uhabits.core.sharing.FriendStore
 import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
+import org.isoron.uhabits.intents.IntentFactory
 import org.isoron.uhabits.sharing.CompareActivity
 import org.isoron.uhabits.sharing.FriendConnectionsActivity
 import org.isoron.uhabits.sharing.FriendsActivity
@@ -158,6 +159,20 @@ class FriendsTest : BaseUserInterfaceTest() {
         onView(withContentDescription("Share with Alice")).perform(click())
         // "Share" is the title of the screen as well.
         onView(allOf(withText("Share"), isAssignableFrom(Button::class.java))).check(matches(isEnabled()))
+    }
+
+    @Test
+    fun shouldShowOnTheHabitScreenWhetherItIsShared() {
+        component.preferences.sharingServerUrl = SERVER
+        pin("Alice", "friendship-alice")
+        context.startActivity(
+            IntentFactory().startShowHabitActivity(context, component.habitList.getByPosition(0).id!!)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
+        verifyDisplaysText("Not shared")
+        clickText("Not shared")
+        verifyDisplaysText("Who can see it?")
     }
 
     private fun shareHabit() = context.startActivity(
