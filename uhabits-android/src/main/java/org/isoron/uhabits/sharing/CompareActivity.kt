@@ -60,6 +60,7 @@ class CompareActivity : FriendsScreenActivity() {
     override fun onResume() {
         super.onResume()
         if (!answered) render()
+        pin()?.let { FriendsNotifications.cancel(this, it.fingerprint) }
     }
 
     override fun onPause() {

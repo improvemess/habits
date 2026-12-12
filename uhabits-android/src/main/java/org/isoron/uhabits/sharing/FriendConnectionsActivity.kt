@@ -18,12 +18,17 @@
  */
 package org.isoron.uhabits.sharing
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -91,6 +96,13 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
 
     private val scan = registerForActivityResult(ScanActivity.Contract()) { text ->
         if (text != null) onLinkText(text)
+    }
+
+    private var notificationsRefused = false
+
+    private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationsRefused = !it
+        render()
     }
 
     private val back = object : OnBackPressedCallback(false) {
@@ -241,6 +253,8 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             step = Step.Code(
                 ShownCode(server, code.link, code.fingerprint, code.expiresAt, code.sasDropped, known)
             )
+            FriendsStatus(this).codeOpenUntil = epochMillis(code.expiresAt)
+            ShareSyncWork.scheduleFriendsWaiting(this)
         }
     }
 
@@ -267,6 +281,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             waiting.margins(bottom = 12)
             waiting.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             body.add(waiting)
+            notificationOffer(getString(R.string.friends_notify_question))?.let { body.add(it) }
             footer.add(ui.button(getString(R.string.friends_code_send), ButtonKind.SECONDARY) { send(code.link) })
         }
         val link = ui.text(code.link, 13f, R.attr.editorMuted)
@@ -418,6 +433,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
         run(candidate.serverUrl, getString(R.string.friends_sending)) {
             friends.sendRequest(candidate, friends.ownDisplayName, verified = false, mcp = candidate.mcp)
             step = Step.Sent(candidate.serverUrl, candidate.fingerprint)
+            ShareSyncWork.scheduleFriendsWaiting(this)
         }
     }
 
@@ -440,6 +456,7 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             R.string.friends_sent_text_digits
         }
         body.add(ui.hero("📨", getString(R.string.friends_sent_title), getString(next, name)))
+        notificationOffer(getString(R.string.friends_notify_question_name, name))?.let { body.add(it) }
         show(
             body = body,
             footerViews = listOf(
@@ -463,6 +480,19 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
                 .firstOrNull { it.serverUrl == sent.server && it.fingerprint == sent.fingerprint }
             if (outgoing != null) friends.cancel(outgoing)
             finish()
+        }
+    }
+
+    // Notifications
+
+    /** Offered while waiting, which explains why; null if allowed already or refused once. */
+    private fun notificationOffer(question: String): View? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (allowed || notificationsRefused) return null
+        return ui.banner(Tone.INFO, null, question, getString(R.string.friends_notify_yes)) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -549,6 +579,12 @@ class FriendConnectionsActivity : FriendsScreenActivity() {
             render()
             poll()
         }
+    }
+
+    private fun epochMillis(iso: String): Long = try {
+        Instant.parse(iso).toEpochMilli()
+    } catch (e: DateTimeParseException) {
+        0
     }
 
     private fun showError(text: String) {

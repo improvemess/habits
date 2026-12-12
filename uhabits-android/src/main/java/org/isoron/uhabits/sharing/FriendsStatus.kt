@@ -20,6 +20,7 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import org.isoron.uhabits.core.sharing.FriendOverview
+import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.json.JSONArray
 import org.json.JSONException
@@ -70,6 +71,20 @@ class FriendsStatus(context: Context) {
             prefs.edit().putStringSet(KEY_WARNINGS, value).apply()
         }
 
+    /** Requests the user was told about or has seen, so that none notifies twice. */
+    var knownRequests: Set<String>
+        get() = prefs.getStringSet(KEY_KNOWN, null).orEmpty().toSet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_KNOWN, value).apply()
+        }
+
+    /** Until when an own friend code waits for a request, as epoch milliseconds. */
+    var codeOpenUntil: Long
+        get() = prefs.getLong(KEY_CODE_OPEN, 0)
+        set(value) {
+            prefs.edit().putLong(KEY_CODE_OPEN, value).apply()
+        }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
@@ -79,20 +94,56 @@ class FriendsStatus(context: Context) {
         private const val KEY_WAITING = "waiting"
         private const val KEY_SHARED = "shared"
         private const val KEY_WARNINGS = "warnings"
+        private const val KEY_KNOWN = "known-requests"
+        private const val KEY_CODE_OPEN = "code-open-until"
     }
 }
 
 /**
  * Refreshes the friends. A failed emoji check is reported only once, so it is
  * kept here to warn about it on the friends screen, whichever screen found it.
+ * With [notify] (in the background) a new request and an accepted one are
+ * notified; a screen that shows them only remembers that they are known.
  */
 suspend fun HabitsApplicationComponent.refreshFriends(
     context: Context,
-    extraServers: Collection<String> = emptyList()
+    extraServers: Collection<String> = emptyList(),
+    notify: Boolean = false
 ): FriendOverview {
+    val sent = friendConnections.pins().filter { it.state == FriendPin.State.PROVISIONAL }
+        .map { it.serverUrl to it.fingerprint }
+        .toSet()
     val overview = friendConnections.refresh(extraServers)
+    val status = FriendsStatus(context)
     if (overview.mismatched.isNotEmpty()) {
-        FriendsStatus(context).warnings += overview.mismatched.map { context.friendName(it) }
+        status.warnings += overview.mismatched.map { context.friendName(it) }
+    }
+
+    val known = status.knownRequests
+    val pending = overview.incoming.map { it.request.requestId }.toSet()
+    val news = overview.incoming.filter { it.request.requestId !in known }
+    // Forget old ones only if every server answered.
+    status.knownRequests = if (overview.errors.isEmpty()) pending else known + pending
+    // The code did its job; no need to look for it any more.
+    if (news.isNotEmpty()) status.codeOpenUntil = 0
+
+    if (notify) {
+        news.forEach {
+            FriendsNotifications.newRequest(
+                context,
+                it.serverUrl,
+                it.request.requestId,
+                context.friendName(it.request.peer.displayName)
+            )
+        }
+        friendConnections.pins()
+            .filter { it.state == FriendPin.State.PINNED && (it.serverUrl to it.fingerprint) in sent }
+            .forEach { FriendsNotifications.accepted(context, it) }
     }
     return overview
 }
+
+/** Whether an answer is expected: an own code is open, or a sent request. */
+fun HabitsApplicationComponent.isWaitingForFriends(context: Context): Boolean =
+    FriendsStatus(context).codeOpenUntil > System.currentTimeMillis() ||
+        friendConnections.pins().any { it.state == FriendPin.State.PROVISIONAL }

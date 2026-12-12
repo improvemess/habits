@@ -814,4 +814,12 @@
     <string name="friends_camera_preview">Kamerabild</string>
     <string name="friends_no_camera_access">Kein Kamerazugriff</string>
     <string name="friends_no_camera_text">Du kannst trotzdem ein Bild des Codes auswählen oder den Link einfügen. Die Kamera wird nur zum Lesen von Codes benutzt; nichts wird gespeichert.</string>
+    <string name="friends_notification_channel">Freundschaftsanfragen</string>
+    <string name="friends_notification_request">%1$s möchte mit dir befreundet sein</string>
+    <string name="friends_notification_request_text">Zum Antworten tippen.</string>
+    <string name="friends_notification_accepted">%1$s hat angenommen</string>
+    <string name="friends_notification_accepted_text">Zum Vergleichen tippen.</string>
+    <string name="friends_notify_question">Sollen wir dir Bescheid geben, wenn die Anfrage kommt?</string>
+    <string name="friends_notify_question_name">Sollen wir dir Bescheid geben, wenn %1$s antwortet?</string>
+    <string name="friends_notify_yes">Ja, benachrichtigen</string>
 </resources>

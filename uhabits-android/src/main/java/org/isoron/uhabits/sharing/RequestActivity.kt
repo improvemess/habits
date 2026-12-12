@@ -52,6 +52,7 @@ class RequestActivity : FriendsScreenActivity() {
         server = intent.getStringExtra(EXTRA_SERVER).orEmpty()
         requestId = intent.getStringExtra(EXTRA_REQUEST)
         friendshipId = intent.getStringExtra(EXTRA_FRIENDSHIP)
+        requestId?.let { FriendsNotifications.cancel(this, it) }
         load()
     }
 
