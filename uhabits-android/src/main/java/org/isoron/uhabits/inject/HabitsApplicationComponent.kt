@@ -63,6 +63,7 @@ import org.isoron.uhabits.core.sharing.ShareSyncer
 import org.isoron.uhabits.core.sharing.SharedByMe
 import org.isoron.uhabits.core.sharing.SharingApi
 import org.isoron.uhabits.core.sharing.SharingService
+import org.isoron.uhabits.core.sharing.WritesApi
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.NotificationTray
@@ -203,6 +204,10 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun inboxApi(api: HttpFriendsApi): InboxApi = api
+
+    @AppScope
+    @Provides
+    open fun writesApi(api: HttpFriendsApi): WritesApi = api
 
     @AppScope
     @Provides

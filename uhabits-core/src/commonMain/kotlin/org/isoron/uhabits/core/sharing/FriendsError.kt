@@ -64,6 +64,10 @@ enum class FriendsError(val code: String) {
     RATE_LIMITED("rate_limited"),
     SAS_ALREADY_REVEALED("sas_already_revealed"),
     SAS_UNAVAILABLE("sas_unavailable"),
+    WRITE_NOT_ALLOWED("write_not_allowed"),
+    WRITE_REQUEST_NOT_FOUND("write_request_not_found"),
+    REQUEST_ID_CONFLICT("request_id_conflict"),
+    WRITE_ALREADY_ACKED("write_already_acked"),
 
     // Client-side conditions
     FINGERPRINT_MISMATCH("fingerprint_mismatch"),
