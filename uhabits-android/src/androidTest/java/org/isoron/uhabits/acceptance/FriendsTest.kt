@@ -20,16 +20,21 @@ package org.isoron.uhabits.acceptance
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import org.hamcrest.CoreMatchers.allOf
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.HabitsApplication
@@ -46,6 +51,7 @@ import org.isoron.uhabits.sharing.CompareActivity
 import org.isoron.uhabits.sharing.FriendConnectionsActivity
 import org.isoron.uhabits.sharing.FriendsActivity
 import org.isoron.uhabits.sharing.FriendsStatus
+import org.isoron.uhabits.sharing.ShareHabitActivity
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -59,6 +65,7 @@ class FriendsTest : BaseUserInterfaceTest() {
     private val store by lazy {
         FriendStore((context.applicationContext as HabitsApplication).component.db)
     }
+    private val component by lazy { (context.applicationContext as HabitsApplication).component }
     private val pins by lazy { SharedPreferencesFriendPins(context) }
 
     @After
@@ -136,6 +143,27 @@ class FriendsTest : BaseUserInterfaceTest() {
 
         verifyDisplaysText("This is not a valid friends link or friend code.")
     }
+
+    @Test
+    fun shouldShareAHabitInOneStep() {
+        shareHabit()
+        verifyDisplaysText("Add a friend first")
+
+        component.preferences.sharingServerUrl = SERVER
+        pin("Alice", "friendship-alice")
+        shareHabit()
+
+        verifyDisplaysText("Who can see it?")
+        verifyDisplaysText("From today")
+        onView(withContentDescription("Share with Alice")).perform(click())
+        // "Share" is the title of the screen as well.
+        onView(allOf(withText("Share"), isAssignableFrom(Button::class.java))).check(matches(isEnabled()))
+    }
+
+    private fun shareHabit() = context.startActivity(
+        ShareHabitActivity.intent(context, component.habitList.getByPosition(0))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    )
 
     private fun pin(name: String, friendshipId: String, emojis: List<Int>? = null) = pins.put(
         FriendPin(

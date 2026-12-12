@@ -241,7 +241,16 @@
 
         <activity
             android:name=".sharing.ShareHabitActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="@string/share_with_friends">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.activities.habits.show.ShowHabitActivity" />
+        </activity>
+
+        <activity
+            android:name=".sharing.HabitAccessActivity"
+            android:label="@string/share_access_title">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="org.isoron.uhabits.activities.habits.show.ShowHabitActivity" />
