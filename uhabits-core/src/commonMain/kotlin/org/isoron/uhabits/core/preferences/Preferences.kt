@@ -255,8 +255,8 @@ open class Preferences(private val storage: Storage) {
     open var sharingServerUrl: String
         get() {
             val url = storage.getString(SHARING_SERVER_KEY, SharingServers.DEFAULT)
-            // The first default never went live; installs that stored it use the real server.
-            return if (url.isBlank() || url == SharingServers.FORMER_DEFAULT) SharingServers.DEFAULT else url
+            // Installs that stored an earlier default use the current server.
+            return if (url.isBlank() || url in SharingServers.FORMER_DEFAULTS) SharingServers.DEFAULT else url
         }
         set(url) {
             storage.putString(SHARING_SERVER_KEY, url)

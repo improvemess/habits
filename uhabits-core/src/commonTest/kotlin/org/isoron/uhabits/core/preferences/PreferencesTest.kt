@@ -172,8 +172,8 @@ class PreferencesTest : BaseUnitTest() {
         assertEquals(SharingServers.DEFAULT, prefs.sharingServerUrl)
         prefs.sharingServerUrl = "https://example.com/habits"
         assertEquals("https://example.com/habits", prefs.sharingServerUrl)
-        // Installs that stored the first, never reachable default get the real server.
-        storage.putString(Preferences.SHARING_SERVER_KEY, SharingServers.FORMER_DEFAULT)
+        // Installs that stored an earlier default get the current server.
+        storage.putString(Preferences.SHARING_SERVER_KEY, SharingServers.FORMER_DEFAULTS.last())
         assertEquals(SharingServers.DEFAULT, prefs.sharingServerUrl)
         storage.putString(Preferences.SHARING_SERVER_KEY, "")
         assertEquals(SharingServers.DEFAULT, prefs.sharingServerUrl)
