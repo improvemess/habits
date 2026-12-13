@@ -31,7 +31,7 @@ data class Share(
     /** Id assigned by the server. */
     val shareId: String,
     val habitUuid: String,
-    /** Base URL of the sharing server, e.g. `https://uhabits.oliverlorenz.com`. */
+    /** Base URL of the sharing server, e.g. `https://share.habits.improvemess.com`. */
     val serverUrl: String,
     val key: ShareKey,
     /** First day whose entries are shared. */

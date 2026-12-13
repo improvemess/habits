@@ -35,10 +35,10 @@ enum class SharedHistory {
 
 /** Base URLs of sharing servers. */
 object SharingServers {
-    const val DEFAULT = "https://uhabits.oliverlorenz.com"
+    const val DEFAULT = "https://share.habits.improvemess.com"
 
-    /** The first default; it was never reachable (see [org.isoron.uhabits.core.preferences.Preferences.sharingServerUrl]). */
-    const val FORMER_DEFAULT = "https://habits.improvemess.com"
+    /** Earlier defaults; a stored one counts as unset (see [org.isoron.uhabits.core.preferences.Preferences.sharingServerUrl]). */
+    val FORMER_DEFAULTS = listOf("https://habits.improvemess.com", "https://uhabits.oliverlorenz.com")
 
     private val URL = Regex("^(https?)://[^/?#\\s]+(/[^?#\\s]*)?$")
 
