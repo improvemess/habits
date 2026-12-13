@@ -31,7 +31,7 @@ import org.isoron.uhabits.sharing.ui.FriendsUi
 import org.isoron.uhabits.sharing.ui.Tone
 import org.isoron.uhabits.sharing.ui.margins
 
-/** The status of a friend in words: "Checked", "Not checked" or "AI assistant". */
+/** The status of a friend in words: "Checked", "Not checked" or "Connected service". */
 fun friendChip(ui: FriendsUi, pin: FriendPin, status: FriendEntry.Status? = null): View {
     val (text, tone) = when {
         status == FriendEntry.Status.KEY_CHANGED -> R.string.friends_chip_key_changed to Tone.DANGER

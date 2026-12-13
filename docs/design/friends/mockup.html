@@ -264,13 +264,13 @@ function qr() {
 
 /* ---------- app screens ---------- */
 function friendCard(name, chip, habits, mine) {
-  return card('<button class="row" data-go="friend">' + avatar(name === 'AI assistant' ? 'ai' : name) + '<span class="grow"><span class="value"><b>' + name + '</b></span></span>' + chip + '</button>' +
+  return card('<button class="row" data-go="friend">' + avatar(name === 'Connected service' ? 'ai' : name) + '<span class="grow"><span class="value"><b>' + name + '</b></span></span>' + chip + '</button>' +
     (habits ? days() + habits : '') + '<div class="sub small muted">' + mine + '</div>');
 }
 function friendCards() {
   return friendCard('Anna', '<span class="chip ok">Checked</span>', habit('Running', 'teal', [1, 1, 0, 1], 72) + habit('Read pages', 'orange', [20, 15, 0, 30], 55), 'You share: Running') +
     friendCard('Ben', '<span class="chip warn">Not checked</span>', habit('Running', 'purple', [0, 1, 1, 0], 40), 'You share nothing with Ben') +
-    friendCard('AI assistant', '<span class="chip ai">AI assistant</span>', '', 'You share: Running, Meditate') +
+    friendCard('Connected service', '<span class="chip ai">Connected service</span>', '', 'You share: Running, Meditate') +
     card('<div class="row">' + avatar('Carla') + '<span class="grow"><span class="value"><b>Carla</b></span><span class="label">Has not accepted yet</span></span><button class="btn inline text" data-go="friends">Cancel</button></div>') +
     card('<div class="sub" style="border:0"><span class="label">From an old invite link</span></div>' + habit('Stretching', 'orange', [1, 0, 1, 1], 60) + '<div class="sub small muted">Add this person as a friend to see their name.</div>');
 }
@@ -398,9 +398,9 @@ def('confirm', 'Add a friend', '3. Send the request', function (s) {
   return screen({ back: 'add', title: 'Send a request?', body: body, foot: s === 'error' ? btn('Show friends', 'friends') : btn('Send request', 'sent', '', s === 'offline' || s === 'loading') + btn('Cancel', 'friends', 'text') });
 });
 
-def('confirmai', 'Add a friend', '3. Connect an AI assistant', function (s) {
-  var body = card('<div class="row">' + avatar('ai') + '<span class="grow"><span class="value"><b>AI assistant</b></span><span class="label">assistant.example.org</span></span></div>') +
-    banner('ai', 'This is an AI assistant, not a person', 'It reads only the habits you share with it. It and the people who run it can read them while it answers you.');
+def('confirmai', 'Add a friend', '3. Connect an Connected service', function (s) {
+  var body = card('<div class="row">' + avatar('ai') + '<span class="grow"><span class="value"><b>Connected service</b></span><span class="label">assistant.example.org</span></span></div>') +
+    banner('ai', 'This is an Connected service, not a person', 'It reads only the habits you share with it. It and the people who run it can read them while it answers you.');
   if (s === 'loading') body = waiting('Connecting', '');
   if (s === 'empty') body = body + '<p class="muted">Nothing is shared with it until you choose a habit.</p>';
   if (s === 'offline') body = offline('Connect when you are online again.') + body;
@@ -473,7 +473,7 @@ def('detail', 'Share a habit', 'Habit screen', function (s) {
   else body += card(row('<span style="width:24px">' + I.share + '</span>', 'Sharing', who, '<span class="muted">&rsaquo;</span>', s === 'empty' ? 'share' : 'access')) + card(row('', 'Frequency', '3 times per week') + row('', 'Reminder', '07:00'));
   if (s === 'normal') body += '<h3>Recorded by friends</h3>' + card(
     '<div class="row"><span class="grow"><span class="value">Today: done</span><span class="label">Recorded by Anna, 14:02</span></span><button class="btn inline text" data-go="detail">Undo</button></div>' +
-    '<div class="row"><span class="grow"><span class="value">Wed 9 Dec: done</span><span class="label">Recorded by AI assistant, 21:10</span></span><button class="btn inline text" data-go="detail">Undo</button></div>');
+    '<div class="row"><span class="grow"><span class="value">Wed 9 Dec: done</span><span class="label">Recorded by Connected service, 21:10</span></span><button class="btn inline text" data-go="detail">Undo</button></div>');
   if (s === 'offline') body = offline('New entries are sent later.') + body;
   if (s === 'error') body = banner('err', 'Friends do not see your latest entries', 'Sending failed.', 'Try again', 'detail') + body;
   return '<div style="display:contents;' + habitVars('teal') + '">' + screen({ back: 'list', title: 'Running', pill: '<span class="pill">Build &middot; Yes or no</span>', body: body }) + '</div>';
@@ -502,11 +502,11 @@ function periodRow(id, title, sub) {
 }
 def('share', 'Share a habit', 'Share (one screen)', function (s) {
   function friend(who, name, sub) { return pick(who, name, sub) + (switches[who] ? recordRows(who, name) : ''); }
-  var list = card(friend('Anna', 'Anna', 'Checked') + friend('Ben', 'Ben', 'Not checked yet') + friend('ai', 'AI assistant', 'Can read it while answering you') +
+  var list = card(friend('Anna', 'Anna', 'Checked') + friend('Ben', 'Ben', 'Not checked yet') + friend('ai', 'Connected service', 'Can read it while answering you') +
     pick('Carla', 'Carla', 'Uses another server, cannot be shared with', true) + '<button class="row" data-go="add"><span class="dot">+</span><span class="grow"><span class="value">Add a friend</span></span></button>');
   var rest = '<h3>How much can they see?</h3>' + card('<div role="radiogroup">' + periodRow('today', 'From today', 'Older entries stay private') + periodRow('all', 'Whole history', 'Everything you ever entered') + '</div>') +
     '<p class="small muted">Notes are never shared. Friends can only look, unless you allow them to record entries.</p>' +
-    (switches.ai ? banner('ai', 'You are sharing with an AI assistant', 'It and the people who run it can read this habit while it answers you.') : '');
+    (switches.ai ? banner('ai', 'You are sharing with an Connected service', 'It and the people who run it can read this habit while it answers you.') : '');
   var n = Object.keys(switches).filter(function (k) { return switches[k]; }).length;
   var body = '<h3>Who can see it?</h3>' + list + rest, foot = btn('Share', 'shared', '', !n);
   if (s === 'empty') { body = hero('🤝', 'Add a friend first', 'Then you come right back here to share "Running".'); foot = btn('Add a friend', 'add'); }
@@ -528,7 +528,7 @@ def('shared', 'Share a habit', 'Shared', function (s) {
 def('access', 'Manage access', 'Who can see this habit', function (s) {
   function who(av, name, since) { return '<div class="row">' + avatar(av) + '<span class="grow"><span class="value">' + name + '</span><span class="label">Since ' + since + '</span></span><button class="btn inline text" data-go="stop"' + (s === 'offline' ? ' disabled' : '') + '>Stop sharing</button></div>'; }
   var off = s === 'offline';
-  var body = card(who('Anna', 'Anna', '3 Dec') + recordRows('Anna', 'Anna', off) + who('ai', 'AI assistant', 'today') + recordRows('ai', 'AI assistant', off)) +
+  var body = card(who('Anna', 'Anna', '3 Dec') + recordRows('Anna', 'Anna', off) + who('ai', 'Connected service', 'today') + recordRows('ai', 'Connected service', off)) +
     '<p class="small muted">Your own entries always win. You see every entry a friend records, and can undo it.</p>';
   if (s === 'loading') body = skeletonCards(2);
   if (s === 'empty') body = hero('🔒', 'Only you', 'Nobody else can see this habit.');
@@ -566,7 +566,7 @@ def('warnrecord', 'Record entries', 'Friend not checked', function (s) {
   if (s === 'offline') content = offline('Allowing needs a connection.') + content;
   if (s === 'error') content = banner('err', 'Ben cannot record entries yet', 'The server did not answer. Please try again.') + content;
   return '<div style="display:contents;' + habitVars('teal') + '">' + SCREENS.share.render('normal') + '<div class="scrim"><div class="sheet" role="dialog" aria-label="Let Ben record entries?">' + content + '</div></div></div>';
-}, 'Also shown for an AI assistant that is not checked. "Allow anyway" turns the switch on.');
+}, 'Also shown for an Connected service that is not checked. "Allow anyway" turns the switch on.');
 
 def('notification', 'Record entries', 'Owner: notification', function (s) {
   function note(title, text, undo) {
@@ -574,7 +574,7 @@ def('notification', 'Record entries', 'Owner: notification', function (s) {
       (text ? '<span class="muted">' + text + '</span><br>' : '') + (undo ? '<button class="btn inline text" data-go="notification" data-undo="1">Undo</button>' : '') + '</div>';
   }
   var one = note('Anna marked "Meditate" as done for today', '', true);
-  var body = one + note('AI assistant recorded 2 entries', 'Read pages: added 5 pages today<br>Go to bed: 22:45 yesterday', true);
+  var body = one + note('Connected service recorded 2 entries', 'Read pages: added 5 pages today<br>Go to bed: 22:45 yesterday', true);
   if (s === 'empty') body = note('Nothing to undo', 'The entry was changed since.', false);
   if (s === 'loading') body = note('Undoing', '', false);
   if (s === 'offline') body = note('Undone', 'Anna learns about it when you are online.', false);
@@ -623,7 +623,7 @@ def('recordstatus', 'Record entries', "Friend's view: states", function (s) {
   return screen({ back: 'record', title: 'Your entries', pill: '<span class="pill">Running &middot; from Anna</span>', body: body });
 }, 'The states as a list. In the app they sit on the habit screen below the control.');
 
-/* ---------- web pages (AI assistant) ---------- */
+/* ---------- web pages (Connected service) ---------- */
 function web(path, title, body, foot) {
   return '<div class="bar"><span class="url">assistant.example.org' + path + '</span></div><div class="body"><h1 style="font-size:24px">' + title + '</h1>' + body + (foot || '') + '</div>';
 }
@@ -634,7 +634,7 @@ function steps(n) {
 }
 var webOffline = 'This page cannot reach the server. It tries again by itself.';
 
-def('webconsent', 'Web: AI assistant', 'Allow access', function (s) {
+def('webconsent', 'Web: Connected service', 'Allow access', function (s) {
   var create = card('<span class="label">Your new password, shown only now</span><p class="digits" style="word-break:break-all">k7Qm-2xVd-9rTa-LpW4</p>' + btn('Copy', '', 'tonal') + '<p class="small muted" style="margin:8px 0 0">Keep it in your password manager. It cannot be recovered.</p>', 'pad') +
     btn('I saved it: allow', 'webstep1');
   var have = '<h3>Been here before?</h3>' + card('<div class="row"><span class="grow"><span class="label">Password</span><input type="password" aria-label="Password" autocomplete="current-password" placeholder="Your password"></span></div>') + btn('Allow', 'weboverview', 'tonal');
@@ -646,13 +646,13 @@ def('webconsent', 'Web: AI assistant', 'Allow access', function (s) {
   if (s === 'empty') body = intro + create;
   if (s === 'offline') body = banner('', 'No connection', 'Reload the page when you are online.') + body;
   if (s === 'error') body = banner('err', 'That password did not work', 'Check it and try again.') + intro + have;
-  return web('/authorize', 'Connect your AI assistant', body, foot);
+  return web('/authorize', 'Connect your Connected service', body, foot);
 }, 'The app name comes from the client that asks. "Empty" is a first visit.');
 
-def('webstep1', 'Web: AI assistant', 'Step 1: add to your phone', function (s) {
+def('webstep1', 'Web: Connected service', 'Step 1: add to your phone', function (s) {
   var body = steps(1) + '<p>Scan with the Improvemess Habits app: <b>Friends &rarr; Add a friend &rarr; Scan a code</b>.</p>' + qr() +
     btn('Open in the app', 'webstep2', 'tonal') + '<p class="center small muted" role="status">Works once, until 19 Dec. Waiting for your phone...</p>' +
-    card('<div class="row"><span class="grow"><span class="label">Name shown in your app</span><input type="text" aria-label="Name shown in your app" value="AI assistant"></span></div>') +
+    card('<div class="row"><span class="grow"><span class="label">Name shown in your app</span><input type="text" aria-label="Name shown in your app" value="Connected service"></span></div>') +
     details('Advanced', '<p class="small muted">Server: habits.example.com (change)</p>');
   if (s === 'loading') body = steps(1) + waiting('Making your code', '');
   if (s === 'empty') body = steps(1) + '<p>No app yet? Install Improvemess Habits, then come back.</p>' + btn('How to install', '', 'tonal') + btn('Show my code', 'webstep1');
@@ -661,7 +661,7 @@ def('webstep1', 'Web: AI assistant', 'Step 1: add to your phone', function (s) {
   return web('/friend', 'Add to your phone', body, btn('Demo: phone sends a request', 'webstep2', 'text'));
 }, 'On a phone, "Open in the app" comes first and the QR code second.');
 
-def('webstep2', 'Web: AI assistant', 'Step 2: compare emojis', function (s) {
+def('webstep2', 'Web: Connected service', 'Step 2: compare emojis', function (s) {
   var body = steps(2) + '<p><b>Oli</b> wants to connect. Does your phone show the same, in the same order?</p>' + emojiCard() + safety() + btn('They match', 'webstep3', '', s === 'offline') + btn("They don't match", 'webstep1', 'danger', s === 'offline');
   if (s === 'loading') body = steps(2) + waiting('Preparing the emojis', '');
   if (s === 'empty') body = steps(2) + waiting('Waiting for your phone', 'Open the app and send the request.');
@@ -670,8 +670,8 @@ def('webstep2', 'Web: AI assistant', 'Step 2: compare emojis', function (s) {
   return web('/friend', 'Compare emojis', body);
 });
 
-def('webstep3', 'Web: AI assistant', 'Step 3: share a habit', function (s) {
-  var body = steps(3) + banner('ok', 'Connected', 'Now open a habit in the app, tap Sharing and choose "AI assistant".') + card(row('', '', '1. Open a habit') + row('', '', '2. Tap Sharing') + row('', '', '3. Turn on AI assistant')) + '<p class="center small muted" role="status">Waiting for your first habit...</p>';
+def('webstep3', 'Web: Connected service', 'Step 3: share a habit', function (s) {
+  var body = steps(3) + banner('ok', 'Connected', 'Now open a habit in the app, tap Sharing and choose "Connected service".') + card(row('', '', '1. Open a habit') + row('', '', '2. Tap Sharing') + row('', '', '3. Turn on Connected service')) + '<p class="center small muted" role="status">Waiting for your first habit...</p>';
   if (s === 'loading') body = steps(3) + waiting('Finishing', '');
   if (s === 'empty') body = steps(3) + hero('🌱', 'Nothing shared yet', 'Share a habit in the app. It appears here by itself.');
   if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
@@ -679,25 +679,25 @@ def('webstep3', 'Web: AI assistant', 'Step 3: share a habit', function (s) {
   return web('/friend', 'Share a habit', body, btn('Go to overview', 'weboverview'));
 });
 
-def('weboverview', 'Web: AI assistant', 'Overview (returning)', function (s) {
+def('weboverview', 'Web: Connected service', 'Overview (returning)', function (s) {
   var body = '<h3>Friends and their habits</h3>' + card('<div class="row">' + avatar('Oli') + '<span class="grow"><span class="value"><b>Oli</b></span><span class="label">Running, Meditate</span></span><button class="btn inline text">Remove</button></div>') + btn('Add a friend', 'webstep1', 'tonal') +
-    details('Advanced', '<p class="small muted">Name shown to friends: AI assistant</p>' + btn('Sign out', 'websignin', 'tonal') + btn('Delete all my data', 'webdelete', 'danger'));
+    details('Advanced', '<p class="small muted">Name shown to friends: Connected service</p>' + btn('Sign out', 'websignin', 'tonal') + btn('Delete all my data', 'webdelete', 'danger'));
   if (s === 'loading') body = skeletonCards(2);
   if (s === 'empty') body = hero('🤝', 'No friends yet', 'Add your phone, then share a habit with this assistant.') + btn('Add to your phone', 'webstep1');
   if (s === 'offline') body = banner('', 'No connection', webOffline) + body;
   if (s === 'error') body = banner('warn', 'You are signed out soon', 'Sign in again to go on.', 'Sign in', 'websignin') + body;
-  return web('/friend', 'Your AI assistant', body);
+  return web('/friend', 'Your Connected service', body);
 });
 
-def('websignin', 'Web: AI assistant', 'Sign in', function (s) {
+def('websignin', 'Web: Connected service', 'Sign in', function (s) {
   var form = card('<div class="row"><span class="grow"><span class="label">Password</span><input type="password" aria-label="Password" autocomplete="current-password" placeholder="Your password"></span></div>') + btn('Sign in', 'weboverview', '', s === 'offline' || s === 'loading');
   var msg = s === 'offline' ? banner('', 'No connection', webOffline) : s === 'error' ? banner('err', 'That password did not work', 'Check it and try again.') : '';
   if (s === 'loading') form = waiting('Signing in', '');
-  if (s === 'empty') msg = '<p class="muted">You get a password when your AI assistant connects for the first time.</p>';
+  if (s === 'empty') msg = '<p class="muted">You get a password when your Connected service connects for the first time.</p>';
   return web('/friend', 'Sign in', msg + form);
 });
 
-def('webdelete', 'Web: AI assistant', 'Delete all data', function (s) {
+def('webdelete', 'Web: Connected service', 'Delete all data', function (s) {
   var body = banner('err', 'This cannot be undone', 'All habits shared with this assistant are removed from this server and all its friendships end. Friends have to share again.') + btn('Delete all my data', 'websignin', 'danger', s === 'offline' || s === 'loading') + btn('Cancel', 'weboverview', 'text');
   if (s === 'loading') body = waiting('Deleting', '');
   if (s === 'empty') body = hero('✅', 'Nothing stored', 'There is no data to delete.') + btn('Back', 'weboverview');
