@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.0.0](https://github.com/improvemess/habits/compare/v4.2.0...v5.0.0) (2026-12-13)
+
+### ⚠ BREAKING CHANGES
+
+* the default sharing server is now
+  https://share.habits.improvemess.com.
+
+  🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+  ---------
+
+* **release:** dev → main ([#401](https://github.com/improvemess/habits/issues/401)) ([aa9c063](https://github.com/improvemess/habits/commit/aa9c063aec5a4933155c0f6092ffe1799c8674ad))
+* **release:** merge main into dev ([f25d695](https://github.com/improvemess/habits/commit/f25d695431252908a409b1d991ec004189db18bd))
+
+### Features
+
+* call the AI assistant a connected service ([#405](https://github.com/improvemess/habits/issues/405)) ([f311cb7](https://github.com/improvemess/habits/commit/f311cb702a79491328c68044a3e3938fb5226594)), closes [#403](https://github.com/improvemess/habits/issues/403)
+* use share.habits.improvemess.com as the sharing server ([#406](https://github.com/improvemess/habits/issues/406)) ([63dfddd](https://github.com/improvemess/habits/commit/63dfdddf27c72bdaa9ffae30174e689a327398b2)), closes [#404](https://github.com/improvemess/habits/issues/404)
+
 ## [4.2.0](https://github.com/improvemess/habits/compare/v4.1.0...v4.2.0) (2026-12-12)
 
 * design wording and screens for recording entries ([#380](https://github.com/improvemess/habits/issues/380)) ([93431c5](https://github.com/improvemess/habits/commit/93431c57793807676a80b6b566b9f307664307fd)), closes [#365](https://github.com/improvemess/habits/issues/365), references [#371](https://github.com/improvemess/habits/issues/371) [#373](https://github.com/improvemess/habits/issues/373) [#375](https://github.com/improvemess/habits/issues/375) [#370](https://github.com/improvemess/habits/issues/370)
