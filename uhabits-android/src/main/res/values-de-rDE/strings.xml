@@ -566,7 +566,7 @@
     <string name="fc_repin">Neuen Schlüssel prüfen und speichern</string>
     <string name="fc_repin_title">Neuen Schlüssel speichern?</string>
     <string name="fc_repin_message">Tu das nur, nachdem du die neue Sicherheitsnummer persönlich mit deinem Freund verglichen hast. Sonst könnte sich jemand anderes als dein Freund ausgeben.</string>
-    <string name="fc_mcp_explanation">Ein KI-Assistent kann die Gewohnheiten lesen, die du mit ihm teilst, während er eine Anfrage seines Nutzers verarbeitet, ebenso sein Betreiber. Teile nur, was sie sehen sollen, und entferne den Freund, um das zu beenden.</string>
+    <string name="fc_mcp_explanation">Ein verbundener Dienst, etwa ein KI-Assistent oder eine Hausautomation, kann die Gewohnheiten lesen, die du mit ihm teilst, ebenso sein Betreiber. Einträge schreiben kann er nur, wo du es erlaubst. Teile nur, was sie sehen sollen, und entferne den Freund, um das zu beenden.</string>
     <string name="fc_unpinned">Auf diesem Handy nicht geprüft</string>
     <string name="fc_unpinned_message">Diese Freundschaft ist auf einem anderen Handy entstanden. Übernimm sie hier und vergleicht dann eure Sicherheitsnummern.</string>
     <string name="fc_pin">Hier übernehmen</string>
@@ -659,7 +659,7 @@
     <string name="friends_back">Zurück</string>
     <string name="friends_close">Schließen</string>
     <string name="friends_loading_list">Wird geladen</string>
-    <string name="friends_ai_assistant">KI-Assistent</string>
+    <string name="friends_ai_assistant">Verbundener Dienst</string>
     <string name="friends_section_waiting">Wartet auf dich</string>
     <string name="friends_empty_title">Noch keine Freunde</string>
     <string name="friends_no_connection">Keine Verbindung</string>
@@ -690,7 +690,7 @@
     <string name="friends_they_differ">Sie stimmen nicht überein</string>
     <string name="friends_mismatch">Verschiedene Nummern können bedeuten, dass jemand dazwischensteht. Trefft euch oder nutzt einen anderen Weg für den Code und versucht es erneut.</string>
     <string name="friends_details">Details</string>
-    <string name="friends_ai_title">Das ist ein KI-Assistent, keine Person</string>
+    <string name="friends_ai_title">Das ist ein verbundener Dienst, keine Person</string>
     <string name="friends_nothing_shared">%1$s teilt noch nichts mit dir, und du teilst nichts mit %1$s.</string>
     <string name="friends_shares_with_you">%1$s teilt mit dir</string>
     <string name="friends_you_share_with">Du teilst mit %1$s</string>
@@ -760,8 +760,8 @@
     <string name="friends_compare_first">Vergleicht die Emojis, bevor du teilst</string>
     <string name="friends_send_explanation">%1$s muss die Anfrage annehmen. Dann vergleicht ihr eine Reihe Emojis.</string>
     <string name="friends_send_explanation_digits">%1$s muss die Anfrage annehmen. Dann vergleicht ihr die Sicherheitsnummern.</string>
-    <string name="friends_ai_connect_title">Assistenten verbinden?</string>
-    <string name="friends_ai_connect_text">Er liest nur die Gewohnheiten, die du mit ihm teilst. Er und seine Betreiber können sie lesen, während er dir antwortet.</string>
+    <string name="friends_ai_connect_title">Dienst verbinden?</string>
+    <string name="friends_ai_connect_text">Er liest nur die Gewohnheiten, die du mit ihm teilst. Er und seine Betreiber können sie lesen.</string>
     <string name="friends_connect">Verbinden</string>
     <string name="friends_sending">Wird gesendet</string>
     <string name="friends_show_friends">Freunde zeigen</string>
@@ -798,9 +798,9 @@
     <string name="share_whole_history">Ganzer Verlauf</string>
     <string name="share_whole_history_note">Alles, was du je eingetragen hast</string>
     <string name="share_note">Notizen werden nie geteilt. Freunde können nur ansehen, nichts ändern.</string>
-    <string name="share_ai_note">Kann sie lesen, während er dir antwortet</string>
-    <string name="share_ai_title">Du teilst mit einem KI-Assistenten</string>
-    <string name="share_ai_text">Er und seine Betreiber können diese Gewohnheit lesen, während er dir antwortet.</string>
+    <string name="share_ai_note">Kann diese Gewohnheit lesen</string>
+    <string name="share_ai_title">Du teilst mit einem verbundenen Dienst</string>
+    <string name="share_ai_text">Er und seine Betreiber können diese Gewohnheit lesen.</string>
     <string name="share_other_server">Nutzt einen anderen Server, Teilen nicht möglich</string>
     <string name="share_has_it">Sieht sie bereits</string>
     <string name="share_not_checked_yet">Noch nicht geprüft</string>

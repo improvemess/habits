@@ -637,7 +637,7 @@
     <string name="fc_repin">Verify and pin the new key</string>
     <string name="fc_repin_title">Pin the new key?</string>
     <string name="fc_repin_message">Only do this after you compared the new safety number with your friend in person. Otherwise somebody else may be pretending to be your friend.</string>
-    <string name="fc_mcp_explanation">An AI assistant can read the habits you share with it while it processes a request of its user, and so can its operator. Share only what you want them to see, and remove the friend to stop.</string>
+    <string name="fc_mcp_explanation">A connected service, such as an AI assistant or a home automation, can read the habits you share with it, and so can its operator. It can record entries only where you allow that. Share only what you want them to see, and remove the friend to stop.</string>
     <string name="fc_unpinned">Not checked on this phone</string>
     <string name="fc_unpinned_message">This friendship was made on another phone. Add it here, then compare safety numbers with your friend.</string>
     <string name="fc_pin">Add here</string>
@@ -730,7 +730,7 @@
     <string name="friends_back">Back</string>
     <string name="friends_close">Close</string>
     <string name="friends_loading_list">Loading</string>
-    <string name="friends_ai_assistant">AI assistant</string>
+    <string name="friends_ai_assistant">Connected service</string>
     <string name="friends_section_waiting">Waiting for you</string>
     <string name="friends_empty_title">No friends yet</string>
     <string name="friends_no_connection">No connection</string>
@@ -761,7 +761,7 @@
     <string name="friends_they_differ">They don\'t match</string>
     <string name="friends_mismatch">Different numbers can mean that somebody is in between. Meet in person or use another way to send the code, then try again.</string>
     <string name="friends_details">Details</string>
-    <string name="friends_ai_title">This is an AI assistant, not a person</string>
+    <string name="friends_ai_title">This is a connected service, not a person</string>
     <string name="friends_nothing_shared">%1$s shares nothing with you yet, and you share nothing with %1$s.</string>
     <string name="friends_shares_with_you">%1$s shares with you</string>
     <string name="friends_you_share_with">You share with %1$s</string>
@@ -831,8 +831,8 @@
     <string name="friends_compare_first">Compare emojis before you share</string>
     <string name="friends_send_explanation">%1$s has to accept. Then you both compare a row of emojis.</string>
     <string name="friends_send_explanation_digits">%1$s has to accept. Then you both compare the safety numbers.</string>
-    <string name="friends_ai_connect_title">Connect assistant?</string>
-    <string name="friends_ai_connect_text">It reads only the habits you share with it. It and the people who run it can read them while it answers you.</string>
+    <string name="friends_ai_connect_title">Connect service?</string>
+    <string name="friends_ai_connect_text">It reads only the habits you share with it. It and the people who run it can read them.</string>
     <string name="friends_connect">Connect</string>
     <string name="friends_sending">Sending</string>
     <string name="friends_show_friends">Show friends</string>
@@ -869,9 +869,9 @@
     <string name="share_whole_history">Whole history</string>
     <string name="share_whole_history_note">Everything you ever entered</string>
     <string name="share_note">Notes are never shared. Friends can look, not change.</string>
-    <string name="share_ai_note">Can read it while answering you</string>
-    <string name="share_ai_title">You are sharing with an AI assistant</string>
-    <string name="share_ai_text">It and the people who run it can read this habit while it answers you.</string>
+    <string name="share_ai_note">Can read this habit</string>
+    <string name="share_ai_title">You are sharing with a connected service</string>
+    <string name="share_ai_text">It and the people who run it can read this habit.</string>
     <string name="share_other_server">Uses another server, cannot be shared with</string>
     <string name="share_has_it">Sees it already</string>
     <string name="share_not_checked_yet">Not checked yet</string>
