@@ -232,7 +232,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="uhabits.oliverlorenz.com" android:pathPrefix="/friend/" />
+                <data android:scheme="https" android:host="share.habits.improvemess.com" android:pathPrefix="/friend/" />
             </intent-filter>
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"

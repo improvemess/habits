@@ -1,4 +1,4 @@
-# Word list: friends and AI assistants
+# Word list: friends and connected services
 
 One everyday word per thing, the same in the app, on the web pages and in the texts of the
 assistant tools. German addresses the user as "du".
@@ -8,7 +8,7 @@ assistant tools. German addresses the user as "du".
 | English | German | Meaning | Do not use |
 | --- | --- | --- | --- |
 | friend | Freund | a person you are connected with | peer, identity, reader, friendship |
-| AI assistant | KI-Assistent | an assistant that can read habits you share with it | MCP, MCP server, a product name |
+| connected service | verbundener Dienst | a program, such as an AI assistant or a home automation, that can read habits you share with it and record entries where you allow it | AI assistant as the name of the friend, MCP, MCP server, a product name |
 | name | Name | what friends see; you can rename a friend on your phone | display name, label |
 | code | Code | what one phone shows and the other scans; "friend code" (Freundescode) where needed | invite code |
 | friend link | Freundeslink | the same invitation as text, to send | invite link (except for old ones) |
@@ -75,7 +75,7 @@ assistant tools. German addresses the user as "du".
 | Anna has to accept. Then you both compare a row of emojis. | Anna muss die Anfrage annehmen. Dann vergleicht ihr eine Reihe Emojis. |
 | What Anna already received stays with them. | Was Anna schon erhalten hat, bleibt dort. |
 | Friends can only look, unless you allow them to record entries. Notes are never shared. | Freunde können nur ansehen, außer du erlaubst ihnen, Einträge zu erfassen. Notizen werden nie geteilt. |
-| This is an AI assistant, not a person. | Das ist ein KI-Assistent, keine Person. |
+| This is a connected service, not a person. | Das ist ein verbundener Dienst, keine Person. |
 | It and the people who run it can read this habit while it answers you. | Er und seine Betreiber können diese Gewohnheit lesen, während er dir antwortet. |
 | You see what was last received. | Du siehst, was zuletzt empfangen wurde. |
 | Friend without a name | Freund ohne Namen |

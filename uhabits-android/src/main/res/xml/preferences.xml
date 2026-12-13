@@ -162,7 +162,7 @@
 
         <EditTextPreference
                 android:key="pref_sharing_server"
-                android:defaultValue="https://uhabits.oliverlorenz.com"
+                android:defaultValue="https://share.habits.improvemess.com"
                 android:inputType="textUri"
                 android:title="@string/pref_sharing_server"
                 app:iconSpaceReserved="false"

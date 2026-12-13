@@ -1,4 +1,4 @@
-# Friends and AI assistants: design
+# Friends and connected services: design
 
 Design for the epic [#353](https://github.com/improvemess/habits/issues/353) and, for recording
 entries, [#376](https://github.com/improvemess/habits/issues/376). It is the reference
@@ -36,7 +36,7 @@ verification is specified in
   counts what waits for an answer (requests and offered habits).
 - One screen replaces "Friends" and "Friend connections". Order: "Waiting for you", then one card
   per friend, then habits from old invite links. "Add a friend" is the button at the bottom.
-- A friend card shows avatar, name, a status chip ("Checked", "Not checked", "AI assistant"), the
+- A friend card shows avatar, name, a status chip ("Checked", "Not checked", "Connected service"), the
   habits the friend shares (same row as in the habit list, read only) and one line "You share: ...".
   This answers "whose habit is it" without a name on every row.
 - A habit opened from a friend card has the pill "From Anna · read only" ("From Anna · you can
@@ -48,7 +48,7 @@ verification is specified in
 - Own name: asked once, before the first code or request. Later changed with the avatar button in
   the toolbar of the friends screen.
 - Avatar: circle with the first letter, tinted blue or teal (chosen from the friend's id, so it
-  stays the same). The AI assistant has a rounded square with a spark icon in purple, so it is
+  stays the same). The connected service has a rounded square with a spark icon in purple, so it is
   never mistaken for a person.
 - Habit list: a small share icon behind the name of a shared habit (setting to hide it, content
   description "Shared"). Habit screen: a row "Sharing / Shared with Anna and 1 more" that opens
@@ -61,7 +61,7 @@ verification is specified in
 - "My code" shows the QR code and moves on by itself when the request arrives. The server address
   is only under "Details", and on the confirm screen if it differs from the own one.
 - Scanner: live preview, no shutter button. Without camera permission: pick a picture or paste.
-- A link with `kind=mcp` shows "This is an AI assistant, not a person" with the privacy note. There
+- A link with `kind=mcp` shows "This is a connected service, not a person" with the privacy note. There
   is no checkbox to mark a friend as assistant.
 - After sending, the screen says that the other person has to act. After the comparison the next
   step is "Share a habit with Anna".
@@ -86,10 +86,10 @@ verification is specified in
 
 ### Sharing a habit (#350)
 
-- One screen: a switch per friend (the AI assistant is in the same list), "Add a friend", the period
+- One screen: a switch per friend (the connected service is in the same list), "Add a friend", the period
   ("From today" or "Whole history") and one "Share" button, disabled while nobody is selected.
 - Friends on another server stay in the list, disabled, with the reason.
-- Turning on the AI assistant shows the privacy note.
+- Turning on the connected service shows the privacy note.
 - The server share is created in the background. A partial failure names who was not reached and
   offers a retry for only them.
 - Success is one sentence: "Anna can now see "Running"".
@@ -104,7 +104,7 @@ verification is specified in
 
 ### Recording entries (#365)
 
-Friends and AI assistants can check off a day or set a value, if the owner allows it
+Friends and connected services can check off a day or set a value, if the owner allows it
 ([habits-server#52](https://github.com/improvemess/habits-server/issues/52)). People and
 assistants get the same switch, checks, warning and notification.
 
@@ -158,7 +158,7 @@ assistants get the same switch, checks, warning and notification.
   appear by themselves; there is no refresh button.
 - On a phone "Open in the app" comes before the QR code; on a wide screen the QR code comes first.
 - The server address and a different server are under "Advanced"; the name shown in the app is
-  "AI assistant" unless the user changes it.
+  "Connected service" unless the user changes it.
 - A returning user sees friends and the habits they share. Sign out and "Delete all my data" are
   under "Advanced".
 - Friend link landing page: two sentences about the app, "Open in the app", "Get the app". Used,
