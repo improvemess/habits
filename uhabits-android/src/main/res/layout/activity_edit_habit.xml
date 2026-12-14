@@ -443,17 +443,6 @@
                     </LinearLayout>
     
                     <LinearLayout
-                        android:id="@+id/streakUnitOuterBox"
-                        style="@style/EditorRow">
-                        <TextView
-                            style="@style/EditorLabel"
-                            android:text="@string/streak_unit" />
-                        <TextView
-                            android:id="@+id/streakUnitPicker"
-                            style="@style/EditorValue" />
-                    </LinearLayout>
-    
-                    <LinearLayout
                         android:id="@+id/cheatDaysOuterBox"
                         style="@style/EditorRow">
                         <TextView
@@ -461,6 +450,17 @@
                             android:text="@string/cheat_days_title" />
                         <TextView
                             android:id="@+id/cheatDaysPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/streakUnitOuterBox"
+                        style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/streak_unit" />
+                        <TextView
+                            android:id="@+id/streakUnitPicker"
                             style="@style/EditorValue" />
                     </LinearLayout>
     
