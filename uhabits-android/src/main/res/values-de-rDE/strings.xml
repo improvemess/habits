@@ -382,6 +382,10 @@
     <string name="time_format_system">Systemstandard</string>
     <string name="time_format_24h">24 Stunden</string>
     <string name="time_format_12h">12 Stunden (AM/PM)</string>
+    <string name="pref_theme_title">Design</string>
+    <string name="theme_automatic">Automatisch (wie das System)</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
     <string name="pref_save_time_of_day_title">Uhrzeit speichern</string>
     <string name="pref_save_time_of_day_description">Speichert beim Abhaken für heute die aktuelle Uhrzeit. Im Notiz-Dialog lässt sie sich ändern.</string>
     <string name="example_notes">(Optional)</string>

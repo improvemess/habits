@@ -116,6 +116,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
             habitList = appContext.component.habitList
         }
         setResultOnPreferenceClick("importData", RESULT_IMPORT_DATA)
+        setupThemePreference()
         setupSharingServerPreference()
         setResultOnPreferenceClick("exportCSV", RESULT_EXPORT_CSV)
         setResultOnPreferenceClick("exportDB", RESULT_EXPORT_DB)
@@ -228,6 +229,18 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         BackupManager.dataChanged(requireContext().packageName)
         updateWeekdayPreference()
+    }
+
+    /** Day/night switch (#421): stored in the same setting the main menu used to toggle. */
+    private fun setupThemePreference() {
+        val pref = findPreference("pref_theme_choice") as ListPreference? ?: return
+        pref.value = prefs.theme.toString()
+        pref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, value ->
+            prefs.theme = (value as String).toInt()
+            // Rebuild this screen with the new theme; the habit list restarts when it resumes.
+            requireActivity().recreate()
+            true
+        }
     }
 
     private fun setupSharingServerPreference() {

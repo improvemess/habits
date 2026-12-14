@@ -416,6 +416,20 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <string name="pref_theme_title">Theme</string>
+    <string name="theme_automatic">Automatic (follow system)</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string-array name="theme_entries">
+        <item>@string/theme_automatic</item>
+        <item>@string/theme_light</item>
+        <item>@string/theme_dark</item>
+    </string-array>
+    <string-array name="theme_values">
+        <item>0</item>
+        <item>2</item>
+        <item>1</item>
+    </string-array>
     <string name="pref_save_time_of_day_title">Save time of day</string>
     <string name="pref_save_time_of_day_description">Store the current time when you check a habit for today. You can change it in the notes dialog.</string>
     <string name="category">Category</string>

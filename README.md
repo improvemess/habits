@@ -164,6 +164,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Bottom tabs "List" and "Friends"** (#420). The friends button at the top of the habit list is replaced by a bottom navigation with the tabs "List" and "Friends". The Friends tab shows the badge with the number of requests and offered habits that wait for an answer.
 * **No "About" entry in the main menu** (#422). The three-dot menu of the main screen no longer has *About Loop*; the about screen is deliberately not reachable from anywhere for now and will come back in a different place. Export/Import: n/a.
 * **Readable dialog buttons in both themes** (#424). The *Cancel* and other secondary buttons of dialogs and of the target and cheat-day sheets were dark gray on a dark background in the dark theme. They now use the text color of the theme. Export/Import: n/a.
+* **Theme setting instead of a menu switch** (#421). The day/night switch is no longer in the three-dot menu of the main screen. *Settings* has a *Theme* choice (Automatic, Light, Dark) instead; Automatic follows the system, which is the default. It uses the same stored setting as before, so nothing changes for existing users. Export/Import: n/a.
 
 ## Sharing server
 
