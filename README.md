@@ -169,6 +169,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Readable dialog buttons in both themes** (#424). The *Cancel* and other secondary buttons of dialogs and of the target and cheat-day sheets were dark gray on a dark background in the dark theme. They now use the text color of the theme. Export/Import: n/a.
 * **Theme setting instead of a menu switch** (#421). The day/night switch is no longer in the three-dot menu of the main screen. *Settings* has a *Theme* choice (Automatic, Light, Dark) instead; Automatic follows the system, which is the default. It uses the same stored setting as before, so nothing changes for existing users. Export/Import: n/a.
 * **Header line aligned with the rows** (#423). The line next to the dates in the header is now drawn on the same whole-pixel position as the lines of the habit list, so they sit exactly on top of each other on every screen density.
+* **Running calendar week** (#449). A calendar week or month no longer counts as missed on its last day while the day is still running.
 
 ## Sharing server
 

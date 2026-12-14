@@ -68,6 +68,14 @@ class CountDaysTest : BaseUnitTest() {
     }
 
     @Test
+    fun testCalendarWeekIsNotMissedOnItsLastDay() {
+        // Today, the 25th, is the last day of the week 19-25; the goal of 2 days is not reached yet
+        val h = habit(2, 7, 5.0, true, values = arrayOf(12 to 5000, 13 to 5000, 23 to 6000))
+        val units = CheatDayEvaluator.unitsOf(h, StreakUnit.WEEKS, day(25), DayOfWeek.MONDAY)
+        assertEquals(listOf(day(18)), units.map { it.date })
+    }
+
+    @Test
     fun testDefaultIsSumPerPeriod() {
         assertFalse(modelFactory.buildHabit().countDays)
     }
