@@ -56,6 +56,7 @@ import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.DurationPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
+import org.isoron.uhabits.activities.common.dialogs.withNewCategoryRow
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.commands.CommandRunner
@@ -767,7 +768,7 @@ class EditHabitActivity : AppCompatActivity() {
         return existing + chosen.filter { name -> existing.none { it.equals(name, ignoreCase = true) } }
     }
 
-    /** Multi-select of the existing categories with "New category" at the end (see #197). */
+    /** Multi-select of the existing categories with a "New category" row below them (see #197, #461). */
     private fun showCategoryPicker(chosen: List<String>) {
         val names = selectableCategories(chosen)
         val picked = chosen.toMutableList()
@@ -786,9 +787,8 @@ class EditHabitActivity : AppCompatActivity() {
                 categoryNames = picked
                 populateCategories()
             }
-            .setNeutralButton(R.string.category_new) { _, _ -> showNewCategoryPrompt(picked) }
             .setNegativeButton(android.R.string.cancel, null)
-            .create()
+            .withNewCategoryRow(names.size) { showNewCategoryPrompt(picked) }
             .dismissCurrentAndShow()
     }
 

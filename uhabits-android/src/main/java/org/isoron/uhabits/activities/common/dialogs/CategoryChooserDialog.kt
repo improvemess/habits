@@ -1,15 +1,19 @@
 package org.isoron.uhabits.activities.common.dialogs
 
 import android.content.Context
+import android.graphics.Typeface
 import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import org.isoron.uhabits.R
 
 /**
- * Multi-select of the existing categories with "New category" at the end (see #418). Names of
+ * Multi-select of the existing categories with a "New category" row below them (see #418, #461). Names of
  * new categories are returned like the others; creating them is up to the caller.
  */
 fun showCategoryChooserDialog(
@@ -33,10 +37,10 @@ fun showCategoryChooserDialog(
             }
         }
         .setPositiveButton(android.R.string.ok) { _, _ -> onConfirmed(picked.toList()) }
-        .setNeutralButton(R.string.category_new) { _, _ ->
+        .setNegativeButton(android.R.string.cancel, null)
+        .withNewCategoryRow(names.size) {
             showNewCategoryPrompt(context, names, picked.toList(), all, onConfirmed)
         }
-        .setNegativeButton(android.R.string.cancel, null)
         .show()
 }
 
@@ -80,4 +84,38 @@ private fun showNewCategoryPrompt(
             }
         }
         .show()
+}
+
+/**
+ * Adds a "New category" row below the existing categories of a multi-select dialog, so a category can
+ * be created right in the list (see #461). [count] is the number of categories listed above it.
+ */
+fun AlertDialog.Builder.withNewCategoryRow(count: Int, onNew: () -> Unit): AlertDialog {
+    val dialog = create()
+    dialog.setOnShowListener {
+        val list = dialog.listView
+        val context = dialog.context
+        val density = context.resources.displayMetrics.density
+        val row = TextView(context).apply {
+            setText(R.string.category_new)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (48 * density).toInt()
+            setPadding((24 * density).toInt(), 0, (24 * density).toInt(), 0)
+            val tint = TypedValue()
+            if (context.theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, tint, true)) setTextColor(tint.data)
+        }
+        list.addFooterView(row)
+        val toggle = list.onItemClickListener
+        list.setOnItemClickListener { parent, view, position, id ->
+            if (position == count) {
+                dialog.dismiss()
+                onNew()
+            } else {
+                toggle?.onItemClick(parent, view, position, id)
+            }
+        }
+    }
+    return dialog
 }
