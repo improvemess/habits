@@ -1,4 +1,4 @@
-﻿<h1 align="center">Improvemess Habits (fork of Loop Habit Tracker)</h1>
+<h1 align="center">Improvemess Habits (fork of Loop Habit Tracker)</h1>
 <p align="center">
   <a href="https://github.com/oliverlorenz/uhabits/releases/latest">
     <img alt="release" src="https://img.shields.io/github/v/release/oliverlorenz/uhabits" />
