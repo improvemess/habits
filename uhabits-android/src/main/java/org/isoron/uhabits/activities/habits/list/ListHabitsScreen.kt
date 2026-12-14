@@ -41,6 +41,7 @@ import org.isoron.uhabits.activities.common.dialogs.CheckmarkDialog
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
+import org.isoron.uhabits.activities.common.dialogs.showReorderCategoriesDialog
 import org.isoron.uhabits.activities.habits.edit.HabitTypeDialog
 import org.isoron.uhabits.activities.habits.list.views.HabitCardListAdapter
 import org.isoron.uhabits.activities.habits.list.views.toShortString
@@ -372,6 +373,7 @@ class ListHabitsScreen(
         val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
         if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
         if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
+        if (canMoveUp || canMoveDown) entries.add(R.string.reorder_categories to CategoryAction.REORDER)
         entries.add(R.string.category_show_streak to CategoryAction.STREAK_DISPLAY)
         entries.add(R.string.delete to CategoryAction.DELETE)
         AlertDialog.Builder(activity)
@@ -381,6 +383,9 @@ class ListHabitsScreen(
             }
             .show()
     }
+
+    override fun showReorderCategories(names: List<String>, onConfirmed: (List<String>) -> Unit) =
+        showReorderCategoriesDialog(activity, names, onConfirmed)
 
     override fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit) {
         val options = listOf(StreakDisplay.STREAK, StreakDisplay.SCORE, StreakDisplay.NONE)

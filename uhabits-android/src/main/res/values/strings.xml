@@ -440,6 +440,8 @@
     <string name="category_show_streak">Show streak or score</string>
     <string name="move_category_up">Move up</string>
     <string name="move_category_down">Move down</string>
+    <string name="reorder_categories">Reorder categories</string>
+    <string name="reorder_categories_hint">Press and hold a category, then drag it to its new place.</string>
     <string name="delete_category_title">Delete category &quot;%s&quot;?</string>
     <string name="delete_category_message">Only the category is removed. Its habits stay in the list.</string>
     <string name="expand_category">Expand or collapse category</string>

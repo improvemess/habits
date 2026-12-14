@@ -296,6 +296,26 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
+    fun testOnCategoryMenu_reorderAppliesTheOrderFromTheDialog() {
+        habitList.categories.getOrCreate("A")
+        habitList.categories.getOrCreate("B")
+        habitList.categories.getOrCreate("C")
+        var action: ((CategoryAction) -> Unit)? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            action = args.arg<(CategoryAction) -> Unit>(3)
+            Unit
+        }
+        every { screen.showReorderCategories(any(), any()) } calls { args ->
+            assertEquals(listOf("A", "B", "C"), args.arg<List<String>>(0))
+            args.arg<(List<String>) -> Unit>(1)(listOf("C", "A", "B"))
+            Unit
+        }
+        behavior.onCategoryMenu("B")
+        action!!.invoke(CategoryAction.REORDER)
+        assertEquals(listOf("C", "A", "B"), habitList.categories.getAll().map { it.name })
+    }
+
+    @Test
     fun testOnCategoryMenu_deleteRemovesOnlyTheCategory() {
         habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Gone"))
         habitList.update(listOf(habit1))
