@@ -26,6 +26,7 @@ import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.getCenter
 import org.isoron.uhabits.utils.sres
+import org.isoron.uhabits.utils.tintUnderline
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -193,6 +194,7 @@ class NumberDialog : AppCompatDialogFragment() {
             val input = android.widget.EditText(requireContext()).apply {
                 inputType = android.text.InputType.TYPE_CLASS_NUMBER
                 hint = getString(R.string.timer_countdown_minutes)
+                tintUnderline(requireArguments().getInt("color"))
             }
             android.app.AlertDialog.Builder(requireContext())
                 .setTitle(R.string.timer_countdown)

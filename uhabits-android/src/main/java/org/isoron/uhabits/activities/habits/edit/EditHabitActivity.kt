@@ -100,6 +100,7 @@ import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.is24HourTimeFormat
 import org.isoron.uhabits.utils.requestFocusWithKeyboard
+import org.isoron.uhabits.utils.tintUnderline
 import org.isoron.uhabits.utils.toFormattedString
 import org.isoron.uhabits.utils.toText
 import kotlin.math.roundToInt
@@ -795,6 +796,7 @@ class EditHabitActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
+            tintUnderline(androidColor)
         }
         val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
         val content = FrameLayout(this).apply {
@@ -1182,6 +1184,8 @@ class EditHabitActivity : AppCompatActivity() {
         binding.buttonSave.setTextColor(opaque or scheme.onMain)
         binding.headerPill.backgroundTintList = ColorStateList.valueOf(opaque or scheme.soft)
         binding.headerPill.setTextColor(opaque or scheme.ink)
+        binding.moreHeader.setTextColor(opaque or scheme.ink)
+        binding.moreHeader.compoundDrawableTintList = ColorStateList.valueOf(opaque or scheme.ink)
         window.statusBarColor = background
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !themeSwitcher.isNightMode
     }

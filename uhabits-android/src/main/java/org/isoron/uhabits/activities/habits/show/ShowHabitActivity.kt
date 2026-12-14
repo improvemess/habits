@@ -285,8 +285,10 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             unit: String,
             amounts: List<Amount>,
             timerHabitId: Long?,
+            color: PaletteColor,
             callback: NumberPickerCallback
         ) {
+            val theme = view.currentTheme()
             val dialog = NumberDialog()
             dialog.arguments = Bundle().apply {
                 putDouble("value", value)
@@ -299,6 +301,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putIntArray("amountValues", amounts.map { it.value }.toIntArray())
                 putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
                 putLong("timerHabitId", timerHabitId ?: -1)
+                putInt("color", theme.color(color).toInt())
             }
             dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "numberDialog")

@@ -463,9 +463,11 @@ class ListHabitsScreen(
         unit: String,
         amounts: List<Amount>,
         timerHabitId: Long?,
+        color: PaletteColor,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
+        val theme = rootView.value.currentTheme()
         val dialog = NumberDialog()
         dialog.arguments = Bundle().apply {
             putDouble("value", value)
@@ -478,6 +480,7 @@ class ListHabitsScreen(
             putIntArray("amountValues", amounts.map { it.value }.toIntArray())
             putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
             putLong("timerHabitId", timerHabitId ?: -1)
+            putInt("color", theme.color(color).toInt())
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")
