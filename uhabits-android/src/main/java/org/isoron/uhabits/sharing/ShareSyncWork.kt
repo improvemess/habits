@@ -230,7 +230,15 @@ class WriteInboxWorker(context: Context, params: WorkerParameters) : CoroutineWo
 }
 
 class ShareSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = runSharing("sync") { it.sync() }
+    override suspend fun doWork(): Result = runSharing("sync") {
+        // So that entries of joint habits go out with the current joint result
+        try {
+            HabitsApplication.component.jointPublisher.publish()
+        } catch (e: Exception) {
+            Log.e("ShareSyncWork", "Publishing joint results failed", e)
+        }
+        it.sync()
+    }
 }
 
 class ShareHeartbeatWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

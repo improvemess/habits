@@ -95,6 +95,10 @@ class ShareAccess(
             if (entry.date < share.historyStart || entry.value == Entry.UNKNOWN) continue
             store.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, entry.date, time))
         }
+        // Also the days that only carry a joint result
+        for (date in store.jointDays(share.id).keys) {
+            store.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, date, time))
+        }
         onOutboxChanged()
 
         val renewed = requireNotNull(store.findById(share.id))

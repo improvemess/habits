@@ -44,6 +44,7 @@ import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointNews
 import org.isoron.uhabits.core.sharing.JointProgressService
+import org.isoron.uhabits.core.sharing.JointPublisher
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.inject.AppContext
 import org.isoron.uhabits.widgets.WidgetUpdater
@@ -61,6 +62,7 @@ class JointUpdates(
     private val store: JointHabitStore,
     private val habitList: HabitList,
     private val progress: JointProgressService,
+    private val publisher: JointPublisher,
     private val identity: IdentityService,
     private val groups: JointGroups,
     private val notifications: JointNotifications,
@@ -111,13 +113,14 @@ class JointUpdates(
     }
 
     /**
-     * Notifies what is new and starts or stops looking often. About the habit
+     * Publishes what changed in the joint results, notifies what is new and
+     * starts or stops looking often. About the habit
      * [ownEntry] the user just recorded something themselves: whether that
      * completed it is remembered, but not notified.
      */
     @Synchronized
     fun check(ownEntry: String? = null) {
-        progress.attach()
+        publisher.publish()
         var waiting = false
         for (joint in store.findAll()) {
             if (joint.state == JointHabit.State.ENDED) continue

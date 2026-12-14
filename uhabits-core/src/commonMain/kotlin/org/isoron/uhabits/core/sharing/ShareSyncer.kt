@@ -103,8 +103,9 @@ class ShareSyncer(
                 return
             }
             val entries = pending.filter { it.kind == OutboxItem.Kind.ENTRY && it.date!! >= share.historyStart }
+            val jointDays = if (entries.isEmpty()) emptyMap() else store.jointDays(share.id)
             for (chunk in entries.chunked(SharingApi.MAX_ENTRIES_PER_REQUEST)) {
-                api.putEntries(server, token, share.shareId, chunk.map { upload(share, habit, it) })
+                api.putEntries(server, token, share.shareId, chunk.map { upload(share, habit, it, jointDays[it.date]) })
                 chunk.forEach { store.markSent(it) }
             }
             // Days before the history start are never sent; forget them.
@@ -130,10 +131,10 @@ class ShareSyncer(
         api.putMeta(server, token, share.shareId, SharePayloads.sealMetadata(share.key, share.shareId, metadata))
     }
 
-    private suspend fun upload(share: Share, habit: Habit, item: OutboxItem): EntryUpload {
+    private suspend fun upload(share: Share, habit: Habit, item: OutboxItem, joint: JointDay?): EntryUpload {
         val date = item.date!!
         val type = if (habit.isNumerical) HabitEvent.Type.NUMERICAL else HabitEvent.Type.YES_NO
-        val entry = SharedEntry.fromEntryValue(habit.originalEntries.get(date).value, type)
+        val entry = SharedEntry.fromEntryValue(habit.originalEntries.get(date).value, type).copy(joint = joint)
         return EntryUpload(
             date = date,
             data = SharePayloads.sealEntry(share.key, share.shareId, date, entry),

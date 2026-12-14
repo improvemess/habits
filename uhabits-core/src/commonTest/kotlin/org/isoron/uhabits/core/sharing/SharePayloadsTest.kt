@@ -56,6 +56,17 @@ class SharePayloadsTest {
     )
 
     @Test
+    fun testEntryWithJointResult() {
+        val day = SharedEntry(SharedEntry.State.UNKNOWN, joint = JointDay(false, 1, 2))
+        val json = """{"v":1,"state":"UNKNOWN","joint":{"done":false,"doneCount":1,"memberCount":2}}"""
+        assertEquals(json, SharePayloads.encodeEntry(day))
+        assertEquals(day, SharePayloads.decodeEntry(json))
+
+        val week = SharedEntry(SharedEntry.State.YES, joint = JointDay(true, 2, 2, LocalDate(27000), LocalDate(27006)))
+        assertEquals(week, SharePayloads.decodeEntry(SharePayloads.encodeEntry(week)))
+    }
+
+    @Test
     fun testMetadataFormatIsStable() {
         assertEquals(
             "{\"v\":1,\"name\":\"Run\",\"description\":\"\"," +

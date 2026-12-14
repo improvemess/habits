@@ -55,7 +55,8 @@ data class OutboxItem(
 }
 
 /**
- * Shares and their outbox, in the `Shares` and `ShareOutbox` tables.
+ * Shares, their outbox and the joint results they carry, in the `Shares`,
+ * `ShareOutbox` and `ShareJointDays` tables.
  *
  * Shares, including their keys, are part of every database backup, so that a
  * restored device can keep writing to them (see [OwnerIdentity]).
@@ -127,12 +128,14 @@ class ShareStore(private val db: Database) {
     fun delete(id: Long) {
         removeWriters(id)
         db.run("DELETE FROM ShareOutbox WHERE share = ?") { bindLong(1, id) }
+        db.run("DELETE FROM ShareJointDays WHERE share = ?") { bindLong(1, id) }
         db.run("DELETE FROM Shares WHERE id = ?") { bindLong(1, id) }
     }
 
     /** Removes all shares and their outbox, e.g. when all data is deleted. */
     fun clear() {
         db.run("DELETE FROM ShareOutbox")
+        db.run("DELETE FROM ShareJointDays")
         db.run("DELETE FROM Shares")
     }
 
@@ -140,6 +143,37 @@ class ShareStore(private val db: Database) {
     private fun removeWriters(id: Long) {
         val share = findById(id) ?: return
         ShareWriterStore(db).removeShare(share.serverUrl, share.shareId)
+    }
+
+    /**
+     * The joint results that go with the entries of a share, by the day of the
+     * entry, as last queued, see [JointPublisher].
+     */
+    fun jointDays(share: Long): Map<LocalDate, JointDay> {
+        val stmt = db.prepareStatement("SELECT timestamp, block FROM ShareJointDays WHERE share = ?")
+        stmt.bindLong(1, share)
+        val result = mutableMapOf<LocalDate, JointDay>()
+        while (stmt.step() == StepResult.ROW) {
+            result[LocalDate.fromUnixTime(stmt.getLong(0))] = SharePayloads.decodeJointDay(stmt.getText(1))
+        }
+        stmt.finalize()
+        return result
+    }
+
+    /** Sets or, with null, removes the joint result of the entry of [date]. */
+    fun setJointDay(share: Long, date: LocalDate, day: JointDay?) {
+        if (day == null) {
+            db.run("DELETE FROM ShareJointDays WHERE share = ? AND timestamp = ?") {
+                bindLong(1, share)
+                bindLong(2, date.unixTime)
+            }
+        } else {
+            db.run("INSERT OR REPLACE INTO ShareJointDays(share, timestamp, block) VALUES (?, ?, ?)") {
+                bindLong(1, share)
+                bindLong(2, date.unixTime)
+                bindText(3, SharePayloads.encodeJointDay(day))
+            }
+        }
     }
 
     /** Records a change; a later change of the same item replaces it. */

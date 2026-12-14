@@ -25,6 +25,7 @@ import org.isoron.platform.time.setToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.io.StandardLogging
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
@@ -204,6 +205,8 @@ class JointGroupsTest : BaseUnitTest() {
         lateinit var sharing: SharingService
         lateinit var sync: JointSync
         lateinit var syncer: ShareSyncer
+        lateinit var publisher: JointPublisher
+        lateinit var access: ShareAccess
         lateinit var groups: JointGroups
         private lateinit var identityService: IdentityService
         private lateinit var serverSessions: ServerSessions
@@ -251,7 +254,7 @@ class JointGroupsTest : BaseUnitTest() {
                 time++
             }
             val grants = GrantService(identity, friendshipsApi, hub.grantsOf(this), sessions)
-            val access = ShareAccess(shares, hub.api, grants, pins, sessions, ShareWriterStore(db), { time++ }, sync) {}
+            access = ShareAccess(shares, hub.api, grants, pins, sessions, ShareWriterStore(db), { time++ }, sync) {}
             groups = JointGroups(
                 sync,
                 store,
@@ -268,6 +271,7 @@ class JointGroupsTest : BaseUnitTest() {
                 { fp },
                 StandardLogging()
             ) { syncer.sync() }
+            publisher = JointPublisher(store, shares, progress(), habits, sync, { time++ })
             return this
         }
 
@@ -301,10 +305,12 @@ class JointGroupsTest : BaseUnitTest() {
 
         /** What the background sync of the app does. */
         suspend fun run() {
+            publisher.publish()
             syncer.sync()
             inbox.sync()
             friends.sync()
             groups.connect()
+            publisher.publish()
             syncer.sync()
         }
 
@@ -483,7 +489,8 @@ class JointGroupsTest : BaseUnitTest() {
         // A habit of the SQLite model, whose views are only held in memory
         alice.habit.originalEntries.add(Entry(getToday(), 12_000_000))
         alice.habit.recompute()
-        assertTrue(progress.attach())
+        // Publishing has attached the team already
+        progress.attach()
         assertFalse(progress.attach())
 
         var now = alice.habit.joint!!.now!!
@@ -501,7 +508,7 @@ class JointGroupsTest : BaseUnitTest() {
             bob.shares.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, getToday(), time++))
         }
         run(bob, alice)
-        assertTrue(progress.attach())
+        progress.attach()
 
         now = alice.habit.joint!!.now!!
         assertEquals(2 to 2, now.done to now.total)
@@ -558,6 +565,137 @@ class JointGroupsTest : BaseUnitTest() {
         dayOf = { getToday() },
         nameOf = { it.name ?: "?" }
     )
+
+    /** Every entry this device uploaded to the own joint habit's share, oldest first. */
+    private suspend fun Device.uploads(): List<Pair<LocalDate, SharedEntry>> {
+        val share = shares.findActiveByHabit(habit.uuid!!).single()
+        return hub.sharing.entries[share.shareId].orEmpty().map {
+            it.date to SharePayloads.openEntry(share.key, share.shareId, it.date, it.data)
+        }
+    }
+
+    /** What the server holds: the latest upload of each day. */
+    private suspend fun Device.published(): Map<LocalDate, SharedEntry> = uploads().toMap()
+
+    @Test
+    fun testPublishesTheJointResultOfEachDay() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        val today = getToday()
+
+        alice.record(12_000_000)
+        run(alice, bob)
+        val half = JointDay(done = false, doneCount = 1, memberCount = 2)
+        assertEquals(SharedEntry(SharedEntry.State.VALUE, 12000.0, half), alice.published()[today])
+        // Bob has no entry of his own: the result alone, which reads as "no entry"
+        assertEquals(SharedEntry(SharedEntry.State.UNKNOWN, joint = half), bob.published()[today])
+        assertTrue(alice.followed.entries(alice.followedOf(bob).id).isEmpty())
+
+        bob.record(10_000_000)
+        run(bob, alice)
+        val both = JointDay(done = true, doneCount = 2, memberCount = 2)
+        assertEquals(SharedEntry(SharedEntry.State.VALUE, 12000.0, both), alice.published()[today])
+        assertEquals(SharedEntry(SharedEntry.State.VALUE, 10000.0, both), bob.published()[today])
+
+        // Nothing changed: nothing is queued or sent, however often the devices sync
+        val uploads = alice.uploads().size to bob.uploads().size
+        repeat(2) { run(alice, bob) }
+        assertFalse(alice.publisher.publish())
+        assertFalse(bob.publisher.publish())
+        assertEquals(uploads, alice.uploads().size to bob.uploads().size)
+    }
+
+    @Test
+    fun testResendsWhenTheMembershipChanges() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        val today = getToday()
+        alice.record(10_000_000)
+        bob.record(Entry.SKIP)
+        run(alice, bob, carol)
+        // Bob is excused and does not count
+        assertEquals(JointDay(false, 1, 2), alice.published()[today]!!.joint)
+        assertEquals(SharedEntry(SharedEntry.State.SKIP, joint = JointDay(false, 1, 2)), bob.published()[today])
+
+        alice.groups.setDormant(alice.joint.habitUuid, carol.fp, true)
+        assertTrue(alice.publisher.publish())
+        alice.syncer.sync()
+        assertEquals(JointDay(true, 1, 1), alice.published()[today]!!.joint)
+    }
+
+    @Test
+    fun testFrozenHabitPublishesNothing() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        bob.record(10_000_000)
+        run(alice, bob)
+        bob.groups.leave(bob.joint.habitUuid, continueAlone = false)
+        alice.record(10_000_000)
+        assertFalse(bob.publisher.publish())
+    }
+
+    @Test
+    fun testResultsAreSentAgainAfterAKeyRotation() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        bob.record(10_000_000)
+        run(alice, bob)
+        val share = alice.shares.findActiveByHabit(alice.habit.uuid!!).single()
+        alice.access.renewKey(alice.habit, share)
+        alice.syncer.sync()
+        // The fake server dropped the old entries, as the real one does
+        assertEquals(
+            SharedEntry(SharedEntry.State.UNKNOWN, joint = JointDay(false, 1, 2)),
+            alice.published()[getToday()]
+        )
+    }
+
+    @Test
+    fun testWeekUnitIsPublishedOnItsFirstSharedDayAndWithdrawn() = runTest {
+        val (alice) = devices("alice")
+        val today = getToday()
+        val habit = alice.newHabit("Gym")
+        habit.frequency = Frequency(1, 7)
+        habit.calendarPeriod = true
+        alice.habits.update(habit)
+        alice.groups.create(habit, emptyList(), server)
+        alice.groups.connect()
+        setToday(today.plus(2))
+        alice.record(10_000_000)
+        alice.run()
+
+        val monday = today.plus(2).startOfWeek(alice.habit.also { alice.publisher.publish() }.team!!.firstWeekday)
+        val day = maxOf(monday, today)
+        val expected = JointDay(true, 1, 1, monday, monday.plus(6))
+        assertEquals(expected, alice.published()[day]!!.joint)
+
+        // The result stays on that day while the week goes on
+        setToday(today.plus(3))
+        assertFalse(alice.publisher.publish())
+
+        // Removed again: the week has no unit any more
+        alice.record(Entry.UNKNOWN, today.plus(2))
+        alice.run()
+        assertNull(alice.published()[day]!!.joint)
+    }
+
+    @Test
+    fun testRollingWindowsAreNotRewrittenEveryDay() = runTest {
+        val (alice) = devices("alice")
+        val today = getToday()
+        val habit = alice.newHabit("Gym")
+        habit.frequency = Frequency(1, 7)
+        habit.calendarPeriod = false
+        alice.habits.update(habit)
+        alice.groups.create(habit, emptyList(), server)
+        alice.groups.connect()
+        for (i in 0..9) {
+            setToday(today.plus(i))
+            alice.record(10_000_000)
+            alice.run()
+        }
+        val last = today.plus(9)
+        assertEquals(JointDay(true, 1, 1, last.minus(6), last), alice.published()[last]!!.joint)
+        // One upload for the entry of each day: earlier windows are left alone
+        assertEquals((0..9).map { today.plus(it) }, alice.uploads().map { it.first }.distinct())
+        assertTrue(alice.uploads().size <= 20, "${alice.uploads().size}")
+    }
 
     @Test
     fun testLeaveAndContinueAlone() = runTest {
