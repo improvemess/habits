@@ -42,7 +42,8 @@ import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 class FriendsService(
     private val store: FriendStore,
     private val api: SharingApi,
-    logging: Logging
+    logging: Logging,
+    private val now: () -> Long
 ) {
     enum class Result { DONE, RETRY }
 
@@ -122,6 +123,7 @@ class FriendsService(
             metadata,
             canWrite = "write" in content.permissions
         )
+        store.markSynced(friendShare.id, now())
         return true
     }
 

@@ -107,7 +107,7 @@ class SharingServerEndToEndTest : BaseUnitTest() {
         // is still read and computed locally.
         val friendDb = buildMemoryDatabase()
         val friendStore = FriendStore(friendDb)
-        val friends = FriendsService(friendStore, api, StandardLogging())
+        val friends = FriendsService(friendStore, api, StandardLogging()) { 1234L }
         val second = redeemInvite(url, tokens.get(url)!!, share.shareId, "Ben")
         val redemption = Redemption(
             share.shareId,

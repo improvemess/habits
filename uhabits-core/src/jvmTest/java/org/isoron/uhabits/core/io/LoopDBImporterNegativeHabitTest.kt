@@ -35,6 +35,7 @@ import org.isoron.uhabits.core.models.PeriodUnit
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -201,7 +202,8 @@ class LoopDBImporterNegativeHabitTest : BaseUnitTest() {
             fileOpener,
             OwnerIdentityStore(buildMemoryDatabase()),
             ShareStore(buildMemoryDatabase()),
-            InboundWriteStore(buildMemoryDatabase())
+            InboundWriteStore(buildMemoryDatabase()),
+            JointHabitStore(buildMemoryDatabase())
         )
         importer.importHabitsFromFile(userFile)
         userFile.delete()

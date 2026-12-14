@@ -44,6 +44,7 @@ import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
@@ -63,7 +64,8 @@ class LoopDBImporter(
     @AppScope val fileOpener: FileOpener,
     @AppScope val ownerIdentityStore: OwnerIdentityStore,
     @AppScope val shareStore: ShareStore,
-    @AppScope val inboundWriteStore: InboundWriteStore
+    @AppScope val inboundWriteStore: InboundWriteStore,
+    @AppScope val jointHabitStore: JointHabitStore
 ) : AbstractImporter() {
 
     private val logger = logging.getLogger("LoopDBImporter")
@@ -136,7 +138,10 @@ class LoopDBImporter(
             habit.recompute()
         }
         habitList.resort()
-        if (importOwnerIdentity(db)) importShares(db)
+        if (importOwnerIdentity(db)) {
+            importShares(db)
+            importJointHabits(db)
+        }
         importInboundWrites(db)
         db.close()
     }
@@ -300,6 +305,20 @@ class LoopDBImporter(
             } else {
                 shareStore.enqueue(OutboxItem(share.id, OutboxItem.Kind.META, null, 0))
             }
+        }
+    }
+
+    /**
+     * Restores joint habits and their members, only together with the shares (see
+     * [importShares]). A joint habit that exists locally, by habit or joint id, is left alone.
+     */
+    private fun importJointHabits(db: Database) {
+        val imported = JointHabitStore(db)
+        for (joint in imported.findAll()) {
+            if (jointHabitStore.findByHabit(joint.habitUuid) != null) continue
+            if (jointHabitStore.findByJointId(joint.jointId) != null) continue
+            jointHabitStore.put(joint)
+            imported.members(joint.jointId).forEach { jointHabitStore.putMember(it) }
         }
     }
 

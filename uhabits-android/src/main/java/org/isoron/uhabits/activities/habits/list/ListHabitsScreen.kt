@@ -353,6 +353,7 @@ class ListHabitsScreen(
         (activity.applicationContext as? HabitsApplication)?.component?.shareWriterStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.inboundWriteStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.outboundWriteStore?.clear()
+        (activity.applicationContext as? HabitsApplication)?.component?.jointHabitStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.shareStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.friendStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.ownerIdentityStore?.clear()

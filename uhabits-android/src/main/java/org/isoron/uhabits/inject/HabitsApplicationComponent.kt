@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.SasStore
@@ -140,6 +141,7 @@ abstract class HabitsApplicationComponent(
     abstract val shareWriterStore: ShareWriterStore
     abstract val friendPinStore: FriendPinStore
     abstract val inboundWriteStore: InboundWriteStore
+    abstract val jointHabitStore: JointHabitStore
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
     abstract val writeInbox: WriteInbox
@@ -206,6 +208,10 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun inboundWriteStore(): InboundWriteStore = InboundWriteStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun jointHabitStore(): JointHabitStore = JointHabitStore(providedDb)
 
     @AppScope
     @Provides
@@ -427,7 +433,7 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun friendsService(friendStore: FriendStore, sharingApi: SharingApi, logging: Logging): FriendsService =
-        FriendsService(friendStore, sharingApi, logging)
+        FriendsService(friendStore, sharingApi, logging) { System.currentTimeMillis() }
 
     @AppScope
     @Provides
