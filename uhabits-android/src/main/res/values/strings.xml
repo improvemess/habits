@@ -453,7 +453,7 @@
     <string name="category_score">Category score: %1$d%%</string>
     <string name="streak_unit">Streak unit</string>
     <string name="show_streak">Show streak</string>
-    <string name="show_streak_default">Follow list setting (%1$s)</string>
+    <string name="show_streak_default">%1$s (Default)</string>
     <string name="show_streak_streak">Streak</string>
     <string name="show_streak_score">Score</string>
     <string name="show_streak_none">Neither</string>
