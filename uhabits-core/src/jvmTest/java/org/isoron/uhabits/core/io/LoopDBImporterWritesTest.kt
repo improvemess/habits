@@ -28,8 +28,12 @@ import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.sharing.InboundWrite
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabit
+import org.isoron.uhabits.core.sharing.JointHabitStore
+import org.isoron.uhabits.core.sharing.JointMember
 import org.isoron.uhabits.core.sharing.OutboundWrite
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
+import org.isoron.uhabits.core.sharing.OwnerIdentity
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.sharing.ShareWriter
@@ -44,6 +48,41 @@ import kotlin.test.assertTrue
 class LoopDBImporterWritesTest : BaseUnitTest() {
 
     private lateinit var localDb: Database
+
+    private val joint = JointHabit(
+        habitUuid = "h1",
+        jointId = "j1",
+        ownShareId = "s1",
+        state = JointHabit.State.ACTIVE,
+        since = LocalDate(2026, 11, 24),
+        configRevision = 3,
+        configUpdatedAt = 100,
+        configBy = "fp2",
+        createdBy = "fp1"
+    )
+
+    private val members = listOf(
+        JointMember(
+            jointId = "j1",
+            fingerprint = "fp1",
+            serverUrl = "https://a",
+            friendshipId = "f1",
+            friendShareId = "s2",
+            state = JointMember.State.LEFT,
+            countsSince = LocalDate(2026, 11, 25),
+            leftOn = LocalDate(2026, 11, 28),
+            dormantSince = LocalDate(2026, 11, 27),
+            granted = true
+        ),
+        JointMember(
+            jointId = "j1",
+            fingerprint = "fp2",
+            serverUrl = "https://b",
+            friendshipId = null,
+            friendShareId = null,
+            state = JointMember.State.INVITED
+        )
+    )
 
     private val applied = InboundWrite(
         requestId = "r1",
@@ -131,10 +170,49 @@ class LoopDBImporterWritesTest : BaseUnitTest() {
     }
 
     @Test
+    fun testJointHabitsAreImportedTogetherWithShares() = runTest {
+        localDb = buildMemoryDatabase()
+        importBackup(DATABASE_VERSION) { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            putJoint(db)
+        }
+        val store = JointHabitStore(localDb)
+        assertEquals(listOf(joint), store.findAll())
+        assertEquals(members, store.members("j1"))
+    }
+
+    @Test
+    fun testJointHabitsAreNotImportedWithoutIdentity() = runTest {
+        localDb = buildMemoryDatabase()
+        importBackup(DATABASE_VERSION) { db -> putJoint(db) }
+        assertTrue(JointHabitStore(localDb).findAll().isEmpty())
+    }
+
+    @Test
+    fun testLocalJointHabitIsKept() = runTest {
+        localDb = buildMemoryDatabase()
+        val local = joint.copy(configRevision = 4)
+        JointHabitStore(localDb).put(local)
+        importBackup(DATABASE_VERSION) { db ->
+            OwnerIdentityStore(db).save(OwnerIdentity.generate())
+            putJoint(db)
+        }
+        assertEquals(listOf(local), JointHabitStore(localDb).findAll())
+        assertTrue(JointHabitStore(localDb).members("j1").isEmpty())
+    }
+
+    private fun putJoint(db: Database) {
+        val store = JointHabitStore(db)
+        store.put(joint)
+        members.forEach { store.putMember(it) }
+    }
+
+    @Test
     fun testBackupFromBeforeWritesStillImports() = runTest {
         localDb = buildMemoryDatabase()
         importBackup(54) {}
         assertTrue(InboundWriteStore(localDb).findAll().isEmpty())
+        assertTrue(JointHabitStore(localDb).findAll().isEmpty())
         assertTrue(habitList.size() > 0)
     }
 
@@ -155,7 +233,8 @@ class LoopDBImporterWritesTest : BaseUnitTest() {
             fileOpener,
             OwnerIdentityStore(localDb),
             ShareStore(localDb),
-            InboundWriteStore(localDb)
+            InboundWriteStore(localDb),
+            JointHabitStore(localDb)
         ).importHabitsFromFile(userFile)
         userFile.delete()
     }

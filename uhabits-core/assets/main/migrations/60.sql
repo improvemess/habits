@@ -1,0 +1,3 @@
+create table JointHabits (habit text primary key not null, joint_id text not null unique, own_share_id text, state text not null, since integer not null, config_rev integer not null, config_updated_at integer not null, config_by text not null, created_by text not null);
+create table JointMembers (joint_id text not null, fingerprint text not null, server_url text not null, friendship_id text, friend_share_id text, state text not null, counts_since integer, left_on integer, dormant_since integer, granted integer not null default 0, primary key (joint_id, fingerprint));
+alter table FriendShares add column synced_at integer;
