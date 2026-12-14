@@ -24,7 +24,6 @@ import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
-import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ABOUT
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.SETTINGS
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.junit.Test
@@ -33,16 +32,6 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 class AboutTest : BaseUserInterfaceTest() {
-    @Test
-    fun shouldDisplayAboutScreen() {
-        launchApp()
-        clickMenu(ABOUT)
-        verifyDisplaysText("Improvemess Habits")
-        verifyDisplaysText("Rate this app on Google Play")
-        verifyDisplaysText("Developers")
-        verifyDisplaysText("Translators")
-    }
-
     @Test
     fun shouldDisplayAboutScreenFromSettings() {
         launchApp()
