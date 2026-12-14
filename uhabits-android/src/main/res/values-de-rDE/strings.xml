@@ -924,4 +924,43 @@
     <string name="write_notify">Bei Einträgen benachrichtigen</string>
     <string name="write_notify_note">Eine Benachrichtigung, wenn %1$s etwas erfasst</string>
     <string name="write_notify_name">Bei Einträgen von %1$s benachrichtigen</string>
+    <string name="categorize">Kategorisieren</string>
+    <string name="category_done_today">Alle heute fälligen Gewohnheiten dieser Kategorie sind erledigt</string>
+    <string name="category_open_today">Einige heute fällige Gewohnheiten dieser Kategorie sind noch nicht erledigt</string>
+    <string name="category_streak">Kategorie-Streak: %1$d Tage</string>
+    <string name="checkmark_stack_widget" formatted="false">Häkchen-Stapel-Widget</string>
+    <string name="frequency_stack_widget" formatted="false">Häufigkeits-Stapel-Widget</string>
+    <string name="history_stack_widget" formatted="false">Verlauf-Stapel-Widget</string>
+    <string name="score_stack_widget" formatted="false">Punktzahl-Stapel-Widget</string>
+    <string name="streaks_stack_widget" formatted="false">Streak-Stapel-Widget</string>
+    <string name="health_connect_category">Health Connect</string>
+    <string name="health_connect_disconnect">Health Connect trennen</string>
+    <string name="health_connect_disconnect_confirm_message">Jede mit Health Connect verknüpfte Gewohnheit wird wieder manuell geführt. Bereits eingetragene Werte bleiben erhalten.</string>
+    <string name="health_connect_disconnect_confirm_title">Health Connect trennen?</string>
+    <string name="health_connect_disconnect_done">Health Connect getrennt</string>
+    <string name="health_connect_disconnect_summary">Widerruft die Health-Connect-Berechtigung und löst alle Verknüpfungen; bisherige Einträge bleiben erhalten</string>
+    <string name="health_connect_needs_update_message">Die Health-Connect-App muss im Play Store aktualisiert werden, bevor diese Gewohnheit automatisch ausgefüllt werden kann. Bis dahin bleibt sie manuell.</string>
+    <string name="health_connect_permission_continue">Weiter</string>
+    <string name="health_connect_permission_denied">Die Health-Connect-Berechtigung wurde nicht erteilt; die Gewohnheit bleibt manuell.</string>
+    <string name="health_connect_permission_rationale_message">uHabits liest %1$s aus Health Connect, um diese Gewohnheit automatisch auszufüllen, auch wenn die App geschlossen ist. uHabits schreibt nie etwas in Health Connect.</string>
+    <string name="health_connect_permission_rationale_sleep_duration">deine Schlafdauer</string>
+    <string name="health_connect_permission_rationale_steps">deine Schrittzahl</string>
+    <string name="health_connect_permission_rationale_title">Aus Health Connect lesen?</string>
+    <string name="health_connect_status_connected_many">Verbunden: %1$d Gewohnheiten verknüpft</string>
+    <string name="health_connect_status_connected_one">Verbunden: 1 Gewohnheit verknüpft</string>
+    <string name="health_connect_status_needs_update">Die Health-Connect-App muss aktualisiert werden</string>
+    <string name="health_connect_status_not_connected">Verfügbar, aber noch keine Gewohnheit verknüpft</string>
+    <string name="health_connect_status_unavailable">Auf diesem Gerät nicht installiert</string>
+    <string name="health_connect_unavailable_message">Health Connect ist auf diesem Gerät nicht installiert, daher kann diese Gewohnheit noch nicht automatisch ausgefüllt werden. Sie bleibt manuell.</string>
+    <string name="health_connect_unavailable_title">Health Connect ist nicht verfügbar</string>
+    <string name="more_collapsed">Eingeklappt</string>
+    <string name="more_expanded">Ausgeklappt</string>
+    <string name="pref_streak_flame_description">Zeigt eine Flamme mit der Anzahl der Tage in Folge, an denen du die Gewohnheit erledigt hast, statt des Punktekreises. Freie Tage, die die Häufigkeit der Gewohnheit erlaubt, erhalten die Streak, erhöhen aber die Zahl nicht.</string>
+    <string name="pref_streak_flame_title">Streak-Flamme anzeigen</string>
+    <string name="search">Suchen</string>
+    <string name="skip_day">Überspringen</string>
+    <string name="source">Quelle</string>
+    <string name="source_health_connect_sleep_duration">Health Connect – Schlafdauer</string>
+    <string name="source_health_connect_steps">Health Connect – Schritte</string>
+    <string name="source_manual">Manuell</string>
 </resources>
