@@ -62,7 +62,11 @@ object ListHabitsPresenter {
         /** UUIDs of habits shared with friends; their cards get a marker. */
         sharedHabits: Set<String> = emptySet(),
         /** Global cheat days level history (see #20). */
-        cheatDayHistory: CheatDayHistory = CheatDayHistory()
+        cheatDayHistory: CheatDayHistory = CheatDayHistory(),
+        /** Collapsed state of the virtual "Uncategorized" category (see #411). */
+        uncategorizedCollapsed: Boolean = false,
+        /** Private mode is on: habits marked "blur in private mode" get a blurred name (see #241). */
+        privateMode: Boolean = false
     ): ListHabitsState {
         val view = allHabits.getFiltered(filter)
         view.primaryOrder = primaryOrder
@@ -71,7 +75,7 @@ object ListHabitsPresenter {
         val items = mutableListOf<HabitCardState>()
         for (habit in view) {
             val id = habit.id ?: continue
-            items.add(cardState(habit, id, checkmarkCount, isShared = habit.uuid in sharedHabits, cheatDayHistory = cheatDayHistory))
+            items.add(cardState(habit, id, checkmarkCount, isShared = habit.uuid in sharedHabits, cheatDayHistory = cheatDayHistory, privateMode = privateMode))
         }
         return ListHabitsState(
             items = items,
@@ -82,7 +86,7 @@ object ListHabitsPresenter {
             checkmarkCount = checkmarkCount,
             theme = theme,
             showStreak = showStreak,
-            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory)
+            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory, uncategorizedCollapsed)
         )
     }
 
@@ -92,7 +96,7 @@ object ListHabitsPresenter {
      * habits does not change the state of a category. Every habit is evaluated once, however many
      * categories it is in.
      */
-    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory): List<CategoryHeader> {
+    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory, uncategorizedCollapsed: Boolean = false): List<CategoryHeader> {
         val categories = allHabits.categories.getAll().filter { it.id != null }
         if (categories.isEmpty()) return emptyList()
         val today = getToday()
@@ -101,14 +105,25 @@ object ListHabitsPresenter {
         val habits = allHabits.getFiltered(HabitMatcher()).toList()
         for (habit in habits) {
             val id = habit.id ?: continue
-            if (habit.categories.isEmpty()) continue
-            perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
+            perHabit[id] = CategoryProgress.habitDays(habit.overall, today, cheatDayHistory, firstWeekday, days)
         }
-        return categories.map { category ->
-            val members = habits.filter { h -> h.categories.any { it.id == category.id } }
-                .mapNotNull { perHabit[it.id] }
-            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days))
+        val real = categories.map { category ->
+            val memberHabits = habits.filter { h -> h.categories.any { it.id == category.id } }
+            val members = memberHabits.mapNotNull { perHabit[it.id] }
+            val display = category.streakDisplay
+            val score = if (display == StreakDisplay.SCORE) {
+                CategoryProgress.score(memberHabits.map { it.overall }, today)
+            } else {
+                0.0
+            }
+            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days), display, score)
         }
+        // The virtual "Uncategorized" category (see #411) only exists next to real ones
+        val looseHabits = habits.filter { it.categories.isEmpty() }
+        if (looseHabits.isEmpty()) return real
+        val loose = looseHabits.mapNotNull { perHabit[it.id] }
+        val uncategorized = CategoryHeader(CategoryHeader.UNCATEGORIZED_ID, "", uncategorizedCollapsed, CategoryProgress.combine(loose, days))
+        return listOf(uncategorized) + real
     }
 
     /**
@@ -120,24 +135,27 @@ object ListHabitsPresenter {
         id: Long,
         checkmarkCount: Int,
         isShared: Boolean = false,
-        cheatDayHistory: CheatDayHistory = CheatDayHistory()
+        cheatDayHistory: CheatDayHistory = CheatDayHistory(),
+        privateMode: Boolean = false
     ): HabitCardState {
         val today = getToday()
         val dateFrom = today.minus(checkmarkCount - 1)
-        val score = habit.scores[today].value
+        // A joint habit shows what all members did; the values stay the own ones (see #444)
+        val shown = habit.overall
+        val score = shown.scores[today].value
         val streakUnit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        val cheatDays = CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, getFirstWeekday())
+        val cheatDays = CheatDayEvaluator.forHabit(shown, cheatDayHistory, today, getFirstWeekday())
         val streak = cheatDays.count
         // A manually skipped day keeps the streak alive, but it is not "done". During a pause
         // the flame stays colored (if there is a streak); on the first day after the pause it
         // is gray again until the streak is continued or lapses.
-        val skippedToday = habit.computedEntries.get(today).value == Entry.SKIP
+        val skippedToday = shown.computedEntries.get(today).value == Entry.SKIP
         // In weeks or months the streak only counts completed periods; until the first one is
         // complete there is no streak yet and the flame stays gray at 0.
-        val streakDoneToday = cheatDays.alive && habit.computedEntries.get(today).completed &&
+        val streakDoneToday = cheatDays.alive && shown.computedEntries.get(today).completed &&
             (streakUnit == StreakUnit.DAYS || streak > 0) &&
             (!skippedToday || (streak > 0 && habit.pauses.isPaused(today)))
-        val entries = habit.computedEntries.getByInterval(dateFrom, today)
+        val entries = shown.computedEntries.getByInterval(dateFrom, today)
         return HabitCardState(
             id = id,
             name = habit.name,
@@ -155,13 +173,17 @@ object ListHabitsPresenter {
             checkmarks = entries.map { it.value },
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
-            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(habit, dateFrom, today),
+            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(shown, dateFrom, today),
             proposal = if (habit.tracksProgression && habit.computedEntries.get(today).value == Entry.UNKNOWN) habit.lastValueBefore(today) else null,
             // A relapse of a habit to quit stays visible in red, so only regular habits are marked
             bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
                 emptyList()
             } else {
-                entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
+                // The own check mark stays, also where a joint habit was bridged by somebody else
+                entries.map {
+                    !it.completed && it.value != Entry.SKIP && (habit.isNumerical || it.value != Entry.YES_MANUAL) &&
+                        cheatDays.bridged.any { unit -> it.date in unit }
+                }
             },
             category = habit.primaryCategoryName,
             categoryIds = habit.categories.mapNotNull { it.id },
@@ -173,7 +195,13 @@ object ListHabitsPresenter {
             } else {
                 emptyList()
             },
-            isShared = isShared
+            isShared = isShared,
+            together = habit.joint?.let { joint ->
+                joint.now?.takeIf { it.waitingForOthers }?.let { now ->
+                    TogetherState(now.done, now.total, now.missing.mapNotNull { id -> habit.team?.nameOf(id) })
+                }
+            },
+            blurred = privateMode && habit.privateBlur
         )
     }
 }
@@ -213,8 +241,15 @@ data class HabitCardState(
     val streak: Int = 0,
     val streakUnit: StreakUnit = StreakUnit.DAYS,
     val streakDoneToday: Boolean = false,
-    val isShared: Boolean = false
+    val isShared: Boolean = false,
+    /** The name is blurred: private mode is on and the habit is marked (see #241). */
+    val blurred: Boolean = false,
+    /** Joint habit that the user has done in the running unit while others have not (see #444). */
+    val together: TogetherState? = null
 )
+
+/** [done] of [total] members of a joint habit did it; [missing] are the names of the others. */
+data class TogetherState(val done: Int, val total: Int, val missing: List<String>)
 
 /**
  * How a day is shown: "zz" stands for every day that is passed over without affecting the streak.
@@ -327,5 +362,17 @@ data class CategoryHeader(
     val id: Long,
     val name: String,
     val collapsed: Boolean,
-    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0)
-)
+    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0),
+    /** What the header shows (see #414): the streak, the score ring or nothing. */
+    val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
+    /** The score of the category, 0 to 1; only computed when [streakDisplay] is [StreakDisplay.SCORE]. */
+    val score: Double = 0.0
+) {
+    /** The virtual "Uncategorized" header (see #411); its name is localized by the UI. */
+    val isUncategorized: Boolean get() = id == UNCATEGORIZED_ID
+
+    companion object {
+        /** Real category ids start at 1, so 0 can stand for "no category". */
+        const val UNCATEGORIZED_ID = 0L
+    }
+}

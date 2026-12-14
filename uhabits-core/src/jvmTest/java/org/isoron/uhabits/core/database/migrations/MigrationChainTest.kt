@@ -96,6 +96,21 @@ class MigrationChainTest : BaseUnitTest() {
         db.close()
     }
 
+    @Test
+    fun testVersion60AddsJointTablesAndUnsyncedFriendShares() = runTest {
+        val db = openDatabaseResource("/databases/022.db")
+        db.migrateTo(59) { loadMigration(it) }
+        db.run(
+            "insert into FriendShares(server_url, share_id, share_key, reader_id, reader_token, created_at) " +
+                "values ('https://s', 'abc', 'k', 'r', 't', 1)"
+        )
+        db.migrateTo(60) { loadMigration(it) }
+        assertEquals(1, db.querySingle("select count(*) from FriendShares where synced_at is null") { it.getInt(0) })
+        assertEquals(0, db.querySingle("select count(*) from JointHabits") { it.getInt(0) })
+        assertEquals(0, db.querySingle("select count(*) from JointMembers") { it.getInt(0) })
+        db.close()
+    }
+
     /** A backup of every version from 22 on is brought to the current version without losing habits or entries. */
     @Test
     fun testEveryVersionMigratesToCurrentWithoutLosingData() = runTest {

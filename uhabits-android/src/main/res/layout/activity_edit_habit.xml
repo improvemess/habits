@@ -140,6 +140,17 @@
             <LinearLayout style="@style/EditorCard">
 
                 <LinearLayout
+                    android:id="@+id/healthConnectOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/source" />
+                    <TextView
+                        android:id="@+id/healthConnectSourcePicker"
+                        style="@style/EditorValue" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/unitKindOuterBox"
                     style="@style/EditorRow">
                     <TextView
@@ -148,17 +159,6 @@
                         android:text="@string/unit_kind" />
                     <TextView
                         android:id="@+id/unitKindPicker"
-                        style="@style/EditorValue" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/healthConnectOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/source" />
-                    <TextView
-                        android:id="@+id/healthConnectSourcePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
 
@@ -179,22 +179,6 @@
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/stepOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        android:id="@+id/stepLabel"
-                        style="@style/EditorLabel"
-                        android:text="@string/step_size" />
-                    <EditText
-                        android:id="@+id/stepInput"
-                        style="@style/EditorInput"
-                        android:hint="@string/step_size_example"
-                        android:inputType="numberDecimal"
-                        android:maxLines="1"
-                        android:text="1" />
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/targetOuterBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -210,12 +194,6 @@
                             android:id="@+id/targetLabel"
                             style="@style/EditorLabel"
                             android:text="@string/target" />
-                        <EditText
-                            android:id="@+id/targetInput"
-                            style="@style/EditorInput"
-                            android:hint="@string/example_target"
-                            android:inputType="numberDecimal"
-                            android:maxLines="1" />
                         <TextView
                             android:id="@+id/targetTimePicker"
                             style="@style/EditorValue"
@@ -248,22 +226,6 @@
                                 android:maxLines="1" />
                         </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/targetUpperOuterBox"
-                    style="@style/EditorRow"
-                    android:visibility="gone">
-                    <TextView
-                        android:id="@+id/targetUpperLabel"
-                        style="@style/EditorLabel"
-                        android:text="@string/target_upper" />
-                    <EditText
-                        android:id="@+id/targetUpperInput"
-                        style="@style/EditorInput"
-                        android:hint="@string/example_target_upper"
-                        android:inputType="numberDecimal"
-                        android:maxLines="1" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -300,6 +262,44 @@
                     android:visibility="gone" />
 
                 <LinearLayout
+                    android:id="@+id/targetUpperOuterBox"
+                    style="@style/EditorRow"
+                    android:visibility="gone">
+                    <TextView
+                        android:id="@+id/targetUpperLabel"
+                        style="@style/EditorLabel"
+                        android:text="@string/target_upper" />
+                    <EditText
+                        android:id="@+id/targetUpperInput"
+                        style="@style/EditorInput"
+                        android:hint="@string/example_target_upper"
+                        android:inputType="numberDecimal"
+                        android:maxLines="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/stepOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        android:id="@+id/stepLabel"
+                        style="@style/EditorLabel"
+                        android:text="@string/step_size" />
+                    <EditText
+                        android:id="@+id/stepInput"
+                        style="@style/EditorInput"
+                        android:hint="@string/step_size_example"
+                        android:inputType="numberDecimal"
+                        android:maxLines="1"
+                        android:text="1" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/step_size_hint"
+                        android:textColor="?attr/editorMuted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/progressionOuterBox"
                     style="@style/EditorRow"
                     android:orientation="horizontal">
@@ -324,6 +324,30 @@
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/track_progression" />
                 </LinearLayout>
+                <LinearLayout
+                    style="@style/EditorRow"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/private_blur" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/private_blur_hint"
+                            android:textColor="?attr/editorMuted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/privateBlurSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/private_blur" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Reminder -->
@@ -344,6 +368,28 @@
                     <TextView
                         android:id="@+id/reminderDatePicker"
                         style="@style/EditorValue" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Joint habit: only for a new habit of somebody who has friends (#443) -->
+            <LinearLayout
+                android:id="@+id/togetherOuterBox"
+                style="@style/EditorCard"
+                android:visibility="gone">
+                <LinearLayout style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/joint_together_with" />
+                    <TextView
+                        android:id="@+id/togetherPicker"
+                        style="@style/EditorValue"
+                        android:text="@string/joint_together_none" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/joint_together_hint"
+                        android:textColor="?attr/editorMuted"
+                        android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -397,17 +443,6 @@
                     </LinearLayout>
     
                     <LinearLayout
-                        android:id="@+id/streakUnitOuterBox"
-                        style="@style/EditorRow">
-                        <TextView
-                            style="@style/EditorLabel"
-                            android:text="@string/streak_unit" />
-                        <TextView
-                            android:id="@+id/streakUnitPicker"
-                            style="@style/EditorValue" />
-                    </LinearLayout>
-    
-                    <LinearLayout
                         android:id="@+id/cheatDaysOuterBox"
                         style="@style/EditorRow">
                         <TextView
@@ -415,6 +450,17 @@
                             android:text="@string/cheat_days_title" />
                         <TextView
                             android:id="@+id/cheatDaysPicker"
+                            style="@style/EditorValue" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/streakUnitOuterBox"
+                        style="@style/EditorRow">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/streak_unit" />
+                        <TextView
+                            android:id="@+id/streakUnitPicker"
                             style="@style/EditorValue" />
                     </LinearLayout>
     

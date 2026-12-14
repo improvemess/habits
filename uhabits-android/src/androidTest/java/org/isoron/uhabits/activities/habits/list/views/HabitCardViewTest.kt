@@ -19,6 +19,7 @@
 
 package org.isoron.uhabits.activities.habits.list.views
 
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import org.hamcrest.CoreMatchers.equalTo
@@ -31,6 +32,8 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
+import org.isoron.uhabits.core.ui.screens.habits.list.TogetherState
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -101,6 +104,16 @@ class HabitCardViewTest : BaseViewTest() {
         }
     }
 
+    /** A joint habit that only the user has done today (see #444). */
+    @Test
+    fun testRender_together() {
+        val state = buildState(habit1, false)
+        val together = TogetherState(2, 4, listOf("Ben", "Cara"))
+        view.setState(state.copy(record = state.record.copy(streak = 5, together = together), showStreak = true))
+        measureView(view, dpToPixels(400), dpToPixels(60))
+        assertRenders(view, "$PATH/render_together.png")
+    }
+
     @Test
     fun testRender_selected() {
         view.isSelected = true
@@ -121,5 +134,22 @@ class HabitCardViewTest : BaseViewTest() {
         habit1.observable.notifyListeners()
         Thread.sleep(500)
         assertRenders(view, "$PATH/render_changed.png")
+    }
+
+    /** The eye icon of a blurred name reveals it for a moment and is hidden meanwhile (see #475). */
+    @Test
+    fun testRevealBlurredName() {
+        val state = buildState(habit1, false)
+        view.setState(state.copy(record = state.record.copy(blurred = true)))
+        val found = ArrayList<View>()
+        view.findViewsWithText(found, view.context.getString(R.string.reveal_name), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        assertEquals(1, found.size)
+        val eye = found[0]
+        assertEquals(View.VISIBLE, eye.visibility)
+        eye.performClick()
+        assertEquals(View.GONE, eye.visibility)
+        // Another habit in the same card is blurred again
+        view.setState(buildState(habit2, false).let { it.copy(record = it.record.copy(blurred = true)) })
+        assertEquals(View.VISIBLE, eye.visibility)
     }
 }

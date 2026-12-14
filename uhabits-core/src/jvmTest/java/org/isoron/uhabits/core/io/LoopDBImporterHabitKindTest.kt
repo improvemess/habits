@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -73,7 +74,8 @@ class LoopDBImporterHabitKindTest : BaseUnitTest() {
             fileOpener,
             OwnerIdentityStore(buildMemoryDatabase()),
             ShareStore(buildMemoryDatabase()),
-            InboundWriteStore(buildMemoryDatabase())
+            InboundWriteStore(buildMemoryDatabase()),
+            JointHabitStore(buildMemoryDatabase())
         ).importHabitsFromFile(userFile)
         userFile.delete()
         assertNotNull(habitList.getByUUID(uuid))

@@ -70,6 +70,7 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
     ) {
         try {
             updateDependencies(context)
+            attachJointProgress(context)
             context.setTheme(R.style.WidgetTheme)
             val widget = getWidgetFromId(context, widgetId)
             val dims = getDimensionsFromOptions(context, options)
@@ -104,8 +105,14 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         context.setTheme(R.style.WidgetTheme)
         Thread {
             Looper.prepare()
+            attachJointProgress(context)
             for (id in widgetIds) update(context, manager, id)
         }.start()
+    }
+
+    /** Joint habits show what all members did (see #444). */
+    private fun attachJointProgress(context: Context) {
+        (context.applicationContext as HabitsApplication).component.jointProgress.attach()
     }
 
     protected fun getHabitsFromWidgetId(widgetId: Int): List<Habit> {

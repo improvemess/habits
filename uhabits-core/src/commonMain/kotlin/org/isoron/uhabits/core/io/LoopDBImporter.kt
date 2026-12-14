@@ -40,9 +40,11 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OutboxItem
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareKey
@@ -62,7 +64,8 @@ class LoopDBImporter(
     @AppScope val fileOpener: FileOpener,
     @AppScope val ownerIdentityStore: OwnerIdentityStore,
     @AppScope val shareStore: ShareStore,
-    @AppScope val inboundWriteStore: InboundWriteStore
+    @AppScope val inboundWriteStore: InboundWriteStore,
+    @AppScope val jointHabitStore: JointHabitStore
 ) : AbstractImporter() {
 
     private val logger = logging.getLogger("LoopDBImporter")
@@ -135,7 +138,10 @@ class LoopDBImporter(
             habit.recompute()
         }
         habitList.resort()
-        if (importOwnerIdentity(db)) importShares(db)
+        if (importOwnerIdentity(db)) {
+            importShares(db)
+            importJointHabits(db)
+        }
         importInboundWrites(db)
         db.close()
     }
@@ -177,15 +183,16 @@ class LoopDBImporter(
 
     /**
      * Creates the categories of the backup that do not exist yet, in the order of the backup, with
-     * their collapsed state. Categories that exist already (matched by name) keep their position
+     * their collapsed state and streak display (#414). Categories that exist already (matched by name) keep their position
      * and collapsed state, so importing into a used app never rearranges its list.
      */
     private fun importCategoryList(db: Database) {
-        db.query("SELECT name, collapsed FROM categories ORDER BY position, id") { stmt ->
+        db.query("SELECT name, collapsed, show_streak FROM categories ORDER BY position, id") { stmt ->
             val name = stmt.getText(0)
             if (habitList.categories.getByName(name) != null) return@query
             val category = habitList.categories.getOrCreate(name) ?: return@query
             category.collapsed = stmt.getInt(1) != 0
+            category.streakDisplay = StreakDisplay.fromId(stmt.getInt(2))
             habitList.categories.update(category)
         }
     }
@@ -302,6 +309,20 @@ class LoopDBImporter(
     }
 
     /**
+     * Restores joint habits and their members, only together with the shares (see
+     * [importShares]). A joint habit that exists locally, by habit or joint id, is left alone.
+     */
+    private fun importJointHabits(db: Database) {
+        val imported = JointHabitStore(db)
+        for (joint in imported.findAll()) {
+            if (jointHabitStore.findByHabit(joint.habitUuid) != null) continue
+            if (jointHabitStore.findByJointId(joint.jointId) != null) continue
+            jointHabitStore.put(joint)
+            imported.members(joint.jointId).forEach { jointHabitStore.putMember(it) }
+        }
+    }
+
+    /**
      * Takes over the history of write requests of friends; known request ids are skipped. The
      * write permissions (`ShareWriters`) are deliberately not imported, see
      * [org.isoron.uhabits.core.sharing.ShareWriterStore]. Neither are the requests this device
@@ -316,7 +337,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -354,7 +375,8 @@ class LoopDBImporter(
                     showStreak = stmt.getIntOrNull(30) ?: 1,
                     targetValueUpper = stmt.getRealOrNull(31) ?: 0.0,
                     weeklyPlan = stmt.getTextOrNull(32) ?: "",
-                    cheatDayLevels = stmt.getTextOrNull(33) ?: ""
+                    cheatDayLevels = stmt.getTextOrNull(33) ?: "",
+                    privateBlur = stmt.getIntOrNull(34) ?: 0
                 )
             )
         }

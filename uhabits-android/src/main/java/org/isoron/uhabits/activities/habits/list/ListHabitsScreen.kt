@@ -36,11 +36,12 @@ import org.isoron.platform.time.getFirstWeekday
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.common.dialogs.CategoryDialog
 import org.isoron.uhabits.activities.common.dialogs.CheckmarkDialog
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
+import org.isoron.uhabits.activities.common.dialogs.showCategoryChooserDialog
+import org.isoron.uhabits.activities.common.dialogs.showCategorySettingsDialog
 import org.isoron.uhabits.activities.habits.edit.HabitTypeDialog
 import org.isoron.uhabits.activities.habits.list.views.HabitCardListAdapter
 import org.isoron.uhabits.activities.habits.list.views.toShortString
@@ -59,7 +60,9 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.sharing.JointProgressService
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.ThemeSwitcher
@@ -85,8 +88,10 @@ import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
 import org.isoron.uhabits.intents.IntentFactory
 import org.isoron.uhabits.sharing.FriendsStatus
+import org.isoron.uhabits.sharing.JointUpdates
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
+import org.isoron.uhabits.sharing.leaveJointDialog
 import org.isoron.uhabits.tasks.ExportDBTaskFactory
 import org.isoron.uhabits.tasks.ImportDataTask
 import org.isoron.uhabits.tasks.ImportDataTaskFactory
@@ -126,8 +131,11 @@ class ListHabitsScreen(
     private val behavior: Lazy<ListHabitsBehavior>,
     private val preferences: Preferences,
     private val rootView: Lazy<ListHabitsRootView>,
-    private val shareStore: ShareStore
+    private val shareStore: ShareStore,
+    private val jointProgress: JointProgressService,
+    private val jointUpdates: JointUpdates
 ) : CommandRunner.Listener,
+    JointUpdates.Listener,
     MidnightTimer.MidnightListener,
     ListHabitsBehavior.Screen,
     ListHabitsMenuBehavior.Screen,
@@ -136,7 +144,7 @@ class ListHabitsScreen(
     val activity = (context as AppCompatActivity)
     private var cheatDayNotice: AlertDialog? = null
     private val listSwitcher by lazy {
-        HabitListSwitcher(activity, allHabits, preferences) { onListChanged() }
+        HabitListSwitcher(activity, allHabits, preferences, jointUpdates) { onListChanged() }
     }
 
     /** Applies the selected list to the filter and the title and reloads the habits. */
@@ -150,6 +158,7 @@ class ListHabitsScreen(
     fun onAttached() {
         commandRunner.addListener(this)
         midnightTimer.addListener(this)
+        jointUpdates.addListener(this)
         rootView.value.onLoadedDaysChanged = { refresh() }
         rootView.value.tbar.setOnClickListener { listSwitcher.show() }
         onListChanged()
@@ -161,9 +170,13 @@ class ListHabitsScreen(
         cheatDayNotice = null
         commandRunner.removeListener(this)
         midnightTimer.removeListener(this)
+        jointUpdates.removeListener(this)
     }
 
+    override fun onJointHabitsUpdated() = refresh()
+
     override fun refresh() {
+        jointProgress.attach()
         adapter.setState(
             ListHabitsPresenter.buildState(
                 allHabits = allHabits,
@@ -182,7 +195,9 @@ class ListHabitsScreen(
                 } else {
                     emptySet()
                 },
-                cheatDayHistory = preferences.cheatDayHistory
+                cheatDayHistory = preferences.cheatDayHistory,
+                uncategorizedCollapsed = preferences.isUncategorizedCollapsed,
+                privateMode = preferences.isPrivateMode
             )
         )
     }
@@ -253,6 +268,11 @@ class ListHabitsScreen(
 
     override fun showDeleteConfirmationScreen(callback: OnConfirmedCallback, quantity: Int) {
         ConfirmDeleteDialog(activity, callback, quantity).dismissCurrentAndShow()
+    }
+
+    override fun showLeaveJointDialog(habits: List<Habit>, delete: Boolean, onConfirmed: (continueAlone: Boolean) -> Unit) {
+        leaveJointDialog(activity, habits, jointUpdates::mustLeave, preferences.isPrivateMode, delete, onConfirmed)
+            .dismissCurrentAndShow()
     }
 
     override fun showEditHabitsScreen(selected: List<Habit>) {
@@ -349,6 +369,7 @@ class ListHabitsScreen(
         (activity.applicationContext as? HabitsApplication)?.component?.shareWriterStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.inboundWriteStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.outboundWriteStore?.clear()
+        (activity.applicationContext as? HabitsApplication)?.component?.jointHabitStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.shareStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.friendStore?.clear()
         (activity.applicationContext as? HabitsApplication)?.component?.ownerIdentityStore?.clear()
@@ -361,22 +382,38 @@ class ListHabitsScreen(
         activity.restartWithFade(ListHabitsActivity::class.java)
     }
 
-    override fun showCategoryMenu(
-        name: String,
-        canMoveUp: Boolean,
-        canMoveDown: Boolean,
-        onAction: (CategoryAction) -> Unit
-    ) {
-        val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
-        if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
-        if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
-        entries.add(R.string.delete to CategoryAction.DELETE)
+    override fun showCategoryMenu(name: String, onAction: (CategoryAction) -> Unit) {
+        val entries = listOf(
+            R.string.settings to CategoryAction.SETTINGS,
+            R.string.move_category to CategoryAction.MOVE,
+            R.string.delete to CategoryAction.DELETE
+        )
         AlertDialog.Builder(activity)
             .setTitle(name)
             .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
                 onAction(entries[which].second)
             }
             .show()
+    }
+
+    override fun showCategorySettingsDialog(
+        name: String,
+        current: StreakDisplay,
+        takenNames: List<String>,
+        onSaved: (String, StreakDisplay) -> Unit
+    ) = showCategorySettingsDialog(activity, name, current, takenNames, onSaved)
+
+    private var categoryMoveHint: Snackbar? = null
+
+    override fun startCategoryMove(name: String) {
+        adapter.onCategoryMoveEnded = { categoryMoveHint?.dismiss() }
+        adapter.startCategoryMove(name)
+        categoryMoveHint = Snackbar.make(
+            activity.findViewById(android.R.id.content),
+            R.string.move_category_hint,
+            Snackbar.LENGTH_INDEFINITE
+        ).setAction(R.string.move_category_done) { adapter.endCategoryMove() }
+        categoryMoveHint?.show()
     }
 
     override fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit) {
@@ -394,15 +431,8 @@ class ListHabitsScreen(
         onPicked: (listId: Long?, newName: String?) -> Unit
     ) = listSwitcher.showMove(lists, current, onPicked)
 
-    override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
-        val fm = (context as AppCompatActivity).supportFragmentManager
-        val dialog = CategoryDialog()
-        dialog.arguments = Bundle().apply {
-            putString("category", current)
-        }
-        dialog.onConfirmed = onConfirmed
-        dialog.dismissCurrentAndShow(fm, "categoryDialog")
-    }
+    override fun showCategoryChooser(all: List<String>, checked: List<String>, onConfirmed: (List<String>) -> Unit) =
+        showCategoryChooserDialog(activity, all, checked, onConfirmed)
 
     override fun showIncrementUndo(newValue: Double, unit: String, onUndo: () -> Unit) {
         val text = "${newValue.toShortString()} $unit".trim()
@@ -427,9 +457,11 @@ class ListHabitsScreen(
         unit: String,
         amounts: List<Amount>,
         timerHabitId: Long?,
+        color: PaletteColor,
         callback: NumberPickerCallback
     ) {
         val fm = (context as AppCompatActivity).supportFragmentManager
+        val theme = rootView.value.currentTheme()
         val dialog = NumberDialog()
         dialog.arguments = Bundle().apply {
             putDouble("value", value)
@@ -442,6 +474,7 @@ class ListHabitsScreen(
             putIntArray("amountValues", amounts.map { it.value }.toIntArray())
             putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
             putLong("timerHabitId", timerHabitId ?: -1)
+            putInt("color", theme.color(color).toInt())
         }
         dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
         dialog.dismissCurrentAndShow(fm, "numberDialog")

@@ -113,4 +113,13 @@ object CategoryProgress {
         }
         return CategoryProgressResult(combined.take(days), streak)
     }
+
+    /**
+     * The score of a category: the mean of today's scores of its [habits] that take part, that is, that
+     * are not archived and have a target. 0 if none does.
+     */
+    fun score(habits: List<Habit>, today: LocalDate): Double {
+        val scores = habits.filter { !it.isArchived && it.hasTarget }.map { it.scores[today].value }
+        return if (scores.isEmpty()) 0.0 else scores.average()
+    }
 }

@@ -155,7 +155,15 @@ class FriendHabitActivity : FriendsScreenActivity() {
             getString(if (gone) R.string.friends_delete_from_phone else R.string.friends_leave),
             ButtonKind.TEXT
         ) { confirmLeave(share, habit.name) }
-        show(body = body, footerViews = listOf(leave), title = habit.name)
+        val footer = mutableListOf<View>()
+        // Invited, but so far only following: the choice stays open.
+        if (friend != null && component.jointGroups.invitationIn(meta) != null) {
+            footer.add(
+                ui.button(getString(R.string.joint_do_together)) { joinJointHabit(share) { render() } }
+            )
+        }
+        footer.add(leave)
+        show(body = body, footerViews = footer, title = habit.name)
         shown = snapshot(share)
     }
 

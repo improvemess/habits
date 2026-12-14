@@ -89,11 +89,29 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
 
         // The "+" at the right edge of the header opens the create flow with the category chosen
+        // (the list also has a "+" for the virtual "Other" header above it: take the lowest one)
+        val plus = Matchers.allOf(
+            ViewMatchers.withContentDescription(R.string.add_habit_to_category),
+            ViewMatchers.isDisplayed()
+        )
+        fun top(v: android.view.View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
+        fun collect(v: android.view.View, out: MutableList<android.view.View>) {
+            if (plus.matches(v)) out.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i), out)
+        }
         Espresso.onView(
-            Matchers.allOf(
-                ViewMatchers.withContentDescription(R.string.add_habit_to_category),
-                ViewMatchers.isDisplayed()
-            )
+            object : org.hamcrest.TypeSafeMatcher<android.view.View>() {
+                override fun describeTo(description: org.hamcrest.Description) {
+                    description.appendText("lowest add-habit button")
+                }
+
+                override fun matchesSafely(item: android.view.View): Boolean {
+                    if (!plus.matches(item)) return false
+                    val all = mutableListOf<android.view.View>()
+                    collect(item.rootView, all)
+                    return all.maxByOrNull { top(it) } === item
+                }
+            }
         )
             .perform(ViewActions.click())
         chooseYesOrNoHabitToBuild()
@@ -147,14 +165,36 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
     }
 
-    /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
+    /**
+     * "Move" in the long-press menu shows only the headers, ready to be dragged (see #489). The
+     * drag itself is exercised by hand; here a tap on a header leaves the mode again.
+     */
     @Test
-    fun shouldRenameAndDeleteACategoryFromTheLongPressMenu() {
+    fun shouldShowOnlyTheHeadersWhileMovingACategory() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+        createHabitInCategory("Read", "Books", create = true)
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.move_category)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        verifyDisplaysText("Health")
+        verifyDisplaysText("Books")
+        verifyDoesNotDisplayText("Run")
+        verifyDoesNotDisplayText("Read")
+
+        Espresso.onView(ViewMatchers.withText("Books")).perform(ViewActions.click())
+        verifyDisplaysText("Run")
+        verifyDisplaysText("Read")
+    }
+
+    /** Long press on a header: change the name in the settings, then delete; deleting only removes the category (see #198, #489). */
+    @Test
+    fun shouldChangeTheSettingsAndDeleteACategoryFromTheLongPressMenu() {
         launchApp()
         createHabitInCategory("Run", "Health", create = true)
 
         Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
-        Espresso.onView(ViewMatchers.withText(R.string.rename_category)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.settings)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
             .inRoot(RootMatchers.isDialog())
             .perform(ViewActions.replaceText("Fitness"), ViewActions.closeSoftKeyboard())

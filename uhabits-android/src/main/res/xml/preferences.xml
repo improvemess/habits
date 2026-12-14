@@ -24,6 +24,16 @@
             android:key="interfaceCategory"
             android:title="@string/interface_preferences">
 
+        <ListPreference
+                android:defaultValue="0"
+                android:entries="@array/theme_entries"
+                android:entryValues="@array/theme_values"
+                android:key="pref_theme_choice"
+                android:persistent="false"
+                android:summary="%s"
+                android:title="@string/pref_theme_title"
+                app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
                 android:defaultValue="true"
                 android:key="pref_save_time_of_day"
@@ -50,6 +60,13 @@
                 android:key="pref_checkmark_reverse_order"
                 android:summary="@string/reverse_days_description"
                 android:title="@string/reverse_days"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="pref_private_mode"
+                android:summary="@string/pref_private_mode_description"
+                android:title="@string/pref_private_mode_title"
                 app:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
@@ -167,6 +184,20 @@
                 android:title="@string/pref_sharing_server"
                 app:iconSpaceReserved="false"
                 android:singleLine="true" />
+
+        <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_joint_done_notification"
+                android:summary="@string/pref_joint_done_notification_description"
+                android:title="@string/pref_joint_done_notification_title"
+                app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="pref_joint_missing_notification"
+                android:summary="@string/pref_joint_missing_notification_description"
+                android:title="@string/pref_joint_missing_notification_title"
+                app:iconSpaceReserved="false" />
 
     </PreferenceCategory>
 

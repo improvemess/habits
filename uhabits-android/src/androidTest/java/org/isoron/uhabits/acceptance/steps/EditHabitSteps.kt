@@ -114,14 +114,17 @@ object EditHabitSteps {
     }
 
     /**
-     * Sets the numerical target directly instead of simulating keystrokes, the same way
-     * TrackProgressionTest and HabitsTest.shouldCreateDurationHabit fill other numeric fields:
-     * typing right after the name field needs the keyboard to switch from text to numeric, and
-     * simulated keys can land on the still-focused name field while that switch is in progress.
+     * Sets the numerical target in the target sheet (the "Target" row of the editor, see #309) and
+     * keeps the schedule it starts with. The text is set directly instead of simulating keystrokes,
+     * the same way TrackProgressionTest and HabitsTest.shouldCreateDurationHabit fill other numeric
+     * fields: typing right after the name field needs the keyboard to switch from text to numeric,
+     * and simulated keys can land on the still-focused name field while that switch is in progress.
      */
     fun typeTarget(target: String) {
-        Espresso.onView(ViewMatchers.withId(R.id.targetInput))
-            .perform(ViewActions.scrollTo(), ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleTarget))
+            .perform(ViewActions.replaceText(target), ViewActions.closeSoftKeyboard())
+        applyFrequency()
     }
 
     /** Chooses "Own unit" in the unit type picker: a new measurable habit has no unit type preselected (see #266). */

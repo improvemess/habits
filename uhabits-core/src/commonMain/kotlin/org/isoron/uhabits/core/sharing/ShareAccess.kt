@@ -18,7 +18,6 @@
  */
 package org.isoron.uhabits.core.sharing
 
-import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 
@@ -51,6 +50,7 @@ class ShareAccess(
     private val tokens: DeviceTokenSource,
     private val writers: ShareWriterStore,
     private val now: () -> Long,
+    private val metadataSource: ShareMetadataSource = ShareMetadataSource.PLAIN,
     private val onOutboxChanged: () -> Unit = {}
 ) {
     /** Revokes the reader tokens of [friendshipId] for [share] and deletes their pending grants and write permission. Harmless to repeat. */
@@ -79,7 +79,7 @@ class ShareAccess(
 
         val newKey = ShareKey.generate()
         val revision = share.keyRevision + 1
-        val metadata = SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), share.historyStart)
+        val metadata = metadataSource.metadataOf(habit, share.historyStart)
         val sealed = SharePayloads.sealMetadata(newKey, share.shareId, metadata)
         store.rotateKey(share.id, newKey, revision)
         try {
@@ -94,6 +94,10 @@ class ShareAccess(
         for (entry in habit.originalEntries.getKnown()) {
             if (entry.date < share.historyStart || entry.value == Entry.UNKNOWN) continue
             store.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, entry.date, time))
+        }
+        // Also the days that only carry a joint result
+        for (date in store.jointDays(share.id).keys) {
+            store.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, date, time))
         }
         onOutboxChanged()
 

@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.R
+import org.isoron.uhabits.activities.common.views.BottomTabs
 import org.isoron.uhabits.core.sharing.FriendEntry
 import org.isoron.uhabits.core.sharing.FriendOverview
 import org.isoron.uhabits.core.sharing.FriendPin
@@ -58,6 +59,8 @@ class FriendsActivity : FriendsScreenActivity() {
     private lateinit var rows: FriendHabitRows
 
     override val onPullToRefresh: (() -> Unit) = { refresh() }
+
+    override val bottomTab = BottomTabs.Tab.FRIENDS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,13 +107,15 @@ class FriendsActivity : FriendsScreenActivity() {
             Toast.makeText(this, resources.getQuantityString(R.plurals.inbox_received, count, count), Toast.LENGTH_LONG).show()
         }
         component.friendsService.sync()
+        component.connectJointHabits(applicationContext)
         val friends = component.friendConnections
         val result = component.refreshFriends(this@FriendsActivity, listOfNotNull(registeredServer()))
         overview = result
         result.dropped.forEach {
             Toast.makeText(this, getString(R.string.fc_dropped, friendName(it)), Toast.LENGTH_LONG).show()
         }
-        status.waiting = result.incoming.size + result.unpinned.size + found.pending.size
+        status.waiting = result.incoming.size + result.unpinned.size + found.pending.size +
+            component.friendsService.heldShares().size
         status.sharedByFriendship = component.sharedByMe.load(status.sharedByFriendship.orEmpty())
     }
 
@@ -204,6 +209,13 @@ class FriendsActivity : FriendsScreenActivity() {
                 startActivity(OfferActivity.intent(this, grant.serverUrl, grant.item.grantId))
             }
         }
+        for (share in component.friendsService.heldShares()) {
+            val friend = share.friendIn(component.friendConnections.pins()) ?: continue
+            val name = friendName(friend)
+            add(name, friend.fingerprint, getString(R.string.friends_wants_to_share)) {
+                startActivity(OfferActivity.intent(this, share.id))
+            }
+        }
         for (item in overview?.unpinned.orEmpty()) {
             val name = friendName(item.friendship.peer.displayName)
             add(name, item.friendship.peer.fingerprint, getString(R.string.fc_unpinned)) {
@@ -294,6 +306,7 @@ class FriendsActivity : FriendsScreenActivity() {
                     startActivity(FriendHabitActivity.intent(this, share.id))
                 }
             )
+            jointNote(this, component, share)?.let { column.addView(rows.statusLine(it)) }
             rows.status(share, loaded = true)?.let { column.addView(rows.statusLine(it)) }
         }
         column.setPadding(0, 0, 0, ui.dp(4))

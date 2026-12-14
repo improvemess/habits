@@ -25,6 +25,7 @@ import me.tatarka.inject.annotations.Provides
 import org.isoron.platform.io.AndroidFileOpener
 import org.isoron.platform.io.DatabaseOpener
 import org.isoron.platform.io.FileOpener
+import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.ExternalEntryWriter
@@ -56,6 +57,12 @@ import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
+import org.isoron.uhabits.core.sharing.JointGroups
+import org.isoron.uhabits.core.sharing.JointHabitExit
+import org.isoron.uhabits.core.sharing.JointHabitStore
+import org.isoron.uhabits.core.sharing.JointProgressService
+import org.isoron.uhabits.core.sharing.JointPublisher
+import org.isoron.uhabits.core.sharing.JointSync
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.SasStore
@@ -86,6 +93,8 @@ import org.isoron.uhabits.io.AndroidLogging
 import org.isoron.uhabits.notifications.AndroidNotificationTray
 import org.isoron.uhabits.preferences.SharedPreferencesStorage
 import org.isoron.uhabits.receivers.ReminderController
+import org.isoron.uhabits.sharing.JointNotifications
+import org.isoron.uhabits.sharing.JointUpdates
 import org.isoron.uhabits.sharing.KeystoreIdentityKeyStorage
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
@@ -94,12 +103,16 @@ import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
 import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.memberName
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.sharing.schedulePeriodicWriteInbox
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
+import java.util.TimeZone
+
+private const val MILLIS_PER_HOUR = 3_600_000L
 
 @AppScope
 @Component
@@ -140,6 +153,12 @@ abstract class HabitsApplicationComponent(
     abstract val shareWriterStore: ShareWriterStore
     abstract val friendPinStore: FriendPinStore
     abstract val inboundWriteStore: InboundWriteStore
+    abstract val jointHabitStore: JointHabitStore
+    abstract val jointSync: JointSync
+    abstract val jointGroups: JointGroups
+    abstract val jointProgress: JointProgressService
+    abstract val jointPublisher: JointPublisher
+    abstract val jointUpdates: JointUpdates
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
     abstract val writeInbox: WriteInbox
@@ -206,6 +225,115 @@ abstract class HabitsApplicationComponent(
     @AppScope
     @Provides
     open fun inboundWriteStore(): InboundWriteStore = InboundWriteStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun jointHabitStore(): JointHabitStore = JointHabitStore(providedDb)
+
+    @AppScope
+    @Provides
+    open fun jointSync(
+        store: JointHabitStore,
+        shares: ShareStore,
+        friendStore: FriendStore,
+        pins: FriendPinStore,
+        habitList: HabitList,
+        commandRunner: CommandRunner,
+        modelFactory: ModelFactory,
+        preferences: Preferences,
+        identity: IdentityService
+    ): JointSync = JointSync(
+        store,
+        shares,
+        friendStore,
+        pins,
+        habitList,
+        commandRunner,
+        modelFactory,
+        preferences,
+        identity::fingerprint,
+        { System.currentTimeMillis() },
+        onOutboxChanged = { ShareSyncWork.scheduleSync(appContext) },
+        onSettingsChanged = { JointNotifications.settingsChanged(appContext, pins, habitList, it) }
+    )
+
+    @AppScope
+    @Provides
+    open fun jointGroups(
+        jointSync: JointSync,
+        store: JointHabitStore,
+        friends: FriendsService,
+        pins: FriendPinStore,
+        habitList: HabitList,
+        commandRunner: CommandRunner,
+        modelFactory: ModelFactory,
+        preferences: Preferences,
+        sharing: SharingService,
+        grants: GrantService,
+        access: ShareAccess,
+        inbox: GrantInbox,
+        identity: IdentityService,
+        logging: Logging,
+        shareSyncer: ShareSyncer
+    ): JointGroups = JointGroups(
+        jointSync,
+        store,
+        friends,
+        pins,
+        habitList,
+        commandRunner,
+        modelFactory,
+        preferences,
+        sharing,
+        grants,
+        access,
+        inbox,
+        identity::fingerprint,
+        logging
+    ) { shareSyncer.sync() }
+
+    @AppScope
+    @Provides
+    open fun jointHabitExit(updates: JointUpdates): JointHabitExit = updates
+
+    @AppScope
+    @Provides
+    open fun jointProgress(
+        store: JointHabitStore,
+        jointSync: JointSync,
+        groups: JointGroups,
+        friendStore: FriendStore,
+        habitList: HabitList,
+        preferences: Preferences
+    ): JointProgressService = JointProgressService(
+        store,
+        jointSync,
+        groups,
+        friendStore,
+        habitList,
+        dayOf = { millis ->
+            val local = millis + TimeZone.getDefault().getOffset(millis)
+            LocalDate.fromUnixTime(local - preferences.midnightDelayHours * MILLIS_PER_HOUR)
+        },
+        nameOf = { appContext.memberName(it) }
+    )
+
+    @AppScope
+    @Provides
+    open fun jointPublisher(
+        store: JointHabitStore,
+        shareStore: ShareStore,
+        progress: JointProgressService,
+        habitList: HabitList,
+        jointSync: JointSync
+    ): JointPublisher = JointPublisher(
+        store,
+        shareStore,
+        progress,
+        habitList,
+        jointSync,
+        { System.currentTimeMillis() }
+    ) { ShareSyncWork.scheduleSync(appContext) }
 
     @AppScope
     @Provides
@@ -300,8 +428,17 @@ abstract class HabitsApplicationComponent(
         inbox: InboxApi,
         pins: FriendPinStore,
         store: FriendStore,
-        friends: FriendsService
-    ): GrantInbox = GrantInbox(identity, friendships, inbox, pins, store, friends) { System.currentTimeMillis() }
+        friends: FriendsService,
+        jointSync: JointSync
+    ): GrantInbox = GrantInbox(
+        identity,
+        friendships,
+        inbox,
+        pins,
+        store,
+        friends,
+        jointSync::jointIdsAwaiting
+    ) { System.currentTimeMillis() }
 
     @AppScope
     @Provides
@@ -348,7 +485,8 @@ abstract class HabitsApplicationComponent(
         deviceTokenStore: DeviceTokenStore,
         ownerIdentityStore: OwnerIdentityStore,
         deviceIdentity: DeviceIdentity,
-        writers: ShareWriterStore
+        writers: ShareWriterStore,
+        jointSync: JointSync
     ): ShareAccess = ShareAccess(
         shareStore,
         sharingApi,
@@ -356,7 +494,8 @@ abstract class HabitsApplicationComponent(
         pins,
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
         writers,
-        { System.currentTimeMillis() }
+        { System.currentTimeMillis() },
+        jointSync
     ) { ShareSyncWork.scheduleSync(appContext) }
 
     @AppScope
@@ -389,7 +528,8 @@ abstract class HabitsApplicationComponent(
         deviceTokenStore: DeviceTokenStore,
         ownerIdentityStore: OwnerIdentityStore,
         deviceIdentity: DeviceIdentity,
-        logging: Logging
+        logging: Logging,
+        jointSync: JointSync
     ): ShareSyncer = ShareSyncer(
         shareStore,
         habitList,
@@ -397,7 +537,8 @@ abstract class HabitsApplicationComponent(
         deviceTokenStore,
         ownerIdentityStore,
         deviceIdentity,
-        logging
+        logging,
+        jointSync
     )
 
     @AppScope
@@ -407,13 +548,16 @@ abstract class HabitsApplicationComponent(
         sharingApi: SharingApi,
         deviceTokenStore: DeviceTokenStore,
         ownerIdentityStore: OwnerIdentityStore,
-        deviceIdentity: DeviceIdentity
+        deviceIdentity: DeviceIdentity,
+        jointSync: JointSync
     ): SharingService = SharingService(
         shareStore,
         sharingApi,
         ServerSessions(sharingApi, deviceTokenStore, ownerIdentityStore, deviceIdentity),
-        { System.currentTimeMillis() }
-    ) { ShareSyncWork.scheduleSync(appContext) }
+        { System.currentTimeMillis() },
+        { ShareSyncWork.scheduleSync(appContext) },
+        jointSync
+    )
 
     @AppScope
     @Provides
@@ -426,8 +570,13 @@ abstract class HabitsApplicationComponent(
 
     @AppScope
     @Provides
-    open fun friendsService(friendStore: FriendStore, sharingApi: SharingApi, logging: Logging): FriendsService =
-        FriendsService(friendStore, sharingApi, logging)
+    open fun friendsService(
+        friendStore: FriendStore,
+        sharingApi: SharingApi,
+        logging: Logging,
+        jointSync: JointSync
+    ): FriendsService =
+        FriendsService(friendStore, sharingApi, logging, jointSync::sync) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

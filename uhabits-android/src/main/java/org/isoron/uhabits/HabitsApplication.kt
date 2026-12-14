@@ -35,6 +35,7 @@ import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.sharing.updateWriteInbox
+import org.isoron.uhabits.timer.TimerPopup
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -92,6 +93,9 @@ class HabitsApplication : Application() {
             scheduleStartDayWidgetUpdate()
         }
 
+        // Running habit timers float above every screen (see #415).
+        TimerPopup(this).register()
+
         reminderScheduler = component.reminderScheduler
         reminderScheduler.startListening()
 
@@ -111,6 +115,10 @@ class HabitsApplication : Application() {
             component.friendsTransport
         )
         friendsEventPublisher.startListening()
+        // Gives changed settings of joint habits a new revision.
+        component.commandRunner.addListener(component.jointSync)
+        // Own entries of joint habits: see whether to look for the others.
+        component.commandRunner.addListener(component.jointUpdates)
         if (!isTestMode()) {
             ShareSyncWork.scheduleHeartbeat(this)
             if (component.shareStore.sharesWithPending().isNotEmpty()) ShareSyncWork.scheduleSync(this)
@@ -124,8 +132,23 @@ class HabitsApplication : Application() {
 
         val taskRunner = component.taskRunner
         taskRunner.execute {
+            // Countdown alarms do not survive an app update or a reboot, so set them again (see #416)
+            if (!isTestMode()) {
+                try {
+                    org.isoron.uhabits.timer.HabitTimerController(context).rescheduleAlarms()
+                } catch (e: RuntimeException) {
+                    android.util.Log.e("HabitsApplication", "could not reschedule timer alarms", e)
+                }
+            }
             reminderScheduler.scheduleAll()
             widgetUpdater.updateWidgets()
+            if (!isTestMode()) {
+                try {
+                    component.jointUpdates.check()
+                } catch (e: RuntimeException) {
+                    android.util.Log.e("HabitsApplication", "could not check joint habits", e)
+                }
+            }
         }
     }
 
@@ -135,6 +158,8 @@ class HabitsApplication : Application() {
         notificationTray.stopListening()
         habitEventPublisher.stopListening()
         friendsEventPublisher.stopListening()
+        component.commandRunner.removeListener(component.jointUpdates)
+        component.commandRunner.removeListener(component.jointSync)
         super.onTerminate()
     }
 

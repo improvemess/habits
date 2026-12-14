@@ -54,7 +54,7 @@ open class CheckmarkWidget(
             val today = getToday()
             setBackgroundAlpha(preferedBackgroundAlpha)
             activeColor = WidgetTheme().color(habit.color).toInt()
-            name = habit.name
+            name = habit.shownName(prefs.isPrivateMode)
             isNegative = habit.isNegative
             entryValue = habit.computedEntries.get(today).value
             if (habit.isNumerical) {
@@ -66,7 +66,10 @@ open class CheckmarkWidget(
                 entryState = habit.computedEntries.get(today).value
             }
             zz = zzStates(habit, today, today).firstOrNull() ?: ZzState.NONE
-            percentage = habit.scores[today].value.toFloat()
+            percentage = habit.overall.scores[today].value.toFloat()
+            // Done by the user, but not yet by everyone of a joint habit
+            val now = habit.joint?.now?.takeIf { it.waitingForOthers }
+            waiting = now?.let { "${it.done}/${it.total}" }
             refresh()
         }
     }
@@ -76,7 +79,7 @@ open class CheckmarkWidget(
     }
 
     private fun getNumericalEntryState(): Int {
-        return if (habit.isCompletedToday()) {
+        return if (habit.overall.isCompletedToday()) {
             Entry.YES_MANUAL
         } else {
             Entry.NO

@@ -35,7 +35,7 @@ class StreakCartPresenter {
         fun buildState(habit: Habit, theme: Theme): StreakCardState {
             return StreakCardState(
                 color = habit.color,
-                bestStreaks = habit.streaks.getBest(10),
+                bestStreaks = habit.overall.streaks.getBest(10),
                 theme = theme
             )
         }

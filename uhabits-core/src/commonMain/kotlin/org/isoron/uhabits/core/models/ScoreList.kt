@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.models
 
 import org.isoron.platform.Synchronized
+import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getFirstWeekday
 import org.isoron.uhabits.core.models.Score.Companion.compute
@@ -74,11 +75,11 @@ class ScoreList {
         from: LocalDate,
         to: LocalDate,
         calendarPeriod: Boolean = false,
-        anchor: LocalDate? = null
+        anchor: LocalDate? = null,
+        firstWeekday: DayOfWeek = getFirstWeekday()
     ) {
         map.clear()
         // Calendar week or month: the counting starts over on the first day of every period
-        val firstWeekday = getFirstWeekday()
         // (measurable habits keep their rolling score, only their completion follows the week mode)
         val restartsPeriodically = calendarPeriod && !isNumerical && frequency.hasCalendarChoice
         val grid = PeriodGrid(frequency.period, frequency.periodCount, anchor ?: from, firstWeekday)

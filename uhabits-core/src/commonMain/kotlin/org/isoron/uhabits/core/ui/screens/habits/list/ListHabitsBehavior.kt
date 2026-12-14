@@ -23,11 +23,12 @@ import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
-import org.isoron.uhabits.core.commands.MoveCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
+import org.isoron.uhabits.core.commands.ReorderCategoriesCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
 import org.isoron.uhabits.core.commands.ToggleCategoryCollapsedCommand
@@ -37,6 +38,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.tasks.ExportCSVTask
@@ -67,7 +69,7 @@ open class ListHabitsBehavior(
             // A habit that tracks its progression starts from the last value before this day (see #220)
             val proposal = if (habit.tracksProgression && entry.value == Entry.UNKNOWN) habit.lastValueBefore(date) else null
             val oldValue = proposal ?: (entry.value.toDouble() / 1000)
-            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay, habit.unit, entry.amounts, timerHabitId = habit.id.takeIf { habit.supportsTimer && date == getToday() }) { newValue: Double, newNotes: String, newTime: Int? ->
+            screen.showNumberPopup(oldValue, entry.notes, habit.isUnknownAllowedOn(date), entry.timeOfDay, habit.isDuration, habit.isTimeOfDay, habit.unit, entry.amounts, timerHabitId = habit.id.takeIf { habit.supportsTimer && date == getToday() }, color = habit.color) { newValue: Double, newNotes: String, newTime: Int? ->
                 var value = (newValue * 1000).roundToInt()
                 // Midnight would read as "no time"; store one minute past it instead
                 if (habit.isTimeOfDay && value >= 0) value = timeOfDayForStorage(value / 1000, prefs.midnightDelayHours).coerceAtLeast(1) * 1000
@@ -171,29 +173,47 @@ open class ListHabitsBehavior(
         commandRunner.run(ToggleCategoryCollapsedCommand(habitList, existing))
     }
 
-    /** Long press on a category header: offers rename, delete and move (see #198). */
+    /** Long press on a header: offers the category settings, moving and deleting (see #198, #489). */
     open fun onCategoryMenu(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
-        val all = habitList.categories.getAll()
-        val index = all.indexOf(existing)
-        screen.showCategoryMenu(existing.name, canMoveUp = index > 0, canMoveDown = index in 0 until all.lastIndex) { action ->
+        screen.showCategoryMenu(existing.name) { action ->
             when (action) {
-                CategoryAction.RENAME -> onRenameCategory(existing.name)
+                CategoryAction.SETTINGS -> onCategorySettings(existing.name)
+                CategoryAction.MOVE -> screen.startCategoryMove(existing.name)
                 CategoryAction.DELETE -> screen.showDeleteCategoryConfirmation(existing.name) {
                     // only the category goes, its habits stay (they just lose this category)
                     commandRunner.run(DeleteCategoryCommand(habitList, existing))
                 }
-                CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
-                CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
             }
         }
     }
 
-    open fun onRenameCategory(category: String) {
+    /** One dialog for everything that belongs to the category itself: name and streak display (see #489). */
+    open fun onCategorySettings(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
-        screen.showCategoryInput(existing.name) { newCategory ->
-            commandRunner.run(RenameCategoryCommand(habitList, existing, newCategory))
+        val taken = habitList.categories.getAll().map { it.name }.filter { !it.equals(existing.name, ignoreCase = true) }
+        screen.showCategorySettingsDialog(existing.name, existing.streakDisplay, taken) { name, display ->
+            if (display != existing.streakDisplay) {
+                commandRunner.run(ChangeCategoryStreakDisplayCommand(habitList, existing, display))
+            }
+            val newName = name.trim()
+            // an empty name would delete the category, a taken one would merge it: the dialog does not allow either
+            if (newName.isNotEmpty() && newName != existing.name && taken.none { it.equals(newName, ignoreCase = true) }) {
+                commandRunner.run(RenameCategoryCommand(habitList, existing, newName))
+            }
         }
+    }
+
+    /**
+     * The user dropped a category somewhere else (see #489). [names] are the categories that are
+     * shown in the list, in their new order. Categories without a habit have no row, so they keep
+     * their place: the shown ones just swap among the places they occupied.
+     */
+    open fun onCategoriesReordered(names: List<String>) {
+        val shown = names.mapNotNull { habitList.categories.getByName(it) }
+        val remaining = shown.iterator()
+        val order = habitList.categories.getAll().map { if (it in shown) remaining.next() else it }
+        commandRunner.run(ReorderCategoriesCommand(habitList, order))
     }
 
     /**
@@ -267,8 +287,22 @@ open class ListHabitsBehavior(
     }
 
     interface Screen {
-        fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
-        fun showCategoryMenu(name: String, canMoveUp: Boolean, canMoveDown: Boolean, onAction: (CategoryAction) -> Unit)
+        fun showCategoryMenu(name: String, onAction: (CategoryAction) -> Unit)
+
+        /**
+         * One dialog for the name and the streak display of a category (see #489). [takenNames] are
+         * the names of the other categories, which the name must not match. [onSaved] gets the name
+         * and what the header shows.
+         */
+        fun showCategorySettingsDialog(
+            name: String,
+            current: StreakDisplay,
+            takenNames: List<String>,
+            onSaved: (String, StreakDisplay) -> Unit
+        )
+
+        /** Lets the user drag the category to its new place; the result goes to [onCategoriesReordered] (see #489). */
+        fun startCategoryMove(name: String)
         fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
@@ -287,6 +321,7 @@ open class ListHabitsBehavior(
             unit: String = "",
             amounts: List<Amount> = emptyList(),
             timerHabitId: Long? = null,
+            color: PaletteColor,
             callback: NumberPickerCallback
         )
         fun showCheckmarkPopup(
@@ -305,4 +340,4 @@ open class ListHabitsBehavior(
 }
 
 /** What the long-press menu of a category header offers (see #198). */
-enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN }
+enum class CategoryAction { SETTINGS, MOVE, DELETE }

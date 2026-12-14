@@ -37,12 +37,6 @@
             app:showAsAction="always"/>
 
         <item
-            android:id="@+id/actionFriends"
-            android:title="@string/friends"
-            app:actionLayout="@layout/friends_action"
-            app:showAsAction="always"/>
-
-        <item
             android:id="@+id/action_filter"
             android:icon="?iconFilter"
             android:title="@string/filter"
@@ -91,14 +85,6 @@
         </item>
 
         <item
-            android:id="@+id/actionToggleNightMode"
-            android:checkable="true"
-            android:enabled="true"
-            android:orderInCategory="50"
-            android:title="@string/night_mode"
-            app:showAsAction="never"/>
-
-        <item
             android:id="@+id/actionSettings"
             android:orderInCategory="100"
             android:title="@string/action_settings"
@@ -108,12 +94,6 @@
             android:id="@+id/actionFAQ"
             android:orderInCategory="100"
             android:title="@string/help"
-            app:showAsAction="never"/>
-
-        <item
-            android:id="@+id/actionAbout"
-            android:orderInCategory="100"
-            android:title="@string/about"
             app:showAsAction="never"/>
     </group>
 

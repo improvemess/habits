@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.AfterTest
@@ -221,7 +222,8 @@ class ImportTest : BaseUnitTest() {
                 fileOpener,
                 ownerIdentityStore,
                 ShareStore(localDb),
-                InboundWriteStore(localDb)
+                InboundWriteStore(localDb),
+                JointHabitStore(localDb)
             ),
             RewireDBImporter(habitList, modelFactory, dbOpener),
             TickmateDBImporter(habitList, modelFactory, dbOpener),

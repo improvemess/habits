@@ -30,6 +30,7 @@ import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.sharing.InboundWriteStore
+import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
 import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
@@ -83,7 +84,8 @@ class LoopDBImporterPausesTest : BaseUnitTest() {
             fileOpener,
             OwnerIdentityStore(buildMemoryDatabase()),
             ShareStore(buildMemoryDatabase()),
-            InboundWriteStore(buildMemoryDatabase())
+            InboundWriteStore(buildMemoryDatabase()),
+            JointHabitStore(buildMemoryDatabase())
         )
         importer.importHabitsFromFile(userFile)
         userFile.delete()

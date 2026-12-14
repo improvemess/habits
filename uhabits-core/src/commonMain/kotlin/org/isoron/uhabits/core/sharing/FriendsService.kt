@@ -42,13 +42,23 @@ import org.isoron.uhabits.core.models.memory.MemoryModelFactory
 class FriendsService(
     private val store: FriendStore,
     private val api: SharingApi,
-    logging: Logging
+    logging: Logging,
+    /** Called after habits were fetched, see [JointSync.sync]. */
+    private val onSynced: suspend () -> Unit = {},
+    private val now: () -> Long
 ) {
     enum class Result { DONE, RETRY }
 
     private val logger = logging.getLogger("FriendsService")
 
-    fun friendShares(): List<FriendShare> = store.findAll()
+    /** The followed habits. */
+    fun friendShares(): List<FriendShare> = store.findAll().filter { it.status != FriendShare.Status.HELD }
+
+    /** Habits that wait for the user to accept them, see [FriendShare.Status.HELD]. */
+    fun heldShares(): List<FriendShare> = store.findAll().filter { it.status == FriendShare.Status.HELD }
+
+    /** The user wants the held habit. */
+    fun confirm(friendShare: FriendShare) = store.setStatus(friendShare.id, FriendShare.Status.ACTIVE)
 
     /** Fetches what changed for every followed habit. One unreachable server does not stop the others. */
     suspend fun sync(): Result {
@@ -57,6 +67,7 @@ class FriendsService(
             if (friendShare.status == FriendShare.Status.REMOVED || friendShare.status == FriendShare.Status.STALE) continue
             if (!syncOne(friendShare)) result = Result.RETRY
         }
+        onSynced()
         return result
     }
 
@@ -71,7 +82,7 @@ class FriendsService(
     }
 
     /** Fetches what changed for [friendShare], e.g. right after a grant was redeemed. Returns false if it should be retried later. */
-    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare)
+    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare).also { onSynced() }
 
     /** Returns false if it should be retried later. */
     private suspend fun syncOne(friendShare: FriendShare): Boolean {
@@ -115,13 +126,19 @@ class FriendsService(
                 logger.error("Skipping unreadable entry ${entry.date} of ${friendShare.shareId}: ${e.message}")
             }
         }
+        var status = FriendShare.Status.of(content.status)
+        // Still to be accepted; nothing to show if it ended in the meantime.
+        if (friendShare.status == FriendShare.Status.HELD && status != FriendShare.Status.ENDED) {
+            status = FriendShare.Status.HELD
+        }
         store.update(
             friendShare.id,
-            FriendShare.Status.of(content.status),
+            status,
             content.revision,
             metadata,
             canWrite = "write" in content.permissions
         )
+        store.markSynced(friendShare.id, now())
         return true
     }
 

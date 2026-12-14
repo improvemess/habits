@@ -27,6 +27,7 @@ import dev.mokkery.verify
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.sharing.FakeJointHabitExit
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
 import kotlin.test.BeforeTest
@@ -40,6 +41,7 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
     private val screen: ListHabitsSelectionMenuBehavior.Screen = mock()
 
     private val adapter: ListHabitsSelectionMenuBehavior.Adapter = mock()
+    private val joint = FakeJointHabitExit()
     private lateinit var behavior: ListHabitsSelectionMenuBehavior
     private lateinit var habit1: Habit
     private lateinit var habit2: Habit
@@ -97,80 +99,55 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
         assertEquals(PaletteColor(30), habit1.color)
     }
 
+    private fun names(h: Habit) = h.categories.map { it.name }
+
+    /** Categorize offers all categories, checks the ones every selected habit is in, and adds to the picked ones (see #418). */
     @Test
-    @Throws(Exception::class)
-    fun onChangeCategory_allShareCategory_prefillsIt() {
-        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Health"))
-        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("Health"))
+    fun onChangeCategory_addsToPickedCategoriesAndKeepsTheOthers() {
+        val health = habitList.categories.getOrCreate("Health")!!
+        val work = habitList.categories.getOrCreate("Work")!!
+        habitList.categories.getOrCreate("Other")
+        habit1.categories = listOf(health, work)
+        habit2.categories = listOf(health)
         every { adapter.getSelected() } returns listOf(habit1, habit2)
-        every { screen.showCategoryInput(any(), any()) } calls { args ->
-            assertEquals("Health", args.arg<String>(0))
-            args.arg<(String) -> Unit>(1)("Health")
+        every { screen.showCategoryChooser(any(), any(), any()) } calls { args ->
+            assertEquals(listOf("Health", "Work", "Other"), args.arg<List<String>>(0))
+            assertEquals(listOf("Health"), args.arg<List<String>>(1))
+            args.arg<(List<String>) -> Unit>(2)(listOf("Health", "Other"))
         }
         behavior.onChangeCategory()
-        assertEquals("Health", habit1.primaryCategoryName)
-        assertEquals("Health", habit2.primaryCategoryName)
+        assertEquals(listOf("Health", "Work", "Other"), names(habit1))
+        assertEquals(listOf("Health", "Other"), names(habit2))
         verify { adapter.clearSelection() }
     }
 
     @Test
-    @Throws(Exception::class)
-    fun onChangeCategory_mixedCategories_prefillsFirstNonEmpty() {
-        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Health"))
-        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("Work"))
+    fun onChangeCategory_uncheckingACommonCategoryRemovesIt() {
+        val health = habitList.categories.getOrCreate("Health")!!
+        habit1.categories = listOf(health)
+        habit2.categories = listOf(health)
         every { adapter.getSelected() } returns listOf(habit1, habit2)
-        every { screen.showCategoryInput(any(), any()) } calls { args ->
-            assertEquals("Health", args.arg<String>(0))
-            args.arg<(String) -> Unit>(1)("Gym")
+        every { screen.showCategoryChooser(any(), any(), any()) } calls { args ->
+            args.arg<(List<String>) -> Unit>(2)(emptyList())
         }
         behavior.onChangeCategory()
-        assertEquals("Gym", habit1.primaryCategoryName)
-        assertEquals("Gym", habit2.primaryCategoryName)
+        assertEquals(emptyList<String>(), names(habit1))
+        assertEquals(emptyList<String>(), names(habit2))
     }
 
     @Test
-    @Throws(Exception::class)
-    fun onChangeCategory_firstSelectedEmpty_prefillsLaterNonEmpty() {
-        habit1.categories = emptyList()
-        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("Work"))
-        every { adapter.getSelected() } returns listOf(habit1, habit2)
-        every { screen.showCategoryInput(any(), any()) } calls { args ->
-            assertEquals("Work", args.arg<String>(0))
-            args.arg<(String) -> Unit>(1)("Work")
-        }
-        behavior.onChangeCategory()
-        assertEquals("Work", habit1.primaryCategoryName)
-        assertEquals("Work", habit2.primaryCategoryName)
-    }
-
-    @Test
-    @Throws(Exception::class)
-    fun onChangeCategory_allCategoriesEmpty_prefillsEmpty() {
+    fun onChangeCategory_createsNewCategories() {
         habit1.categories = emptyList()
         habit2.categories = emptyList()
         every { adapter.getSelected() } returns listOf(habit1, habit2)
-        every { screen.showCategoryInput(any(), any()) } calls { args ->
-            assertEquals("", args.arg<String>(0))
-            args.arg<(String) -> Unit>(1)("Gym")
+        every { screen.showCategoryChooser(any(), any(), any()) } calls { args ->
+            assertEquals(emptyList<String>(), args.arg<List<String>>(1))
+            args.arg<(List<String>) -> Unit>(2)(listOf("Gym"))
         }
         behavior.onChangeCategory()
-        assertEquals("Gym", habit1.primaryCategoryName)
-        assertEquals("Gym", habit2.primaryCategoryName)
-    }
-
-    @Test
-    @Throws(Exception::class)
-    fun onChangeCategory_clearConfirmsEmpty() {
-        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Health"))
-        habit2.categories = listOfNotNull(habitList.categories.getOrCreate("Health"))
-        every { adapter.getSelected() } returns listOf(habit1, habit2)
-        every { screen.showCategoryInput(any(), any()) } calls { args ->
-            args.arg<(String) -> Unit>(1)("")
-        }
-        behavior.onChangeCategory()
-        assertEquals("", habit1.primaryCategoryName)
-        assertEquals("", habit2.primaryCategoryName)
-        verify { adapter.clearSelection() }
+        assertEquals(listOf("Gym"), names(habit1))
+        assertEquals(listOf("Gym"), names(habit2))
+        assertEquals(listOf("Gym"), habitList.categories.getAll().map { it.name })
     }
 
     @Test
@@ -187,6 +164,34 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
         }
         behavior.onDeleteHabits()
         assertNull(habitList.getById(id))
+    }
+
+    @Test
+    fun archivingAJointHabitAsksAndLeaves() {
+        joint.members.add(habit2)
+        every { adapter.getSelected() } returns listOf(habit2, habit3)
+        every { screen.showLeaveJointDialog(any(), any(), any()) } calls { args ->
+            args.arg<(Boolean) -> Unit>(2)(true)
+        }
+        behavior.onArchiveHabits()
+        assertTrue(habit3.isArchived)
+        assertFalse(habit2.isArchived)
+        assertEquals(listOf(Triple(listOf(habit2), false, true)), joint.left)
+    }
+
+    @Test
+    fun deletingAJointHabitLeavesItFirst() {
+        joint.members.add(habit2)
+        val ids = listOf(habit2.id!!, habit3.id!!)
+        every { adapter.getSelected() } returns listOf(habit2, habit3)
+        every { adapter.performRemove(any()) } returns Unit
+        every { screen.showLeaveJointDialog(any(), any(), any()) } calls { args ->
+            args.arg<(Boolean) -> Unit>(2)(false)
+        }
+        behavior.onDeleteHabits()
+        assertEquals(listOf(Triple(listOf(habit2), true, false)), joint.left)
+        assertEquals(habit2, habitList.getById(ids[0]))
+        assertNull(habitList.getById(ids[1]))
     }
 
     @Test
@@ -221,7 +226,8 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
             habitList,
             screen,
             adapter,
-            commandRunner
+            commandRunner,
+            joint
         )
     }
 }

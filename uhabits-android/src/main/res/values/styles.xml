@@ -85,6 +85,8 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
         <item name="dialogTheme">@style/ThemeOverlay.App.Dialog</item>
         <item name="dialogFormLabelColor">@color/white</item>
+        <item name="tooltipFrameBackground">@drawable/app_tooltip_frame</item>
+        <item name="tooltipForegroundColor">#FFFFFF</item>
     </style>
 
     <style name="AppBaseThemeDark" parent="@style/Theme.MaterialComponents.NoActionBar">
@@ -151,6 +153,8 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
         <item name="dialogTheme">@style/ThemeOverlay.App.Dialog</item>
         <item name="dialogFormLabelColor">@color/grey_800</item>
+        <item name="tooltipFrameBackground">@drawable/app_tooltip_frame</item>
+        <item name="tooltipForegroundColor">#FFFFFF</item>
     </style>
 
     <style name="AppBaseThemeDark.PureBlack">
@@ -267,12 +271,14 @@
         <item name="colorSurface">?attr/editorCard</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButtonStyle</item>
     </style>
 
     <style name="ThemeOverlay.App.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="colorSurface">?attr/editorCard</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogPositiveButtonStyle</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButtonStyle</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogButtonStyle</item>
     </style>
 
     <style name="ThemeOverlay.App.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog">

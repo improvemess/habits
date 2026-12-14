@@ -67,10 +67,12 @@ import org.isoron.uhabits.core.ui.views.DarkTheme
 import org.isoron.uhabits.core.ui.views.OnDateClickedListener
 import org.isoron.uhabits.intents.IntentFactory
 import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.leaveJointDialog
 import org.isoron.uhabits.sharing.recordedRows
 import org.isoron.uhabits.sharing.refreshAudience
 import org.isoron.uhabits.sharing.sharingIntent
 import org.isoron.uhabits.sharing.sharingSummary
+import org.isoron.uhabits.sharing.togetherCard
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.currentTheme
 import org.isoron.uhabits.utils.dismissCurrentAndShow
@@ -129,7 +131,8 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             habitList = habitList,
             screen = screen,
             system = HabitsDirFinder(AndroidDirFinder(this)),
-            taskRunner = appComponent.taskRunner
+            taskRunner = appComponent.taskRunner,
+            joint = appComponent.jointUpdates
         )
 
         menu = ShowHabitMenu(
@@ -207,9 +210,14 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
     /** The row "Sharing" (#352): who sees the habit, leading to the access or the share screen. */
     private fun showSharing() {
-        view.setSharing(sharingSummary(this, habit)) {
-            intent.data?.let { startActivity(sharingIntent(this, it)) }
-        }
+        val open = { intent.data?.let { startActivity(sharingIntent(this, it)) } ?: Unit }
+        view.setSharing(sharingSummary(this, habit), open)
+        val component = (applicationContext as HabitsApplication).component
+        view.setTogether(
+            togetherCard(this, component, habit),
+            themeSwitcher.currentTheme.color(habit.color).toInt(),
+            open
+        )
     }
 
     /** "Recorded by friends" (#373): the entries of friends that still stand, each with "Undo". */
@@ -251,6 +259,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
         override fun refresh() {
             scope.launch {
+                (applicationContext as HabitsApplication).component.jointProgress.attach()
                 view.setState(
                     ShowHabitPresenter.buildState(
                         habit = habit,
@@ -258,6 +267,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                         theme = themeSwitcher.currentTheme
                     )
                 )
+                showSharing()
                 showRecorded()
             }
         }
@@ -285,8 +295,10 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             unit: String,
             amounts: List<Amount>,
             timerHabitId: Long?,
+            color: PaletteColor,
             callback: NumberPickerCallback
         ) {
+            val theme = view.currentTheme()
             val dialog = NumberDialog()
             dialog.arguments = Bundle().apply {
                 putDouble("value", value)
@@ -299,6 +311,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                 putIntArray("amountValues", amounts.map { it.value }.toIntArray())
                 putIntArray("amountTimes", amounts.map { it.timeOfDay ?: -1 }.toIntArray())
                 putLong("timerHabitId", timerHabitId ?: -1)
+                putInt("color", theme.color(color).toInt())
             }
             dialog.onToggle = { v, n, t -> callback.onNumberPicked(v, n, t) }
             dialog.dismissCurrentAndShow(supportFragmentManager, "numberDialog")
@@ -443,6 +456,21 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
         override fun showDeleteConfirmationScreen(callback: OnConfirmedCallback) {
             ConfirmDeleteDialog(this@ShowHabitActivity, callback, 1).dismissCurrentAndShow()
+        }
+
+        override fun showLeaveJointDialog(
+            habit: Habit,
+            delete: Boolean,
+            onConfirmed: (continueAlone: Boolean) -> Unit
+        ) {
+            leaveJointDialog(
+                this@ShowHabitActivity,
+                listOf(habit),
+                (applicationContext as HabitsApplication).component.jointUpdates::mustLeave,
+                preferences.isPrivateMode,
+                delete,
+                onConfirmed
+            ).dismissCurrentAndShow()
         }
 
         override fun close() {

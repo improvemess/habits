@@ -137,7 +137,7 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
-        # The target field is below the fold (unit type, source, unit and step size come first).
+        # The target field is below the fold (source, unit type and unit come first).
         # Close the keyboard first: with it open, only a thin strip of the fields is left (less
         # still when the save button does not give way in time), and a swipe can land on the save
         # button or fling past the field. Slow drags do not fling; scroll back up if it was passed.
@@ -146,8 +146,13 @@ create_habit() {
         scroll_to unitKindPicker
         step "Einheitentyp" "$PACKAGE:id/unitKindPicker" &&
             step "Eigene Einheit" "Own unit" || return 1
-        scroll_to targetInput
-        step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
+        # The target is set in the target sheet (the "Target" row, see #309). It starts with a
+        # schedule, so only the amount is typed; the keyboard has to be closed to reach "Apply".
+        scroll_to frequencyPicker
+        step "Ziel" "$PACKAGE:id/frequencyPicker" &&
+            step "Ziel-Feld" "$PACKAGE:id/scheduleTarget" && $ADB shell input text "$target" || return 1
+        hide_keyboard
+        step "Übernehmen" "$PACKAGE:id/scheduleApply" || return 1
     fi
     # The save button gives way to the fields while the keyboard is open
     hide_keyboard

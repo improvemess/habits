@@ -47,7 +47,9 @@ data class FriendShare(
      * `docs/link-less-sharing.md`). As of the last read, so only meaningful while
      * [status] is [Status.ACTIVE]; the owner's device decides about every entry.
      */
-    val canWrite: Boolean = false
+    val canWrite: Boolean = false,
+    /** When the habit was last read from the server successfully (epoch millis), null before that. */
+    val syncedAt: Long? = null
 ) {
     enum class Status(val value: String) {
         ACTIVE("active"),
@@ -62,7 +64,13 @@ data class FriendShare(
         REMOVED("removed"),
 
         /** The owner renewed the key (section 7.3 of `docs/link-less-sharing.md`); a new grant is needed. */
-        STALE("stale");
+        STALE("stale"),
+
+        /**
+         * Fetched to see whether it belongs to a joint habit, which it does
+         * not: it waits for the user to accept or decline it, see [GrantInbox].
+         */
+        HELD("held");
 
         companion object {
             fun of(value: String) = entries.firstOrNull { it.value == value } ?: ACTIVE
@@ -123,7 +131,7 @@ class FriendStore(private val db: Database) {
         db.run("DELETE FROM FriendEntries WHERE friend_share = ?") { bindLong(1, id) }
         db.run(
             "UPDATE FriendShares SET share_key = ?, reader_id = ?, reader_token = ?, status = ?, revision = 0, " +
-                "key_revision = ?, friendship_id = ? WHERE id = ?"
+                "key_revision = ?, friendship_id = ?, synced_at = NULL WHERE id = ?"
         ) {
             bindText(1, key.encode())
             bindText(2, redemption.readerId)
@@ -152,6 +160,14 @@ class FriendStore(private val db: Database) {
             if (metadata == null) bindNull(3) else bindText(3, SharePayloads.encodeMetadata(metadata))
             bindInt(4, if (canWrite) 1 else 0)
             bindLong(5, id)
+        }
+    }
+
+    /** Records a successful read at [at] (epoch millis). */
+    fun markSynced(id: Long, at: Long) {
+        db.run("UPDATE FriendShares SET synced_at = ? WHERE id = ?") {
+            bindLong(1, at)
+            bindLong(2, id)
         }
     }
 
@@ -205,7 +221,7 @@ class FriendStore(private val db: Database) {
     private fun query(where: String, bind: PreparedStatement.() -> Unit): List<FriendShare> {
         val stmt = db.prepareStatement(
             "SELECT id, server_url, share_id, share_key, reader_id, reader_token, status, revision, meta, key_revision, " +
-                "friendship_id, can_write " +
+                "friendship_id, can_write, synced_at " +
                 "FROM FriendShares $where ORDER BY id"
         )
         stmt.bind()
@@ -232,7 +248,8 @@ class FriendStore(private val db: Database) {
                     metadata = meta,
                     keyRevision = stmt.getInt(9),
                     friendshipId = stmt.getTextOrNull(10),
-                    canWrite = stmt.getInt(11) != 0
+                    canWrite = stmt.getInt(11) != 0,
+                    syncedAt = stmt.getLongOrNull(12)
                 )
             )
         }

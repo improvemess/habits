@@ -184,21 +184,60 @@ class NumberDialog : AppCompatDialogFragment() {
         if (habitId < 0 || !usesDurationPicker) return
         val controller = HabitTimerController(requireContext())
         view.timerBtn.visibility = View.VISIBLE
+        // Both timer actions read as actions in the habit color; wrapped labels get the room they need
+        arrayOf(view.timerBtn, view.countdownBtn).forEach {
+            it.setTextColor(requireArguments().getInt("color"))
+        }
         view.timerBtn.setOnClickListener {
             if (controller.runningTimer(habitId) != null) controller.stop(habitId) else controller.start(habitId)
             dismissedViaSaveAction = true
             dismissAllowingStateLoss()
         }
+        view.countdownBtn.setOnClickListener {
+            // Hours, minutes and seconds like the Android Clock timer (see #490)
+            CountdownPickerDialog.show(requireContext(), requireArguments().getInt("color")) { millis ->
+                if (isAdded) {
+                    controller.start(habitId, millis)
+                    dismissedViaSaveAction = true
+                    dismissAllowingStateLoss()
+                }
+            }
+        }
+        arrayOf(view.timerPauseBtn, view.timerPlusBtn, view.timerResetBtn).forEach {
+            it.setTextColor(requireArguments().getInt("color"))
+        }
+        view.timerTime.setTextColor(requireArguments().getInt("color"))
+        fun control(action: () -> Unit) = View.OnClickListener {
+            action()
+            // Show the new state right away instead of at the next second
+            view.timerBtn.removeCallbacks(tick)
+            tick.run()
+        }
+        view.timerPauseBtn.setOnClickListener(
+            control {
+                val timer = controller.runningTimer(habitId)
+                if (timer?.isPaused == true) controller.resume(habitId) else controller.pause(habitId)
+            }
+        )
+        view.timerPlusBtn.setOnClickListener(control { controller.addMinute(habitId) })
+        view.timerResetBtn.setOnClickListener(control { controller.reset(habitId) })
         tick = object : Runnable {
             override fun run() {
                 // removeCallbacks does not reach a view that is already detached, so the tick can still
                 // fire after the dialog is gone: stop on its own then instead of touching a dead fragment
                 if (!isAdded) return
                 val timer = controller.runningTimer(habitId)
-                view.timerBtn.text = if (timer == null) {
-                    getString(R.string.timer_start)
-                } else {
-                    getString(R.string.timer_stop) + " · " + HabitTimer.formatElapsed(timer.elapsedMillis(System.currentTimeMillis()))
+                view.countdownBtn.visibility = if (timer == null) View.VISIBLE else View.GONE
+                val now = System.currentTimeMillis()
+                view.timerBtn.text = getString(if (timer == null) R.string.timer_start else R.string.timer_stop)
+                // The running time is large, with the countdown controls below it
+                view.timerTime.visibility = if (timer == null) View.GONE else View.VISIBLE
+                view.timerControls.visibility = if (timer?.isCountdown == true) View.VISIBLE else View.GONE
+                if (timer != null) {
+                    view.timerTime.text = HabitTimer.formatElapsed(
+                        if (timer.isCountdown) timer.remainingMillis(now) else timer.elapsedMillis(now)
+                    )
+                    view.timerPauseBtn.text = getString(if (timer.isPaused) R.string.timer_resume else R.string.timer_pause)
                 }
                 view.timerBtn.postDelayed(this, 1000)
             }

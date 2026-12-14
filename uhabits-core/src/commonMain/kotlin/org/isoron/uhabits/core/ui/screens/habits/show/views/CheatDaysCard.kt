@@ -64,7 +64,7 @@ class CheatDaysCardPresenter {
             val level = habit.cheatDayOverrides.levelOn(today, history)
             val unit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
             if (!habit.hasStreak || level.capFor(unit) == 0) return CheatDaysCardState(visible = false, color = habit.color, theme = theme)
-            val result = CheatDayEvaluator.forHabit(habit, history, today, firstWeekday)
+            val result = CheatDayEvaluator.forHabit(habit.overall, history, today, firstWeekday)
             return CheatDaysCardState(
                 visible = true,
                 color = habit.color,

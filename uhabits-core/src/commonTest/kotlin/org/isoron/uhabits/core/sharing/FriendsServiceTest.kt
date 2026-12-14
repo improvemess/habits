@@ -66,7 +66,7 @@ class FriendsServiceTest {
         db = TestDatabaseHelper.createEmptyDatabase()
         store = FriendStore(db)
         api = FakeSharingApi()
-        service = FriendsService(store, api, StandardLogging())
+        service = FriendsService(store, api, StandardLogging()) { 1234L }
     }
 
     private suspend fun content(vararg entries: Pair<LocalDate, SharedEntry>, revision: Long = 5, status: String = "active") =
@@ -120,6 +120,20 @@ class FriendsServiceTest {
         api.shareContents["share-of-c1"] = content().copy(permissions = listOf("read"))
         service.refresh(share)
         assertTrue(!store.findById(share.id)!!.canWrite)
+    }
+
+    @Test
+    fun testSyncedAtIsSetOnlyByASuccessfulRead() = runTest {
+        init()
+        val share = store.insert(server, Redemption("share-of-c1", "reader-c1", "rt_c1", "active"), key, 1)
+        assertNull(share.syncedAt)
+        api.shareContents["share-of-c1"] = content()
+        service.refresh(share)
+        assertEquals(1234L, store.findById(share.id)!!.syncedAt)
+        store.markSynced(share.id, 1)
+        api.failNext("readShare", 503)
+        service.refresh(share)
+        assertEquals(1L, store.findById(share.id)!!.syncedAt)
     }
 
     @Test

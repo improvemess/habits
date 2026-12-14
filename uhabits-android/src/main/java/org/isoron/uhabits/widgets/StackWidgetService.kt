@@ -92,6 +92,7 @@ internal class StackRemoteViewsFactory(private val context: Context, intent: Int
         val app = context.applicationContext as HabitsApplication
         val prefs = app.component.preferences
         val habitList = app.component.habitList
+        app.component.jointProgress.attach()
         val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
         if (Looper.myLooper() == null) Looper.prepare()
         val habits = habitIds.map { habitList.getById(it) ?: throw HabitNotFoundException() }

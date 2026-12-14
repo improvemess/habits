@@ -23,8 +23,11 @@ import android.content.Context
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import android.widget.RelativeLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.R
+import org.isoron.uhabits.activities.common.views.BottomTabs
 import org.isoron.uhabits.activities.common.views.ScrollableChart
 import org.isoron.uhabits.activities.common.views.TaskProgressBar
 import org.isoron.uhabits.activities.habits.list.views.EmptyListView
@@ -85,21 +88,32 @@ class ListHabitsRootView(
     val progressBar = TaskProgressBar(context, runner)
     val hintView: HintView
     val header = HeaderView(context, preferences, midnightTimer)
+    val tabs = BottomTabs(context, BottomTabs.Tab.LIST)
 
     init {
         val hints = resources.getStringArray(R.array.hints)
         hintView = HintView(context, hintPresenterFactory.create(hints))
 
+        ViewCompat.setOnApplyWindowInsetsListener(tabs) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(0, 0, 0, bars.bottom)
+            insets
+        }
+
         val rootView = RelativeLayout(context).apply {
             background = sres.getDrawable(R.attr.editorBackground)
             addAtTop(tbar)
+            addAtBottom(tabs)
             addBelow(header, tbar)
-            addBelow(listView, header, height = MATCH_PARENT)
-            addBelow(llEmpty, header, height = MATCH_PARENT)
+            addBelow(listView, header, height = MATCH_PARENT) { it.addRule(RelativeLayout.ABOVE, tabs.id) }
+            addBelow(llEmpty, header, height = MATCH_PARENT) { it.addRule(RelativeLayout.ABOVE, tabs.id) }
             addBelow(progressBar, header) {
                 it.topMargin = dp(-6.0f).toInt()
             }
-            addAtBottom(hintView)
+            addBelow(hintView, header) {
+                it.removeRule(RelativeLayout.BELOW)
+                it.addRule(RelativeLayout.ABOVE, tabs.id)
+            }
         }
         rootView.setupToolbar(
             toolbar = tbar,

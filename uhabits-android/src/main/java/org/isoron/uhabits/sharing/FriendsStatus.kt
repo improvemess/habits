@@ -159,8 +159,9 @@ suspend fun HabitsApplicationComponent.refreshFriends(
     return overview
 }
 
-/** Whether an answer is expected: an own code is open, or a sent request. */
+/** Whether an answer is expected: an own code is open, a sent request, or a joint habit being joined. */
 fun HabitsApplicationComponent.isWaitingForFriends(context: Context): Boolean =
     FriendsStatus(context).codeOpenUntil > System.currentTimeMillis() ||
         friendConnections.pins().any { it.state == FriendPin.State.PROVISIONAL } ||
+        jointGroups.isJoining() ||
         writeSender.hasPending()

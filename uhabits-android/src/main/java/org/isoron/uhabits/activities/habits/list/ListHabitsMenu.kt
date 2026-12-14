@@ -20,12 +20,9 @@
 package org.isoron.uhabits.activities.habits.list
 
 import android.content.Context
-import android.content.Intent
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.View
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import me.tatarka.inject.annotations.Inject
@@ -36,8 +33,6 @@ import org.isoron.uhabits.core.ui.ThemeSwitcher
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsMenuBehavior
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
-import org.isoron.uhabits.sharing.FriendsActivity
-import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.utils.StyledResources
 
 @Inject
@@ -58,35 +53,15 @@ class ListHabitsMenu(
         inflater.inflate(R.menu.list_habits, menu)
         createSearchBar(menu)
         createMenuItems(menu)
-        updateFriendsButton()
         updateArrows(menu)
     }
 
     private fun createMenuItems(menu: Menu) {
-        val nightModeItem = menu.findItem(R.id.actionToggleNightMode)
         val hideArchivedItem = menu.findItem(R.id.actionHideArchived)
         val hideCompletedItem = menu.findItem(R.id.actionHideCompleted)
-        nightModeItem.isChecked = themeSwitcher.isNightMode
         hideArchivedItem.isChecked = !preferences.showArchived
         hideCompletedItem.isChecked = !preferences.showCompleted
         hideCompletedItem.title = activity.resources.getString(R.string.hide_entered)
-    }
-
-    /** The friends button with the number of requests and offered habits that wait for an answer. */
-    fun updateFriendsButton() {
-        val item = menu?.findItem(R.id.actionFriends) ?: return
-        val view = item.actionView ?: return
-        val waiting = FriendsStatus(activity).waiting
-        view.findViewById<TextView>(R.id.friendsBadge).apply {
-            text = waiting.toString()
-            visibility = if (waiting > 0) View.VISIBLE else View.GONE
-        }
-        view.contentDescription = if (waiting > 0) {
-            activity.resources.getString(R.string.friends_waiting_count, waiting)
-        } else {
-            activity.resources.getString(R.string.friends)
-        }
-        view.setOnClickListener { onItemSelected(item) }
     }
 
     private fun createSearchBar(menu: Menu) {
@@ -137,11 +112,6 @@ class ListHabitsMenu(
 
     fun onItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.actionToggleNightMode -> {
-                behavior.onToggleNightMode()
-                return true
-            }
-
             R.id.actionCreateHabit -> {
                 behavior.onCreateHabit()
                 return true
@@ -149,16 +119,6 @@ class ListHabitsMenu(
 
             R.id.actionFAQ -> {
                 behavior.onViewFAQ()
-                return true
-            }
-
-            R.id.actionAbout -> {
-                behavior.onViewAbout()
-                return true
-            }
-
-            R.id.actionFriends -> {
-                activity.startActivity(Intent(activity, FriendsActivity::class.java))
                 return true
             }
 

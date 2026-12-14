@@ -180,6 +180,16 @@ open class Preferences(private val storage: Storage) {
         storage.putString("running_timers", HabitTimer.serialize(timers + timer))
     }
 
+    /** Replaces the running timer of the habit, e.g. after a pause or +1 min (see #490). */
+    open fun updateTimer(timer: HabitTimer) {
+        val timers = getRunningTimers()
+        if (timers.none { it.habitId == timer.habitId }) return
+        storage.putString(
+            "running_timers",
+            HabitTimer.serialize(timers.map { if (it.habitId == timer.habitId) timer else it })
+        )
+    }
+
     /** Removes the running timer of the habit and returns it, or null if none was running. */
     open fun stopTimer(habitId: Long): HabitTimer? {
         val timers = getRunningTimers()
@@ -267,6 +277,34 @@ open class Preferences(private val storage: Storage) {
         get() = storage.getBoolean("pref_shared_icon", true)
         set(enabled) {
             storage.putBoolean("pref_shared_icon", enabled)
+        }
+
+    /** Notification once everyone did a joint habit (#445). On by default. */
+    open var isJointDoneNotificationEnabled: Boolean
+        get() = storage.getBoolean("pref_joint_done_notification", true)
+        set(enabled) {
+            storage.putBoolean("pref_joint_done_notification", enabled)
+        }
+
+    /** Notification when only the user is missing in a joint habit (#445). Off by default. */
+    open var isJointMissingNotificationEnabled: Boolean
+        get() = storage.getBoolean("pref_joint_missing_notification", false)
+        set(enabled) {
+            storage.putBoolean("pref_joint_missing_notification", enabled)
+        }
+
+    /** Private mode: the names of habits marked "blur in private mode" are hidden (see #241). */
+    open var isPrivateMode: Boolean
+        get() = storage.getBoolean("pref_private_mode", false)
+        set(enabled) {
+            storage.putBoolean("pref_private_mode", enabled)
+        }
+
+    /** Collapsed state of the virtual "Uncategorized" category of the habit list (see #411). */
+    open var isUncategorizedCollapsed: Boolean
+        get() = storage.getBoolean("pref_uncategorized_collapsed", false)
+        set(collapsed) {
+            storage.putBoolean("pref_uncategorized_collapsed", collapsed)
         }
 
     open var isStreakFlameEnabled: Boolean

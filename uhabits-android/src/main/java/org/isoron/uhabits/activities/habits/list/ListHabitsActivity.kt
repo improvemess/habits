@@ -44,8 +44,10 @@ import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
+import org.isoron.uhabits.sharing.JointHabitActivity
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.syncJointNow
 import org.isoron.uhabits.sharing.updateWriteInbox
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.dismissCurrentDialog
@@ -54,6 +56,7 @@ import org.isoron.uhabits.utils.restartWithFade
 class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
 
     var pureBlack: Boolean = false
+    private var nightMode: Boolean = false
     lateinit var appComponent: HabitsApplicationComponent
     lateinit var component: HabitsActivityComponent
     lateinit var taskRunner: TaskRunner
@@ -88,6 +91,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         prefs = appComponent.preferences
         prefs.addListener(this)
         pureBlack = prefs.isPureBlackEnabled
+        nightMode = component.themeSwitcher.isNightMode
         midnightTimer = appComponent.midnightTimer
         rootView = component.listHabitsRootView
         screen = component.listHabitsScreen
@@ -109,7 +113,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     override fun onResume() {
         screen.refresh()
         screen.onAttached()
-        menu.updateFriendsButton()
+        rootView.tabs.updateBadge()
         screen.showCheatDayNoticeIfNeeded()
         rootView.postInvalidate()
         midnightTimer.onResume()
@@ -124,7 +128,15 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         ShareSyncWork.updateWriteInbox(this, appComponent.writeInbox.isNeeded())
         if (appComponent.writeSender.hasPending()) ShareSyncWork.scheduleFriendsSync(this)
 
-        if (appComponent.reminderScheduler.hasHabitsWithReminders()) {
+        // What the members of joint habits did since the last sync.
+        val hasJointHabits = appComponent.jointHabitStore.findAll().isNotEmpty()
+        if (hasJointHabits) ShareSyncWork.syncJointNow(this)
+        // Removed, or the last one left: ask once how to go on
+        if (hasJointHabits) {
+            appComponent.jointUpdates.exitToAsk()?.let { startActivity(JointHabitActivity.intent(this, it)) }
+        }
+
+        if (appComponent.reminderScheduler.hasHabitsWithReminders() || hasJointHabits) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 scheduleReminders()
             } else {
@@ -151,7 +163,8 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
                 Log.e("ListHabitActivity", "TaskRunner failed", e)
             }
         }
-        if (prefs.theme == THEME_DARK && prefs.isPureBlackEnabled != pureBlack) {
+        val themeChanged = component.themeSwitcher.isNightMode != nightMode
+        if (themeChanged || (prefs.theme == THEME_DARK && prefs.isPureBlackEnabled != pureBlack)) {
             restartWithFade(ListHabitsActivity::class.java)
         }
         parseIntents()

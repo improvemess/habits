@@ -44,6 +44,7 @@ import org.isoron.platform.gui.toInt
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
+import org.isoron.uhabits.activities.common.views.BottomTabs
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.inject.HabitsApplicationComponent
@@ -73,6 +74,9 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
 
     /** Set by screens that can be pulled down to load again. */
     protected open val onPullToRefresh: (() -> Unit)? get() = null
+
+    /** Set by the screens of the bottom navigation, which then show it. */
+    protected open val bottomTab: BottomTabs.Tab? get() = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,6 +118,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
             addView(bar, MATCH_PARENT, WRAP_CONTENT)
             addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(footer, MATCH_PARENT, WRAP_CONTENT)
+            bottomTab?.let { addView(BottomTabs(this@FriendsScreenActivity, it), MATCH_PARENT, WRAP_CONTENT) }
         }
         setContentView(root)
         applySystemBars(background, theme.isNightMode)

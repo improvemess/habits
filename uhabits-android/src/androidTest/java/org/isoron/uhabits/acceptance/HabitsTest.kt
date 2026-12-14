@@ -115,7 +115,7 @@ class HabitsTest : BaseUserInterfaceTest() {
             .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
-            .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Line break")))
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
@@ -123,7 +123,7 @@ class HabitsTest : BaseUserInterfaceTest() {
 
         // Typing Enter does not insert a line break
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
-            .perform(ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Typed")))
     }
@@ -208,7 +208,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Reading")
         clickText("Choose unit type")
-        clickText("Duration (h:mm)")
+        clickText("Duration")
         Espresso.onView(ViewMatchers.withId(R.id.targetDurationPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         pickDuration(1, 30)
@@ -219,6 +219,40 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickText("Reading")
         verifyShowsScreen(SHOW_HABIT)
         verifyDisplaysText("1:30")
+    }
+
+    /** The optional upper value of the target makes it a range, and survives saving and editing (#470). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateAndEditRangeTarget() {
+        launchApp()
+        clickMenu(ADD)
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Running")
+        pickOwnUnit()
+        Espresso.onView(ViewMatchers.withId(R.id.unitInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("km"), ViewActions.closeSoftKeyboard())
+        typeTarget("5")
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        clickText("Running")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("5–8 km")
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.scrollTo())
+            .check(ViewAssertions.matches(ViewMatchers.withText("8.0")))
+        // Clearing the upper value turns it back into a plain target
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.replaceText(""), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyDisplaysText("5 km")
     }
 
     /** A new measurable habit has no unit type preselected; saving waits for the choice (#266). */
@@ -312,7 +346,16 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Neither")
         Espresso.pressBack()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
+        // Picking a value and resetting goes back to following the list setting (see #305)
+        openShowStreakPicker()
+        clickText("Neither")
+        Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Neither")))
+        openShowStreakPicker()
+        clickText("Reset")
+        Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
         // The score replaces the streak
         openShowStreakPicker()
         clickText("Score")
@@ -342,13 +385,18 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
         openCheatDaysPicker()
-        // Dismissing the dialog changes nothing, and there is no reset while the default applies (see #273)
+        // The sheet only offers "x cheat days per y completed days": no global setting, no per day/week/month (see #303)
+        verifyDisplaysText("cheat days per")
+        verifyDisplaysText("completed days")
         Espresso.onView(ViewMatchers.withText("Reset to default")).check(ViewAssertions.doesNotExist())
-        Espresso.pressBack()
+        Espresso.onView(ViewMatchers.withText(CoreMatchers.containsString("Follow global"))).check(ViewAssertions.doesNotExist())
+        Espresso.onView(ViewMatchers.withText("Cheat days per week")).check(ViewAssertions.doesNotExist())
+        // Cancelling changes nothing
+        clickText("Cancel")
         openCheatDaysPicker()
-        Espresso.onView(ViewMatchers.withClassName(CoreMatchers.endsWith("EditText"))).perform(ViewActions.replaceText("0"))
-        clickText("Cheat days per week")
-        clickText("OK")
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCount)).perform(ViewActions.replaceText("0"))
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysPerDays)).perform(ViewActions.replaceText("7"), ViewActions.closeSoftKeyboard())
+        clickText("Apply")
         clickSave()
         // The card sits below the fold, so check its visibility state, not what is on screen
         Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
@@ -356,10 +404,11 @@ class HabitsTest : BaseUserInterfaceTest() {
         // The choice is kept when the editor is opened again
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        verifyDisplaysText("0 per week")
+        verifyDisplaysText("0 per 7 completed days")
+        // Reset goes back to the global setting, whose name replaces the rule (see #462)
         openCheatDaysPicker()
-        clickText("Reset to default")
-        verifyDisplaysText("Follow global setting (Balanced)")
+        clickText("Reset")
+        verifyDoesNotDisplayText("0 per 7 completed days")
     }
 
     @Test

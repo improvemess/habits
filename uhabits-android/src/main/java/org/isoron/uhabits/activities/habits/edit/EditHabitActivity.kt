@@ -34,9 +34,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -44,28 +41,33 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import org.isoron.platform.gui.toInt
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.DurationPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
+import org.isoron.uhabits.activities.common.dialogs.withNewCategoryRow
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
+import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.CheatDayOverrides
-import org.isoron.uhabits.core.models.CheatDayPeriod
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DurationFormat
@@ -88,6 +90,9 @@ import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.asCustom
 import org.isoron.uhabits.core.models.timeOfDayForStorage
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.JointGroups
+import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.healthconnect.HealthConnectAvailability
@@ -95,6 +100,11 @@ import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
 import org.isoron.uhabits.healthconnect.readPermission
+import org.isoron.uhabits.sharing.ShareSyncWork
+import org.isoron.uhabits.sharing.connectJointHabits
+import org.isoron.uhabits.sharing.friendName
+import org.isoron.uhabits.sharing.joinNames
+import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -103,6 +113,7 @@ import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.is24HourTimeFormat
 import org.isoron.uhabits.utils.requestFocusWithKeyboard
+import org.isoron.uhabits.utils.tintUnderline
 import org.isoron.uhabits.utils.toFormattedString
 import org.isoron.uhabits.utils.toText
 import kotlin.math.roundToInt
@@ -135,8 +146,7 @@ class EditHabitActivity : AppCompatActivity() {
     var streakUnit: StreakUnit? = null
     var streakDisplay = StreakDisplay.DEFAULT
 
-    /** Cheat day level of this habit, null follows the global level (see #228). */
-    /** The cheat days of this habit as "x per period"; null follows the global setting (see #273). */
+    /** The cheat days of this habit as "x per y completed days"; null uses the global level until one is set (see #273, #303). */
     var cheatDays: CustomCheatDays? = null
     var fixedWeekdays = 0
 
@@ -149,10 +159,25 @@ class EditHabitActivity : AppCompatActivity() {
      */
     var categoryNames: List<String> = emptyList()
 
+    /** Friendship ids of the friends a new habit is done together with (#443). */
+    private var together = emptySet<String>()
+
+    /** The edited habit is a joint habit already. */
+    private var alreadyJoint = false
+
     var reminderHour = -1
     var reminderMin = -1
     var reminderDays: WeekdayList = WeekdayList.EVERY_DAY
     var targetType = NumericalHabitType.AT_LEAST
+
+    /** A habit to build that was stored as "at most" keeps the target type picker, so it can still be switched (see #63). */
+    private var legacyAtMost = false
+
+    /** Target of a measurable habit in its own unit; it is set in the target sheet, with the schedule (see #309). */
+    var targetText = ""
+
+    /** A new measurable habit has no target preselected: the user has to choose one (see #309). Editor only, never stored. */
+    var targetChosen = false
     var isNegative = false
     var negativeSince: LocalDate? = null
     var healthConnectDataType: HealthConnectDataType? = null
@@ -166,7 +191,6 @@ class EditHabitActivity : AppCompatActivity() {
                 // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
                 if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
                     unitKind = UnitKind.DURATION
-                    if (targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                     populateTargetType()
                     updateUnitKind()
                     populateFrequency()
@@ -208,6 +232,7 @@ class EditHabitActivity : AppCompatActivity() {
             habitId = intent.getLongExtra("habitId", -1)
             val habit = component.habitList.getById(habitId)!!
             habitType = habit.type
+            alreadyJoint = component.jointGroups.isJoint(habit)
             color = habit.color
             freqNum = habit.frequency.numerator
             freqDen = habit.frequency.denominator
@@ -222,7 +247,9 @@ class EditHabitActivity : AppCompatActivity() {
             cheatDays = habit.cheatDayOverrides.current.let { it as? CustomCheatDays ?: (it as? CheatDayLevel)?.asCustom() }
             fixedWeekdays = habit.dueDays.current ?: 0
             weeklyPlanValues = habit.weeklyPlan.current
-            targetType = habit.targetType
+            // A range is an at-least target with an upper value, shown in its own field (see #470)
+            targetType = if (habit.targetType == NumericalHabitType.BETWEEN) NumericalHabitType.AT_LEAST else habit.targetType
+            legacyAtMost = habitType == HabitType.NUMERICAL && !habit.isNegative && habit.targetType == NumericalHabitType.AT_MOST
             negativeSince = habit.negativeSince
             isNegative = habit.isNegative
             healthConnectDataType = habit.healthConnectDataType
@@ -237,7 +264,9 @@ class EditHabitActivity : AppCompatActivity() {
             binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
             binding.progressionSwitch.isChecked = habit.trackProgression
-            binding.targetInput.setText(habit.targetValue.toString())
+            binding.privateBlurSwitch.isChecked = habit.privateBlur
+            targetText = habit.targetValue.toString()
+            targetChosen = true
             if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
@@ -278,6 +307,9 @@ class EditHabitActivity : AppCompatActivity() {
             isNegative = state.getBoolean("isNegative")
             healthConnectDataType = HealthConnectDataType.fromId(state.getString("healthConnectDataType"))
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
+            targetText = state.getString("targetText", targetText)
+            targetChosen = state.getBoolean("targetChosen", targetChosen)
+            together = state.getStringArray("together").orEmpty().toSet()
         }
         populateCategories()
 
@@ -375,8 +407,6 @@ class EditHabitActivity : AppCompatActivity() {
             arrayAdapter.add(getString(R.string.unit_kind_duration))
             builder.setAdapter(arrayAdapter) { dialog, which ->
                 unitKind = UnitKind.fromId(which)
-                // A range is only offered for numbers; hours and minutes keep a one-sided target
-                if (unitKind == UnitKind.DURATION && targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                 populateTargetType()
                 updateUnitKind()
                 populateFrequency()
@@ -407,21 +437,31 @@ class EditHabitActivity : AppCompatActivity() {
 
         populateFrequency()
         binding.frequencyOuterBox.setOnClickListener { showFrequencySheet() }
+        // The unit is part of the text of the target row
+        binding.unitInput.doAfterTextChanged { populateFrequency() }
 
         binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
         binding.showStreakPicker.setOnClickListener {
-            val options = StreakDisplay.entries
+            // No "follow list setting" row: the list setting is preselected, Reset goes back to following it
+            val options = listOf(StreakDisplay.STREAK, StreakDisplay.SCORE, StreakDisplay.NONE)
+            val checked = options.indexOf(if (streakDisplay == StreakDisplay.DEFAULT) listStreakDisplay() else streakDisplay)
             AlertDialog.Builder(this)
                 .setTitle(R.string.show_streak)
-                .setSingleChoiceItems(options.map { streakDisplayLabel(it) }.toTypedArray(), options.indexOf(streakDisplay)) { dialog, which ->
+                .setSingleChoiceItems(options.map { streakDisplayLabel(it) }.toTypedArray(), checked) { dialog, which ->
                     streakDisplay = options[which]
                     populateShowStreak()
                     dialog.dismiss()
+                }
+                .setNeutralButton(R.string.show_streak_reset) { _, _ ->
+                    streakDisplay = StreakDisplay.DEFAULT
+                    populateShowStreak()
                 }
                 .create()
                 .dismissCurrentAndShow()
         }
         binding.cheatDaysPicker.setOnClickListener { showCheatDaysDialog() }
+        binding.togetherPicker.setOnClickListener { showTogetherPicker() }
+        updateTogether()
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
             AlertDialog.Builder(this)
@@ -441,17 +481,16 @@ class EditHabitActivity : AppCompatActivity() {
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
             val timeOfDay = habitType == HabitType.TIME_OF_DAY
             val options = mutableListOf(NumericalHabitType.AT_LEAST)
-            // "At most" stays for time-of-day habits and for habits that were stored that way; a range is not
-            // offered for durations (hours and minutes) or times
+            // "At most" stays for time-of-day habits and for habits that were stored that way. A range is no
+            // choice here: it is an optional upper value of the target (see #470).
             if (timeOfDay || targetType == NumericalHabitType.AT_MOST) options.add(NumericalHabitType.AT_MOST)
-            if (!timeOfDay && unitKind != UnitKind.DURATION) options.add(NumericalHabitType.BETWEEN)
             for (option in options) {
                 arrayAdapter.add(
                     getString(
                         when (option) {
                             NumericalHabitType.AT_LEAST -> if (timeOfDay) R.string.time_at_earliest else R.string.target_type_at_least
                             NumericalHabitType.AT_MOST -> if (timeOfDay) R.string.time_at_latest else R.string.target_type_at_most
-                            NumericalHabitType.BETWEEN -> R.string.target_type_between
+                            NumericalHabitType.BETWEEN -> R.string.target_type_at_least
                         }
                     )
                 )
@@ -506,7 +545,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         binding.buttonSave.setOnClickListener {
-            if (validate()) save()
+            if (validate()) confirmUncheckedThenSave()
         }
 
         for (fragment in supportFragmentManager.fragments) {
@@ -561,9 +600,11 @@ class EditHabitActivity : AppCompatActivity() {
             habit.healthConnectDataType = null
         } else if (habitType == HabitType.NUMERICAL) {
             habit.unitKind = unitKind ?: UnitKind.OWN
-            if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else binding.targetInput.text.toString().toDouble()
-            if (!habit.recordOnly) habit.targetType = targetType
-            habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
+            if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else targetText.toDoubleOrNull() ?: weeklyPlanValues?.firstNotNullOfOrNull { it } ?: 0.0
+            // A filled-in upper value makes the target a range; without one it stays one-sided (see #470)
+            val upper = rangeUpper()
+            if (!habit.recordOnly) habit.targetType = if (upper != null) NumericalHabitType.BETWEEN else targetType
+            habit.targetValueUpper = upper ?: 0.0
             habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
             habit.healthConnectDataType = healthConnectDataType
@@ -572,6 +613,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
         habit.type = habitType
         habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
+        habit.privateBlur = binding.privateBlurSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) {
             habit.createdOn = getToday()
@@ -591,7 +633,12 @@ class EditHabitActivity : AppCompatActivity() {
                 habit
             )
         }
-        component.commandRunner.run(command)
+        val friends = chosenFriends()
+        if (friends.isEmpty() || habit.recordOnly) {
+            component.commandRunner.run(command)
+        } else {
+            createJointHabit(applicationContext as HabitsApplication, command, habit, friends)
+        }
         // Backfills right away instead of waiting for the next periodic run (see #235).
         if (habit.healthConnectDataType != null && habit.healthConnectDataType != original?.healthConnectDataType) {
             HealthConnectSyncWork.schedulePeriodicSync(this)
@@ -599,6 +646,78 @@ class EditHabitActivity : AppCompatActivity() {
         }
         setResult(RESULT_OK)
         finish()
+    }
+
+    /** The friends a new habit can be done with: on the sharing server of the settings. */
+    private fun togetherCandidates(): List<FriendPin> {
+        if (habitId >= 0 || recordOnly) return emptyList()
+        val component = (application as HabitsApplication).component
+        val server = SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
+            ?: return emptyList()
+        return component.jointGroups.candidates(server).sortedBy { friendName(it).lowercase() }
+    }
+
+    private fun chosenFriends(): List<FriendPin> = togetherCandidates().filter { it.friendshipId in together }
+
+    private fun isJoint() = alreadyJoint || chosenFriends().isNotEmpty()
+
+    private fun updateTogether() {
+        val candidates = togetherCandidates()
+        binding.togetherOuterBox.visibility = if (candidates.isEmpty()) View.GONE else View.VISIBLE
+        val names = chosenFriends().map { friendName(it) }
+        binding.togetherPicker.text = if (names.isEmpty()) getString(R.string.joint_together_none) else joinNames(names)
+        populateCheatDays()
+    }
+
+    private fun showTogetherPicker() {
+        val candidates = togetherCandidates()
+        val picked = chosenFriends().mapNotNull { it.friendshipId }.toMutableSet()
+        val checked = BooleanArray(candidates.size) { candidates[it].friendshipId in picked }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.joint_together_with)
+            .setMultiChoiceItems(candidates.map { friendName(it) }.toTypedArray(), checked) { dialog, which, isChecked ->
+                val id = candidates[which].friendshipId.orEmpty()
+                if (!isChecked) {
+                    picked.remove(id)
+                } else if (picked.size < JointGroups.MAX_MEMBERS - 1) {
+                    picked.add(id)
+                } else {
+                    checked[which] = false
+                    (dialog as AlertDialog).listView.setItemChecked(which, false)
+                    val message = getString(R.string.joint_max_members, JointGroups.MAX_MEMBERS)
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                together = picked
+                updateTogether()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /** Sharing with a friend who was not checked needs an explicit yes first (section 3.8 of the spec). */
+    private fun confirmUncheckedThenSave() {
+        val unchecked = chosenFriends().filter { !it.verified }.map { friendName(it) }
+        if (unchecked.isEmpty()) {
+            save()
+            return
+        }
+        val names = joinNames(unchecked)
+        AlertDialog.Builder(this)
+            .setTitle(
+                if (unchecked.size == 1) {
+                    getString(R.string.share_unchecked_title, names)
+                } else {
+                    getString(R.string.share_unchecked_many_title)
+                }
+            )
+            .setMessage(getString(R.string.share_unchecked_message, names))
+            .setPositiveButton(R.string.share_unchecked_confirm) { _, _ -> save() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .dismissCurrentAndShow()
     }
 
     /** Avoided habits count as done from the day of the oldest entry, or today if there is none. */
@@ -617,8 +736,6 @@ class EditHabitActivity : AppCompatActivity() {
             binding.nameInput.hint = getString(R.string.quit_measurable_short_example)
             binding.unitInput.hint = getString(R.string.quit_units_example)
             binding.targetLabel.text = getString(R.string.quit_target)
-            binding.frequencyLabel.text = getString(R.string.quit_period)
-            binding.targetInput.hint = getString(R.string.quit_target_example)
             // A limit is always "at most"
             targetType = NumericalHabitType.AT_MOST
             binding.targetTypeOuterBox.visibility = View.GONE
@@ -633,14 +750,11 @@ class EditHabitActivity : AppCompatActivity() {
         updateRequiredMarks()
         if (habitType != HabitType.NUMERICAL) return
         val hidden = recordOnly
-        val visibility = if (hidden) View.GONE else View.VISIBLE
-        binding.targetOuterBox.visibility = visibility
+        updateTargetBoxVisibility()
         updateStreakRows()
-        if (hidden) {
-            binding.targetTypeOuterBox.visibility = View.GONE
-        } else if (!isNegative) {
-            binding.targetTypeOuterBox.visibility = View.VISIBLE
-        }
+        // At least is the only choice for a habit to build (a range is an optional upper value, see #470);
+        // only a habit stored as "at most" keeps the picker
+        binding.targetTypeOuterBox.visibility = if (!hidden && !isNegative && legacyAtMost) View.VISIBLE else View.GONE
         updateTargetUpperVisibility()
     }
 
@@ -653,14 +767,11 @@ class EditHabitActivity : AppCompatActivity() {
     /** The rules of [validate], shared with the asterisks of the editor so the two cannot drift apart (see #270). */
     private fun isTargetRequired() = habitType != HabitType.YES_NO && !recordOnly
 
-    private fun isTargetUpperRequired() = habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly
-
     /** Marks the required fields with an asterisk; for a screen reader the label says "required" instead. */
     private fun updateRequiredMarks() {
         markRequired(binding.nameLabel, true)
         markRequired(binding.unitKindLabel, habitType == HabitType.NUMERICAL)
         markRequired(binding.targetLabel, isTargetRequired())
-        markRequired(binding.targetUpperLabel, isTargetUpperRequired())
     }
 
     private fun markRequired(label: TextView, required: Boolean) {
@@ -680,19 +791,21 @@ class EditHabitActivity : AppCompatActivity() {
             isValid = false
         }
         if (isTargetRequired()) {
-            val targetMissing = if (unitKind == UnitKind.DURATION) {
-                binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()
-            } else {
-                binding.targetInput.text.isEmpty()
-            }
-            if (targetMissing) {
-                (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else if (unitKind == UnitKind.DURATION) binding.targetDurationPicker else binding.targetInput).error = getString(R.string.validation_cannot_be_blank)
+            if (usesSheetTarget()) {
+                // The target is chosen in the target sheet; a weekly plan has one per day instead (see #309)
+                if (!targetChosen || (targetText.isBlank() && !usesWeeklyPlan())) {
+                    binding.frequencyPicker.error = getString(R.string.validation_cannot_be_blank)
+                    isValid = false
+                }
+            } else if (binding.targetHours.text.isEmpty() && binding.targetMinutes.text.isEmpty()) {
+                (if (habitType == HabitType.TIME_OF_DAY) binding.targetTimePicker else binding.targetDurationPicker).error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             }
         }
-        if (isTargetUpperRequired()) {
-            val lower = binding.targetInput.text.toString().toDoubleOrNull()
-            val upper = binding.targetUpperInput.text.toString().toDoubleOrNull()
+        // The upper value is optional; when it is filled in, it has to be a number that is not below the target
+        if (rangeAllowed() && binding.targetUpperInput.text.isNotBlank()) {
+            val lower = targetText.toDoubleOrNull()
+            val upper = rangeUpper()
             if (upper == null) {
                 binding.targetUpperInput.error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
@@ -753,7 +866,7 @@ class EditHabitActivity : AppCompatActivity() {
         return existing + chosen.filter { name -> existing.none { it.equals(name, ignoreCase = true) } }
     }
 
-    /** Multi-select of the existing categories with "New category" at the end (see #197). */
+    /** Multi-select of the existing categories with a "New category" row below them (see #197, #461). */
     private fun showCategoryPicker(chosen: List<String>) {
         val names = selectableCategories(chosen)
         val picked = chosen.toMutableList()
@@ -772,9 +885,8 @@ class EditHabitActivity : AppCompatActivity() {
                 categoryNames = picked
                 populateCategories()
             }
-            .setNeutralButton(R.string.category_new) { _, _ -> showNewCategoryPrompt(picked) }
             .setNegativeButton(android.R.string.cancel, null)
-            .create()
+            .withNewCategoryRow(names.size) { showNewCategoryPrompt(picked) }
             .dismissCurrentAndShow()
     }
 
@@ -784,6 +896,7 @@ class EditHabitActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
+            tintUnderline(androidColor)
         }
         val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
         val content = FrameLayout(this).apply {
@@ -829,6 +942,9 @@ class EditHabitActivity : AppCompatActivity() {
         updateStreakRows()
     }
 
+    private fun listStreakDisplay(): StreakDisplay =
+        if ((application as HabitsApplication).component.preferences.isStreakFlameEnabled) StreakDisplay.STREAK else StreakDisplay.SCORE
+
     private fun streakDisplayLabel(display: StreakDisplay): String = when (display) {
         StreakDisplay.DEFAULT -> {
             val global = (application as HabitsApplication).component.preferences.isStreakFlameEnabled
@@ -839,94 +955,38 @@ class EditHabitActivity : AppCompatActivity() {
         StreakDisplay.NONE -> getString(R.string.show_streak_none)
     }
 
-    private fun followGlobalLabel(): String =
-        getString(R.string.cheat_days_follow_global, getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes))
-
-    private fun populateCheatDays() {
-        binding.cheatDaysPicker.text = cheatDays?.let { cheatDaysLabel(it) } ?: followGlobalLabel()
+    /** What the picker shows: the rule of the habit, or the name of the global level while it has none of its own. */
+    private fun cheatDaysLabel(): String {
+        // A joint habit always has a rule of its own: it starts with the global one.
+        val rule = cheatDays
+            ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom().takeIf { isJoint() }
+        if (rule != null) return getString(R.string.cheat_days_per_completed, rule.count, rule.perDays)
+        return getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes)
     }
 
-    private fun cheatDaysLabel(rule: CustomCheatDays): String = getString(
-        when (rule.period) {
-            CheatDayPeriod.DAY -> R.string.cheat_days_per_day
-            CheatDayPeriod.WEEK -> R.string.cheat_days_per_week
-            CheatDayPeriod.MONTH -> R.string.cheat_days_per_month
-        },
-        rule.count
-    )
-
-    /** The periods that make sense for the streak unit: not shorter than a unit, so a daily streak may use all of them. */
-    private fun cheatDayPeriods(): List<CheatDayPeriod> {
-        val unit = streakUnit ?: defaultStreakUnit()
-        val offered = CheatDayPeriod.entries.filter { it.days >= unit.days || it == CheatDayPeriod.MONTH }
-        return (offered + listOfNotNull(cheatDays?.period)).distinct().sortedBy { it.id }
+    private fun populateCheatDays() {
+        binding.cheatDaysPicker.text = cheatDaysLabel()
     }
 
     /**
-     * "x cheat days per day, week or month" for this habit. Saving takes the entered rate, "Reset to default"
-     * (only while one is set) goes back to the global setting, and dismissing changes nothing (see #273).
+     * "x cheat days per y completed days" for this habit, in a sheet like the frequency sheet (see #273, #303).
+     * Applying takes the entered rate, cancelling changes nothing.
      */
     private fun showCheatDaysDialog() {
-        val current = cheatDays
-        val periods = cheatDayPeriods()
-        val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
-        val info = TextView(this).apply { text = followGlobalLabel() }
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(InputFilter.LengthFilter(2))
-            setSingleLine(true)
-            setText((current?.count ?: CheatDayLevel.DEFAULT.asCustom().count).toString())
-            setSelection(text.length)
-        }
-        val group = RadioGroup(this)
-        val buttons = periods.map { period ->
-            RadioButton(this).apply {
-                id = View.generateViewId()
-                text = getString(
-                    when (period) {
-                        CheatDayPeriod.DAY -> R.string.cheat_days_period_day
-                        CheatDayPeriod.WEEK -> R.string.cheat_days_period_week
-                        CheatDayPeriod.MONTH -> R.string.cheat_days_period_month
-                    }
-                )
-                group.addView(this)
-            } to period
-        }
-        val initial = current?.period ?: CheatDayLevel.DEFAULT.asCustom().period
-        (buttons.firstOrNull { it.second == initial } ?: buttons.first()).first.isChecked = true
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            addView(info)
-            addView(input)
-            addView(group)
-        }
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.cheat_days_title)
-            .setView(content)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
-        if (current != null) {
-            builder.setNeutralButton(R.string.cheat_days_reset) { _, _ ->
+        val start = cheatDays ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom()
+        // A joint habit cannot follow the global setting.
+        val reset: (() -> Unit)? = if (cheatDays == null || isJoint()) {
+            null
+        } else {
+            {
                 cheatDays = null
                 populateCheatDays()
             }
         }
-        val dialog = builder.create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val period = buttons.first { it.first.id == group.checkedRadioButtonId }.second
-                val count = input.text.toString().toIntOrNull()
-                if (count == null || count < 0 || count > period.maxCount) {
-                    input.error = getString(R.string.cheat_days_invalid, period.maxCount)
-                } else {
-                    cheatDays = CustomCheatDays(count, period)
-                    populateCheatDays()
-                    dialog.dismiss()
-                }
-            }
-        }
-        dialog.dismissCurrentAndShow()
+        CheatDaysSheet(this, start, androidColor, {
+            cheatDays = it
+            populateCheatDays()
+        }, reset).show()
     }
 
     private fun populateStreakUnit() {
@@ -943,6 +1003,15 @@ class EditHabitActivity : AppCompatActivity() {
 
     /** The schedule as set so far, in the words used everywhere else (see #168). */
     private fun scheduleText(): String {
+        if (usesSheetTarget() && !recordOnly && !targetChosen) return getString(R.string.target_choose)
+        val schedule = scheduleTextWithoutTarget()
+        // The target is part of the row: "5 km · Every day"; the upper bound of a range has its own field below
+        val target = targetText.trim()
+        if (!usesSheetTarget() || recordOnly || target.isEmpty() || usesWeeklyPlan()) return schedule
+        return "${listOf(target, binding.unitInput.text.toString().trim()).filter { it.isNotEmpty() }.joinToString(" ")} · $schedule"
+    }
+
+    private fun scheduleTextWithoutTarget(): String {
         val fixed = fixedWeekdays.takeIf { it != 0 && !isNegative }
         val plan = weeklyPlanValues
         if (plan != null && usesWeeklyPlan()) return WeeklyPlanDialog.summary(plan, isDurationHabit(), habitType == HabitType.TIME_OF_DAY)
@@ -977,7 +1046,7 @@ class EditHabitActivity : AppCompatActivity() {
         val fallback = when {
             isTime -> timeOfDayForStorage(durationTarget().toInt(), delay).toDouble()
             isDurationHabit() -> durationTarget()
-            else -> binding.targetInput.text.toString().toDoubleOrNull()
+            else -> targetText.toDoubleOrNull()
         }
         FrequencySheet(
             activity = this,
@@ -991,7 +1060,8 @@ class EditHabitActivity : AppCompatActivity() {
             midnightDelayHours = delay,
             accent = androidColor,
             // Duration and time-of-day targets keep their own fields in the editor
-            target = binding.targetInput.text.toString().takeIf { habitType == HabitType.NUMERICAL && !isDurationHabit() },
+            target = targetText.takeIf { usesSheetTarget() },
+            targetLabel = if (rangeUpper() != null) R.string.target_from else if (isNegative) R.string.quit_target else R.string.target,
             targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
@@ -999,7 +1069,9 @@ class EditHabitActivity : AppCompatActivity() {
 
     private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
         // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
-        if (target != null) binding.targetInput.setText(target)
+        if (target != null) targetText = target
+        targetChosen = true
+        binding.frequencyPicker.error = null
         applyChoice(choice, plan)
     }
 
@@ -1015,11 +1087,28 @@ class EditHabitActivity : AppCompatActivity() {
         recordOnly = fields.recordOnly
         weeklyPlanValues = plan
         updateRecordOnlyVisibility()
+        updateTogether()
     }
 
     private fun populateFrequencyLabel() {
-        // A habit with a limit calls the schedule its period, every other kind a frequency (see #168)
-        binding.frequencyLabel.setText(if (isNegative && habitType != HabitType.YES_NO) R.string.quit_period else R.string.frequency)
+        // The row holds the target of a plain measurable habit and the "x per period" of the others (see #168, #309)
+        binding.frequencyLabel.setText(
+            when {
+                usesSheetTarget() -> if (isNegative) R.string.quit_target else R.string.target
+                habitType == HabitType.YES_NO -> R.string.target
+                isNegative -> R.string.quit_period
+                else -> R.string.frequency
+            }
+        )
+        markRequired(binding.frequencyLabel, usesSheetTarget() && !recordOnly)
+    }
+
+    /** A measurable habit counted in its own unit sets the target in the target sheet, not in a field of the editor (see #309). */
+    private fun usesSheetTarget() = habitType == HabitType.NUMERICAL && !isDurationHabit()
+
+    private fun updateTargetBoxVisibility() {
+        val hidden = habitType == HabitType.YES_NO || (habitType == HabitType.NUMERICAL && recordOnly) || usesSheetTarget()
+        binding.targetOuterBox.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
     /** Shows the target time of a time-of-day habit, or asks for it while it is not set yet (see #165). */
@@ -1050,7 +1139,6 @@ class EditHabitActivity : AppCompatActivity() {
         if (habitType == HabitType.TIME_OF_DAY) {
             binding.unitKindOuterBox.visibility = View.GONE
             binding.unitOuterBox.visibility = View.GONE
-            binding.targetInput.visibility = View.GONE
             binding.targetDurationBox.visibility = View.GONE
             binding.targetDurationPicker.visibility = View.GONE
             binding.targetTimePicker.visibility = View.VISIBLE
@@ -1064,7 +1152,8 @@ class EditHabitActivity : AppCompatActivity() {
         binding.unitKindPicker.text = getString(when (unitKind) { UnitKind.DURATION -> R.string.unit_kind_duration; UnitKind.OWN -> R.string.unit_kind_own; null -> R.string.unit_kind_choose })
         if (unitKind != null) binding.unitKindPicker.error = null
         binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
-        binding.targetInput.visibility = if (duration) View.GONE else View.VISIBLE
+        updateTargetBoxVisibility()
+        updateTargetUpperVisibility()
         binding.targetDurationPicker.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
@@ -1149,19 +1238,22 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
-            NumericalHabitType.BETWEEN -> getString(R.string.target_type_between)
             else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
-        }
-        if (habitType == HabitType.NUMERICAL && !isNegative) {
-            binding.targetLabel.text = getString(if (targetType == NumericalHabitType.BETWEEN) R.string.target_from else R.string.target)
         }
         updateTargetUpperVisibility()
     }
 
-    /** The upper bound only exists for a range (see #224). */
+    /**
+     * An optional upper value turns the target into a range (see #224, #470). Not for durations, times,
+     * limits ("at most") or habits that only record values.
+     */
+    private fun rangeAllowed() = habitType == HabitType.NUMERICAL && !recordOnly && !isNegative && unitKind != UnitKind.DURATION && targetType == NumericalHabitType.AT_LEAST
+
+    /** The upper value of the range, or null while the target has none. */
+    private fun rangeUpper(): Double? = if (rangeAllowed()) binding.targetUpperInput.text.toString().toDoubleOrNull() else null
+
     private fun updateTargetUpperVisibility() {
-        val visible = targetType == NumericalHabitType.BETWEEN && habitType == HabitType.NUMERICAL && !recordOnly
-        binding.targetUpperOuterBox.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.targetUpperOuterBox.visibility = if (rangeAllowed()) View.VISIBLE else View.GONE
         updateRequiredMarks()
     }
 
@@ -1208,8 +1300,23 @@ class EditHabitActivity : AppCompatActivity() {
         binding.buttonSave.setTextColor(opaque or scheme.onMain)
         binding.headerPill.backgroundTintList = ColorStateList.valueOf(opaque or scheme.soft)
         binding.headerPill.setTextColor(opaque or scheme.ink)
+        binding.moreHeader.setTextColor(opaque or scheme.ink)
+        tintSwitch(binding.progressionSwitch, opaque or scheme.main)
+        tintSwitch(binding.privateBlurSwitch, opaque or scheme.main)
+        binding.moreHeader.compoundDrawableTintList = ColorStateList.valueOf(opaque or scheme.ink)
         window.statusBarColor = background
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !themeSwitcher.isNightMode
+    }
+
+    /** Checked thumb and track follow the habit color; the unchecked state keeps the theme default (see #495). */
+    private fun tintSwitch(view: androidx.appcompat.widget.SwitchCompat, accent: Int) {
+        val checked = intArrayOf(android.R.attr.state_checked)
+        val unchecked = intArrayOf(-android.R.attr.state_checked)
+        val neutral = themeColor(R.attr.editorMuted)
+        view.thumbTintList = ColorStateList(arrayOf(checked, unchecked), intArrayOf(accent, neutral))
+        val trackOn = (accent and 0x00FFFFFF) or 0x80000000.toInt()
+        val trackOff = (neutral and 0x00FFFFFF) or 0x55000000
+        view.trackTintList = ColorStateList(arrayOf(checked, unchecked), intArrayOf(trackOn, trackOff))
     }
 
     private fun getFormattedValidationError(@StringRes resId: Int): Spanned {
@@ -1244,7 +1351,26 @@ class EditHabitActivity : AppCompatActivity() {
             putString("healthConnectDataType", healthConnectDataType?.id)
             putStringArray("categoryNames", categoryNames.toTypedArray())
             putBoolean("moreExpanded", moreExpanded)
+            putString("targetText", targetText)
+            putBoolean("targetChosen", targetChosen)
+            putStringArray("together", together.toTypedArray())
         }
+    }
+}
+
+/** Lives as long as the process: the editor closes before the invitations are sent. */
+private val jointScope = MainScope()
+
+/** Creates the habit with [command] as a joint habit with [friends] and sends the invitations. */
+private fun createJointHabit(app: HabitsApplication, command: Command, model: Habit, friends: List<FriendPin>) {
+    val component = app.component
+    jointScope.launch {
+        component.commandRunner.runExclusively { command.also { it.run() } }
+        val habit = component.habitList.getByUUID(model.uuid) ?: return@launch
+        component.jointGroups.create(habit, friends, friends.first().serverUrl)
+        val sent = component.connectJointHabits(app)
+        ShareSyncWork.scheduleFriendsSync(app)
+        if (!sent) Toast.makeText(app, R.string.joint_invitations_later, Toast.LENGTH_LONG).show()
     }
 }
 

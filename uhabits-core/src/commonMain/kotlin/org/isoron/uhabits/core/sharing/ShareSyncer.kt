@@ -19,7 +19,6 @@
 package org.isoron.uhabits.core.sharing
 
 import org.isoron.uhabits.core.events.HabitEvent
-import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -44,7 +43,8 @@ class ShareSyncer(
     tokens: DeviceTokenStore,
     ownerIdentityStore: OwnerIdentityStore,
     private val deviceIdentity: DeviceIdentity,
-    logging: Logging
+    logging: Logging,
+    private val metadataSource: ShareMetadataSource = ShareMetadataSource.PLAIN
 ) {
     enum class Result { DONE, RETRY }
 
@@ -97,9 +97,15 @@ class ShareSyncer(
                 sendMeta(server, token, share, habit)
                 store.markSent(item)
             }
+            // What is recorded after leaving a joint habit is nobody else's business
+            if (metadataSource.isFrozen(habit)) {
+                pending.filter { it.kind == OutboxItem.Kind.ENTRY }.forEach { store.markSent(it) }
+                return
+            }
             val entries = pending.filter { it.kind == OutboxItem.Kind.ENTRY && it.date!! >= share.historyStart }
+            val jointDays = if (entries.isEmpty()) emptyMap() else store.jointDays(share.id)
             for (chunk in entries.chunked(SharingApi.MAX_ENTRIES_PER_REQUEST)) {
-                api.putEntries(server, token, share.shareId, chunk.map { upload(share, habit, it) })
+                api.putEntries(server, token, share.shareId, chunk.map { upload(share, habit, it, jointDays[it.date]) })
                 chunk.forEach { store.markSent(it) }
             }
             // Days before the history start are never sent; forget them.
@@ -121,14 +127,14 @@ class ShareSyncer(
     }
 
     private suspend fun sendMeta(server: String, token: String, share: Share, habit: Habit) {
-        val metadata = SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), share.historyStart)
+        val metadata = metadataSource.metadataOf(habit, share.historyStart)
         api.putMeta(server, token, share.shareId, SharePayloads.sealMetadata(share.key, share.shareId, metadata))
     }
 
-    private suspend fun upload(share: Share, habit: Habit, item: OutboxItem): EntryUpload {
+    private suspend fun upload(share: Share, habit: Habit, item: OutboxItem, joint: JointDay?): EntryUpload {
         val date = item.date!!
         val type = if (habit.isNumerical) HabitEvent.Type.NUMERICAL else HabitEvent.Type.YES_NO
-        val entry = SharedEntry.fromEntryValue(habit.originalEntries.get(date).value, type)
+        val entry = SharedEntry.fromEntryValue(habit.originalEntries.get(date).value, type).copy(joint = joint)
         return EntryUpload(
             date = date,
             data = SharePayloads.sealEntry(share.key, share.shareId, date, entry),

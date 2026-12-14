@@ -22,6 +22,8 @@ package org.isoron.uhabits.activities.habits.list.views
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PointF
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -50,6 +52,8 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.RingView
 import org.isoron.uhabits.activities.common.views.StreakFlameView
 import org.isoron.uhabits.activities.common.views.shortRes
+import org.isoron.uhabits.core.models.PRIVATE_HABIT_NAME
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -84,7 +88,10 @@ data class HabitCardViewState(
 data class CategoryRowState(
     val collapsed: Boolean,
     val streak: Int,
-    val streakDone: Boolean
+    val streakDone: Boolean,
+    /** What the header shows (see #414): the streak flame, the score ring or nothing; [score] is 0 to 1. */
+    val display: StreakDisplay = StreakDisplay.STREAK,
+    val score: Double = 0.0
 )
 
 class HabitCardView(
@@ -101,6 +108,7 @@ class HabitCardView(
     private var sharedIcon: TextView
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
+    private var together: TextView
     private var nameColumn: LinearLayout
     private var columnsDivider: View
     private lateinit var arrow: ImageView
@@ -114,15 +122,65 @@ class HabitCardView(
 
     private var currentToggleTaskId = 0
 
+    /**
+     * The habit whose blurred name is shown for a moment (see #475). It only changes this card,
+     * nothing is stored; a tap on the eye icon reveals, so tap and long press of the row keep their meaning.
+     */
+    private var revealedId: Long? = null
+    private val hideRevealRunnable = Runnable { hideReveal() }
+    private lateinit var revealButton: ImageButton
+
+    private fun hideReveal() {
+        removeCallbacks(hideRevealRunnable)
+        if (revealedId == null) return
+        revealedId = null
+        state?.let { setState(it) }
+    }
+
+    private fun reveal() {
+        revealedId = state?.record?.id ?: return
+        removeCallbacks(hideRevealRunnable)
+        postDelayed(hideRevealRunnable, REVEAL_MILLIS)
+        state?.let { setState(it) }
+    }
+
+    override fun onDetachedFromWindow() {
+        hideReveal()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != View.VISIBLE) hideReveal()
+    }
+
     fun setState(newState: HabitCardViewState) {
         state = newState
         val r = newState.record
         val c = getActiveColor(r)
         label.apply {
-            text = r.name
+            // Private mode (see #241): a real blur from Android 12, masked dots before
+            val blurred = r.blurred && revealedId != r.id
+            text = if (blurred && SDK_INT < Build.VERSION_CODES.S) PRIVATE_HABIT_NAME else r.name
             setTextColor(c)
             typeface = Typeface.DEFAULT
+            if (SDK_INT >= Build.VERSION_CODES.S) {
+                setRenderEffect(
+                    if (blurred) {
+                        val radius = dp(6f)
+                        RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                    } else {
+                        null
+                    }
+                )
+            }
         }
+        // A card that is bound to another habit starts blurred again
+        if (revealedId != null && revealedId != r.id) {
+            removeCallbacks(hideRevealRunnable)
+            revealedId = null
+        }
+        revealButton.visibility = if (r.blurred && revealedId == null) View.VISIBLE else View.GONE
         sharedIcon.apply {
             setTextColor(c)
             visibility = if (r.isShared) View.VISIBLE else View.GONE
@@ -148,6 +206,17 @@ class HabitCardView(
                 // The slot stays reserved, so that the names stay aligned (see #232)
                 !r.hasStreak -> View.INVISIBLE
                 else -> View.VISIBLE
+            }
+        }
+        together.apply {
+            // Joint habit: done by the user, others are missing (see #444)
+            val state = r.together
+            visibility = if (state == null) View.GONE else View.VISIBLE
+            if (state != null) {
+                val names = state.missing.joinToString(", ")
+                text = context.getString(R.string.joint_counter, state.done, state.total, names)
+                contentDescription = context.getString(R.string.joint_counter_description, state.done, state.total, names)
+                setTextColor(c)
             }
         }
         checkmarkPanel.visibility = when (r.isNumerical) {
@@ -176,6 +245,8 @@ class HabitCardView(
                 r.proposal
             )
         )
+        checkmarkPanel.readOnly = newState.readOnly
+        numberPanel.readOnly = newState.readOnly
         applyCategory(newState.category, r)
         applyNameColumn(newState.category != null)
         applyShape(newState.shape)
@@ -188,7 +259,8 @@ class HabitCardView(
      * or score ring) the name may use two lines. The score ring takes the place of the streak.
      */
     private fun applyNameColumn(isCategory: Boolean) {
-        label.maxLines = if (streakFlame.visibility == View.GONE && scoreRing.visibility == View.GONE) 2 else 1
+        val secondLine = streakFlame.visibility != View.GONE || scoreRing.visibility != View.GONE
+        label.maxLines = if (secondLine || together.visibility == View.VISIBLE) 1 else 2
         // The arrow of a category brings its own space; otherwise the name needs some of its own
         val start = if (isCategory) dp(4f) else dp(14f)
         (nameColumn.layoutParams as LinearLayout.LayoutParams).marginStart = start.toInt()
@@ -216,7 +288,16 @@ class HabitCardView(
         // The header reads as a title of the card, not as one more habit (see #280)
         label.setTextColor(sres.getColor(R.attr.contrast100))
         label.typeface = Typeface.DEFAULT_BOLD
-        scoreRing.visibility = View.GONE
+        // Streak, score ring or nothing, as chosen for the category (see #414); DEFAULT counts as the streak
+        val showScore = category.display == StreakDisplay.SCORE
+        val showFlame = category.display != StreakDisplay.SCORE && category.display != StreakDisplay.NONE
+        scoreRing.apply {
+            setPercentage(category.score.toFloat())
+            setPrecision(1.0f / 16)
+            setColor(sres.getColor(R.attr.contrast60))
+            contentDescription = context.getString(R.string.category_score, (category.score * 100).toInt())
+            visibility = if (showScore) View.VISIBLE else View.GONE
+        }
         streakFlame.apply {
             color = sres.getColor(R.attr.contrast60)
             isArchived = false
@@ -225,7 +306,11 @@ class HabitCardView(
             isActive = category.streakDone
             contentDescription = context.getString(R.string.category_streak, category.streak)
             // The slot stays reserved, so the name does not move when the streak is 0 (see #280)
-            visibility = if (category.streak > 0) View.VISIBLE else View.INVISIBLE
+            visibility = when {
+                !showFlame -> View.GONE
+                category.streak > 0 -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
         }
         // The days of a category are derived, so there is never an amount to enter
         checkmarkPanel.visibility = View.VISIBLE
@@ -268,6 +353,14 @@ class HabitCardView(
             visibility = GONE
         }
 
+        together = TextView(context).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            textSize = 11f
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        }
+
         label = TextView(context).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -284,6 +377,7 @@ class HabitCardView(
             addView(label)
             addView(scoreRing)
             addView(streakFlame)
+            addView(together)
         }
 
         arrow = ImageView(context).apply {
@@ -306,6 +400,18 @@ class HabitCardView(
                 gravity = Gravity.CENTER
             }
             setOnClickListener { onAddClick() }
+        }
+
+        revealButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_reveal_name)
+            setBackgroundResource(R.drawable.category_add_bg)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = context.getString(R.string.reveal_name)
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(40f).toInt(), dp(44f).toInt()).apply {
+                gravity = Gravity.CENTER
+            }
+            setOnClickListener { reveal() }
         }
 
         sharedIcon = TextView(context).apply {
@@ -379,6 +485,7 @@ class HabitCardView(
             addView(arrow)
             addView(nameColumn)
             addView(addButton)
+            addView(revealButton)
             addView(sharedIcon)
             addView(columnsDivider)
             addView(checkmarkPanel)
@@ -478,6 +585,9 @@ class HabitCardView(
     }
 
     companion object {
+        /** How long a revealed name stays readable (see #475). */
+        const val REVEAL_MILLIS = 10_000L
+
         fun (() -> Unit).delay(delayInMillis: Long) {
             Handler(Looper.getMainLooper()).postDelayed(this, delayInMillis)
         }

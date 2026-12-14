@@ -49,13 +49,13 @@ class StreakWidget(
         (widgetView.dataView as StreakChart).apply {
             setColor(WidgetTheme().color(habit.color).toInt())
             // A habit without a streak shows an empty chart (see #227)
-            setStreaks(if (habit.hasStreak) habit.streaks.getBest(maxStreakCount) else emptyList())
+            setStreaks(if (habit.hasStreak) habit.overall.streaks.getBest(maxStreakCount) else emptyList())
         }
     }
 
     override fun buildView(): View {
         return GraphWidgetView(context, StreakChart(context)).apply {
-            setTitle(habit.name)
+            setTitle(habit.shownName(prefs.isPrivateMode))
             layoutParams = LayoutParams(MATCH_PARENT, MATCH_PARENT)
         }
     }

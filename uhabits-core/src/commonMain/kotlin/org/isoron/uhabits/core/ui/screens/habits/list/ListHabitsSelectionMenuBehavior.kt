@@ -19,8 +19,8 @@
 package org.isoron.uhabits.core.ui.screens.habits.list
 
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.commands.AddHabitCategoriesCommand
 import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
-import org.isoron.uhabits.core.commands.ChangeHabitCategoryCommand
 import org.isoron.uhabits.core.commands.ChangeHabitColorCommand
 import org.isoron.uhabits.core.commands.ChangeHabitListCommand
 import org.isoron.uhabits.core.commands.CommandRunner
@@ -30,6 +30,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
 
@@ -38,7 +39,8 @@ class ListHabitsSelectionMenuBehavior(
     private val habitList: HabitList,
     private val screen: Screen,
     private val adapter: Adapter,
-    var commandRunner: CommandRunner
+    var commandRunner: CommandRunner,
+    private val joint: JointHabitExit
 ) {
     fun canArchive(): Boolean {
         for (habit in adapter.getSelected()) if (habit.isArchived) return false
@@ -55,15 +57,23 @@ class ListHabitsSelectionMenuBehavior(
     }
 
     fun onArchiveHabits() {
-        commandRunner.run(ArchiveHabitsCommand(habitList, adapter.getSelected()))
+        val (members, others) = adapter.getSelected().partition { joint.mustLeave(it) }
+        if (others.isNotEmpty()) commandRunner.run(ArchiveHabitsCommand(habitList, others))
         adapter.clearSelection()
+        // Archiving a joint habit leaves it
+        if (members.isNotEmpty()) {
+            screen.showLeaveJointDialog(members, false) { continueAlone -> joint.leave(members, false, continueAlone) }
+        }
     }
 
     fun onChangeCategory() {
         val selected = adapter.getSelected()
-        val current = selected.firstOrNull { it.categories.isNotEmpty() }?.primaryCategoryName ?: ""
-        screen.showCategoryInput(current) { name ->
-            commandRunner.run(ChangeHabitCategoryCommand(habitList, selected, listOfNotNull(habitList.categories.getOrCreate(name))))
+        // Checked: the categories all selected habits are in. Checking more adds the habits to them,
+        // unchecking one takes them out of it; categories only some habits have are left alone (see #418).
+        val common = habitList.categories.getAll().filter { c -> selected.isNotEmpty() && selected.all { c in it.categories } }
+        screen.showCategoryChooser(habitList.categories.getAll().map { it.name }, common.map { it.name }) { names ->
+            val picked = names.mapNotNull { habitList.categories.getOrCreate(it) }.distinct()
+            commandRunner.run(AddHabitCategoriesCommand(habitList, selected, picked, common.filter { it !in picked }))
             adapter.clearSelection()
         }
     }
@@ -90,15 +100,23 @@ class ListHabitsSelectionMenuBehavior(
     }
 
     fun onDeleteHabits() {
-        screen.showDeleteConfirmationScreen(
-            {
-                val selected = adapter.getSelected()
-                adapter.performRemove(selected)
-                commandRunner.run(DeleteHabitsCommand(habitList, selected))
-                adapter.clearSelection()
-            },
-            adapter.getSelected().size
-        )
+        val members = adapter.getSelected().filter { joint.mustLeave(it) }
+        if (members.isEmpty()) {
+            screen.showDeleteConfirmationScreen({ deleteSelected() }, adapter.getSelected().size)
+        } else {
+            screen.showLeaveJointDialog(adapter.getSelected().toList(), true) { deleteSelected() }
+        }
+    }
+
+    private fun deleteSelected() {
+        // Joint habits the others have to hear about first are deleted later
+        val (later, now) = adapter.getSelected().partition { joint.mustLeave(it) || joint.deletesLater(it) }
+        if (later.isNotEmpty()) joint.leave(later, delete = true, continueAlone = false)
+        if (now.isNotEmpty()) {
+            adapter.performRemove(now)
+            commandRunner.run(DeleteHabitsCommand(habitList, now))
+        }
+        adapter.clearSelection()
     }
 
     fun onEditHabits() {
@@ -131,7 +149,18 @@ class ListHabitsSelectionMenuBehavior(
 
         fun showEditHabitsScreen(selected: List<Habit>)
 
-        fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        /**
+         * Asks before joint habits among [habits] are left, to archive them or
+         * to [delete] all of [habits]; [onConfirmed] gets whether to continue
+         * alone, which is not offered when deleting.
+         */
+        fun showLeaveJointDialog(habits: List<Habit>, delete: Boolean, onConfirmed: (continueAlone: Boolean) -> Unit)
+
+        /**
+         * Multi-select of the existing category names ([checked] are pre-checked) with a "New category"
+         * entry; [onConfirmed] gets the checked names, including newly typed ones (see #418).
+         */
+        fun showCategoryChooser(all: List<String>, checked: List<String>, onConfirmed: (List<String>) -> Unit)
 
         /** Lets the user pick one of [lists] or name a new one; [current] is the list all selected habits are in, if any. */
         fun showMoveToListDialog(
