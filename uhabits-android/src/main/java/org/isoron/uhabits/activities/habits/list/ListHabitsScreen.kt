@@ -41,6 +41,7 @@ import org.isoron.uhabits.activities.common.dialogs.CheckmarkDialog
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
+import org.isoron.uhabits.activities.common.dialogs.showCategoryChooserDialog
 import org.isoron.uhabits.activities.common.dialogs.showReorderCategoriesDialog
 import org.isoron.uhabits.activities.habits.edit.HabitTypeDialog
 import org.isoron.uhabits.activities.habits.list.views.HabitCardListAdapter
@@ -424,6 +425,9 @@ class ListHabitsScreen(
         current: Long?,
         onPicked: (listId: Long?, newName: String?) -> Unit
     ) = listSwitcher.showMove(lists, current, onPicked)
+
+    override fun showCategoryChooser(all: List<String>, checked: List<String>, onConfirmed: (List<String>) -> Unit) =
+        showCategoryChooserDialog(activity, all, checked, onConfirmed)
 
     override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
         val fm = (context as AppCompatActivity).supportFragmentManager

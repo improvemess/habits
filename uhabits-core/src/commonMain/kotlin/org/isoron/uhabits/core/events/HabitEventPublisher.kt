@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.core.events
 
+import org.isoron.uhabits.core.commands.AddHabitCategoriesCommand
 import org.isoron.uhabits.core.commands.AddPauseCommand
 import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
 import org.isoron.uhabits.core.commands.ChangeHabitCategoryCommand
@@ -73,6 +74,7 @@ class HabitEventPublisher(
                 publishUpdates(listOfNotNull(command.habitList.getById(command.habitId)))
             is ChangeHabitColorCommand -> publishUpdates(command.selected)
             is ChangeHabitCategoryCommand -> publishUpdates(command.selected)
+            is AddHabitCategoriesCommand -> publishUpdates(command.selected)
             is RenameCategoryCommand -> publishUpdates(command.affectedHabits)
             is DeleteCategoryCommand -> publishUpdates(command.affectedHabits)
             is ReorderHabitCommand -> publishUpdates(listOf(command.habit))
