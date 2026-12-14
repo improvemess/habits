@@ -23,6 +23,8 @@ import android.content.Context
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import android.widget.RelativeLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.BottomTabs
@@ -91,6 +93,12 @@ class ListHabitsRootView(
     init {
         val hints = resources.getStringArray(R.array.hints)
         hintView = HintView(context, hintPresenterFactory.create(hints))
+
+        ViewCompat.setOnApplyWindowInsetsListener(tabs) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(0, 0, 0, bars.bottom)
+            insets
+        }
 
         val rootView = RelativeLayout(context).apply {
             background = sres.getDrawable(R.attr.editorBackground)
