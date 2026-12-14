@@ -43,7 +43,9 @@ class CheatDaysSheet(
     private val activity: Activity,
     initial: CustomCheatDays,
     private val accent: Int,
-    private val onResult: (CustomCheatDays) -> Unit
+    private val onResult: (CustomCheatDays) -> Unit,
+    /** Set while the habit has a rule of its own: offers going back to the global setting. */
+    private val onReset: (() -> Unit)? = null
 ) {
     private val dp = activity.resources.displayMetrics.density
     private val dialog = BottomSheetDialog(activity)
@@ -121,6 +123,19 @@ class CheatDaysSheet(
         val buttons = LinearLayout(activity).apply {
             gravity = Gravity.END
             setPadding(px(16), px(8), px(16), px(12))
+            if (onReset != null) {
+                addView(
+                    MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                        id = R.id.cheatDaysReset
+                        setText(R.string.cheat_days_reset)
+                        setTextColor(textColor())
+                        setOnClickListener {
+                            dialog.dismiss()
+                            onReset.invoke()
+                        }
+                    }
+                )
+            }
             addView(cancel)
             addView(apply)
         }

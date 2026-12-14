@@ -371,6 +371,10 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
         verifyDisplaysText("0 per 7 completed days")
+        // Reset goes back to the global setting, whose name replaces the rule (see #462)
+        openCheatDaysPicker()
+        clickText("Reset")
+        verifyDoesNotDisplayText("0 per 7 completed days")
     }
 
     @Test

@@ -872,10 +872,18 @@ class EditHabitActivity : AppCompatActivity() {
      */
     private fun showCheatDaysDialog() {
         val start = cheatDays ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom()
-        CheatDaysSheet(this, start, androidColor) {
+        val reset: (() -> Unit)? = if (cheatDays == null) {
+            null
+        } else {
+            {
+                cheatDays = null
+                populateCheatDays()
+            }
+        }
+        CheatDaysSheet(this, start, androidColor, {
             cheatDays = it
             populateCheatDays()
-        }.show()
+        }, reset).show()
     }
 
     private fun populateStreakUnit() {

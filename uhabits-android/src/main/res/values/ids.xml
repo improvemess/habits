@@ -25,6 +25,7 @@
     <item name="cheatDaysError" type="id" />
     <item name="cheatDaysApply" type="id" />
     <item name="cheatDaysCancel" type="id" />
+    <item name="cheatDaysReset" type="id" />
     <item name="friendsScroll" type="id" />
     <item name="tabList" type="id" />
     <item name="tabFriends" type="id" />
