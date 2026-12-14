@@ -36,6 +36,9 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
 
 - **Member list:** every member publishes their view. Views are merged as a set; a set `left` wins,
   the earliest date counts, joining again is a new entry. The order of syncs does not matter.
+  A membership is identified by its `since`, which only the member's own device sets, once; a later
+  `since` replaces the older membership. Somebody who leaves or is removed while still joining gets
+  `since` = `left`, so they never counted. `dormantSince` ends a membership like `left` does.
 - **Settings:** the whole set is taken from the newest `(rev, updatedAt, by)`. A local change uses
   `rev = max(known) + 1`. Encoded histories are copied as they are, so time zones cannot shift
   start days. A member whose change was replaced is told who changed the settings.

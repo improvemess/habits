@@ -43,6 +43,8 @@ class FriendsService(
     private val store: FriendStore,
     private val api: SharingApi,
     logging: Logging,
+    /** Called after habits were fetched, see [JointSync.sync]. */
+    private val onSynced: suspend () -> Unit = {},
     private val now: () -> Long
 ) {
     enum class Result { DONE, RETRY }
@@ -58,6 +60,7 @@ class FriendsService(
             if (friendShare.status == FriendShare.Status.REMOVED || friendShare.status == FriendShare.Status.STALE) continue
             if (!syncOne(friendShare)) result = Result.RETRY
         }
+        onSynced()
         return result
     }
 
@@ -72,7 +75,7 @@ class FriendsService(
     }
 
     /** Fetches what changed for [friendShare], e.g. right after a grant was redeemed. Returns false if it should be retried later. */
-    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare)
+    suspend fun refresh(friendShare: FriendShare): Boolean = syncOne(friendShare).also { onSynced() }
 
     /** Returns false if it should be retried later. */
     private suspend fun syncOne(friendShare: FriendShare): Boolean {

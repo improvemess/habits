@@ -115,6 +115,8 @@ class HabitsApplication : Application() {
             component.friendsTransport
         )
         friendsEventPublisher.startListening()
+        // Gives changed settings of joint habits a new revision.
+        component.commandRunner.addListener(component.jointSync)
         if (!isTestMode()) {
             ShareSyncWork.scheduleHeartbeat(this)
             if (component.shareStore.sharesWithPending().isNotEmpty()) ShareSyncWork.scheduleSync(this)
@@ -147,6 +149,7 @@ class HabitsApplication : Application() {
         notificationTray.stopListening()
         habitEventPublisher.stopListening()
         friendsEventPublisher.stopListening()
+        component.commandRunner.removeListener(component.jointSync)
         super.onTerminate()
     }
 

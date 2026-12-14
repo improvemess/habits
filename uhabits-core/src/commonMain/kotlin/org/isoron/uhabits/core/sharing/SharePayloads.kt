@@ -23,9 +23,11 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.events.HabitEvent
+import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.events.HabitSnapshot
 import org.isoron.uhabits.core.events.PausePeriod
 import org.isoron.uhabits.core.models.Entry
+import org.isoron.uhabits.core.models.Habit
 import kotlin.math.roundToInt
 
 /** A shared habit as friends see it. */
@@ -58,7 +60,9 @@ data class SharedHabitMetadata(
     /** Paused periods (without their private titles). */
     val pauses: List<PausePeriod> = emptyList(),
     /** What can be recorded; tells a time of day from a duration. */
-    val kind: HabitEvent.Kind = HabitEvent.Kind.of(habitType)
+    val kind: HabitEvent.Kind = HabitEvent.Kind.of(habitType),
+    /** Set for habits that are done together (see [JointSync]). */
+    val joint: JointMetadata? = null
 ) {
     companion object {
         fun from(snapshot: HabitSnapshot, historyStart: LocalDate) = SharedHabitMetadata(
@@ -83,6 +87,18 @@ data class SharedHabitMetadata(
             pauses = snapshot.pauses,
             kind = snapshot.kind
         )
+    }
+}
+
+/** Builds the metadata to publish for a shared habit, see [JointSync]. */
+fun interface ShareMetadataSource {
+    fun metadataOf(habit: Habit, historyStart: LocalDate): SharedHabitMetadata
+
+    companion object {
+        /** The habit alone. */
+        val PLAIN = ShareMetadataSource { habit, historyStart ->
+            SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), historyStart)
+        }
     }
 }
 
@@ -150,7 +166,8 @@ class SharePayloadException(message: String, cause: Throwable? = null) : Excepti
  * Optional: `"negativeSince":"2026-11-01"` for avoided habits and
  * `"calendarPeriod":true` for weekly goals per calendar week,
  * `"pauses":[{"start":"2026-12-20","end":"2027-01-02"}]` for paused periods
- * (their titles stay private).
+ * (their titles stay private). `joint` describes a habit that is done together,
+ * see [JointMetadata].
  *
  * Entry, e.g. `{"v":1,"state":"YES"}` or `{"v":1,"state":"VALUE","value":2.5}`.
  */
@@ -187,7 +204,8 @@ object SharePayloads {
             recordOnly = if (metadata.recordOnly) true else null,
             pauses = metadata.pauses.takeIf { it.isNotEmpty() }?.map {
                 PauseV1(it.start.toCSVString(), it.end.toCSVString())
-            }
+            },
+            joint = metadata.joint?.let { encodeJoint(it) }
         )
     )
 
@@ -222,6 +240,50 @@ object SharePayloads {
                 val end = parseDate(pause.end)
                 require(!end.isOlderThan(start)) { "pause ends before it starts" }
                 PausePeriod(start, end)
+            },
+            joint = m.joint?.let { decodeJoint(it) }
+        )
+    }
+
+    private fun encodeJoint(joint: JointMetadata) = JointV1(
+        id = joint.id,
+        since = joint.since.toCSVString(),
+        createdBy = joint.createdBy,
+        rev = joint.rev,
+        updatedAt = joint.updatedAt,
+        by = joint.by,
+        cheatDays = joint.cheatDays,
+        dueDays = joint.dueDays,
+        weeklyPlan = joint.weeklyPlan,
+        streakUnit = joint.streakUnit,
+        firstWeekday = joint.firstWeekday,
+        members = joint.members.map {
+            MemberV1(it.fp, it.server, it.since?.toCSVString(), it.left?.toCSVString(), it.dormantSince?.toCSVString())
+        }
+    )
+
+    private fun decodeJoint(j: JointV1): JointMetadata {
+        require(j.firstWeekday in 1..7) { "invalid first weekday" }
+        return JointMetadata(
+            id = j.id,
+            since = parseDate(j.since),
+            createdBy = j.createdBy,
+            rev = j.rev,
+            updatedAt = j.updatedAt,
+            by = j.by,
+            cheatDays = j.cheatDays,
+            dueDays = j.dueDays,
+            weeklyPlan = j.weeklyPlan,
+            streakUnit = j.streakUnit,
+            firstWeekday = j.firstWeekday,
+            members = j.members.map { m ->
+                JointMetadataMember(
+                    fp = m.fp,
+                    server = m.server,
+                    since = m.since?.let { parseDate(it) },
+                    left = m.left?.let { parseDate(it) },
+                    dormantSince = m.dormantSince?.let { parseDate(it) }
+                )
             }
         )
     }
@@ -297,7 +359,33 @@ object SharePayloads {
         val recordOnly: Boolean? = null,
         val freqUnit: Int? = null,
         val intervalMode: Int? = null,
-        val pauses: List<PauseV1>? = null
+        val pauses: List<PauseV1>? = null,
+        val joint: JointV1? = null
+    )
+
+    @Serializable
+    private data class JointV1(
+        val id: String,
+        val since: String,
+        val createdBy: String,
+        val rev: Long,
+        val updatedAt: Long,
+        val by: String,
+        val cheatDays: String,
+        val dueDays: String = "",
+        val weeklyPlan: String = "",
+        val streakUnit: Int = -1,
+        val firstWeekday: Int,
+        val members: List<MemberV1> = emptyList()
+    )
+
+    @Serializable
+    private data class MemberV1(
+        val fp: String,
+        val server: String,
+        val since: String? = null,
+        val left: String? = null,
+        val dormantSince: String? = null
     )
 
     @Serializable

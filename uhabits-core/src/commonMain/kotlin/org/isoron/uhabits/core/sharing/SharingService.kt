@@ -20,7 +20,6 @@ package org.isoron.uhabits.core.sharing
 
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
-import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 
@@ -77,7 +76,8 @@ class SharingService(
     private val api: SharingApi,
     private val sessions: ServerSessions,
     private val now: () -> Long,
-    private val onOutboxChanged: () -> Unit = {}
+    private val onOutboxChanged: () -> Unit = {},
+    private val metadataSource: ShareMetadataSource = ShareMetadataSource.PLAIN
 ) {
     suspend fun checkServer(url: String, allowInsecure: Boolean = false): ServerCheck {
         val serverUrl = SharingServers.normalize(url, allowInsecure) ?: return ServerCheck.InvalidUrl
@@ -113,7 +113,7 @@ class SharingService(
             SharedHistory.FROM_TODAY -> today
             SharedHistory.ALL -> firstEntry(habit)?.let { minOf(it, today) } ?: today
         }
-        val metadata = SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), historyStart)
+        val metadata = metadataSource.metadataOf(habit, historyStart)
 
         // The metadata is bound to the share id, which only the server assigns: create the
         // share with a placeholder and replace it right away, before anyone gets the key.
