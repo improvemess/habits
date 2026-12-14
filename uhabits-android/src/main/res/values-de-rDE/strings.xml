@@ -1114,4 +1114,29 @@
         <item quantity="one">Noch %d Cheat Day</item>
         <item quantity="other">Noch %d Cheat Days</item>
     </plurals>
+
+    <!-- Automatische Pause per Standort (#230) -->
+    <string name="auto_pause">Automatisch pausieren</string>
+    <string name="auto_pause_menu">Automatisch pausieren…</string>
+    <string name="auto_pause_explanation">Pausiert diese Gewohnheit an Tagen, an denen sich dein Gerät außerhalb eines gewählten Bereichs befindet, zum Beispiel im Ausland. Pausierte Tage zählen als übersprungen, daher bleiben Score und Serie erhalten. Standardmäßig ist das aus. Dein Standort wird nur einmal am Tag betrachtet, nie gespeichert oder irgendwohin gesendet; gespeichert wird nur das Ergebnis (innerhalb oder außerhalb) pro Tag.</string>
+    <string name="auto_pause_switch">Pausieren, wenn außerhalb eines Bereichs</string>
+    <string name="auto_pause_countries_hint">Länder, z. B. DE, AT</string>
+    <string name="auto_pause_countries_invalid">Zweistellige Ländercodes wie DE, AT verwenden</string>
+    <string name="auto_pause_home_none">Kein Heimatbereich festgelegt</string>
+    <string name="auto_pause_home_set">Heimatbereich um %1$.2f, %2$.2f</string>
+    <string name="auto_pause_use_location">Aktuellen Standort als Zuhause verwenden</string>
+    <string name="auto_pause_use_location_again">Aktuellen Standort erneut als Zuhause verwenden</string>
+    <string name="auto_pause_clear_home">Heimatbereich entfernen</string>
+    <string name="auto_pause_radius_hint">Radius um Zuhause in km (5–500)</string>
+    <string name="auto_pause_area_missing">Mindestens ein Land eingeben oder einen Heimatbereich festlegen</string>
+    <string name="auto_pause_permission_title">Ungefähren Standort erlauben?</string>
+    <string name="auto_pause_permission_message">Um zu erkennen, ob du dich in deinem Heimatbereich befindest, braucht die App deinen ungefähren Standort. Sie schaut einmal am Tag nach, nur solange eine Gewohnheit diese Einstellung aktiv hat, und speichert oder sendet ihn nie. Du kannst das jederzeit ausschalten.</string>
+    <string name="auto_pause_permission_continue">Weiter</string>
+    <string name="auto_pause_permission_denied">Ohne Standortberechtigung können nur Länder verwendet werden, anhand des Mobilfunknetzes</string>
+    <string name="auto_pause_location_failed">Standort konnte nicht ermittelt werden</string>
+    <string name="auto_pause_status_paused">Heute automatisch pausiert, weil sich dein Gerät außerhalb des Bereichs befindet. Tippen zum Ändern.</string>
+    <string name="auto_pause_status_overridden">Die automatische Pause ist heute aufgehoben. Tippen zum Ändern.</string>
+    <string name="auto_pause_status_on">Pausiert automatisch, wenn sich dein Gerät außerhalb des Bereichs befindet. Tippen zum Ändern.</string>
+    <string name="auto_pause_resume_today">Heute fortsetzen</string>
+    <string name="auto_pause_pause_again">Wieder pausieren</string>
 </resources>

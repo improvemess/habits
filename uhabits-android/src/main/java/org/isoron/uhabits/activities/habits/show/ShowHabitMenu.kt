@@ -61,6 +61,10 @@ class ShowHabitMenu(
                 presenter.onPauseHabit()
                 return true
             }
+            R.id.action_auto_pause -> {
+                activity.showAutoPauseDialog()
+                return true
+            }
             R.id.action_delete -> {
                 presenter.onDeleteHabit()
                 return true
