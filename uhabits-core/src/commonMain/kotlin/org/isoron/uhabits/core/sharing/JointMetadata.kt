@@ -52,7 +52,12 @@ data class JointMetadataMember(
     /** First day the member counts, null while joining. */
     val since: LocalDate? = null,
     val left: LocalDate? = null,
-    val dormantSince: LocalDate? = null
+    val dormantSince: LocalDate? = null,
+    /**
+     * The name the member chose, so that somebody who is not their friend yet
+     * can be told who is missing. Null if the publisher does not know it.
+     */
+    val name: String? = null
 ) {
     /**
      * Combines two views of the same person. The result does not depend on the
@@ -72,7 +77,8 @@ data class JointMetadataMember(
         return a.copy(
             server = minOf(a.server, b.server),
             left = earliest(a.left, b.left),
-            dormantSince = earliest(a.dormantSince, b.dormantSince)
+            dormantSince = earliest(a.dormantSince, b.dormantSince),
+            name = listOfNotNull(a.name, b.name).minOrNull()
         )
     }
 

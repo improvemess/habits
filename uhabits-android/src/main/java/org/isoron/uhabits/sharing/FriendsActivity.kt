@@ -107,13 +107,15 @@ class FriendsActivity : FriendsScreenActivity() {
             Toast.makeText(this, resources.getQuantityString(R.plurals.inbox_received, count, count), Toast.LENGTH_LONG).show()
         }
         component.friendsService.sync()
+        component.connectJointHabits(applicationContext)
         val friends = component.friendConnections
         val result = component.refreshFriends(this@FriendsActivity, listOfNotNull(registeredServer()))
         overview = result
         result.dropped.forEach {
             Toast.makeText(this, getString(R.string.fc_dropped, friendName(it)), Toast.LENGTH_LONG).show()
         }
-        status.waiting = result.incoming.size + result.unpinned.size + found.pending.size
+        status.waiting = result.incoming.size + result.unpinned.size + found.pending.size +
+            component.friendsService.heldShares().size
         status.sharedByFriendship = component.sharedByMe.load(status.sharedByFriendship.orEmpty())
     }
 
@@ -205,6 +207,13 @@ class FriendsActivity : FriendsScreenActivity() {
             val name = friendName(grant.friend)
             add(name, grant.friend.fingerprint, getString(R.string.friends_wants_to_share)) {
                 startActivity(OfferActivity.intent(this, grant.serverUrl, grant.item.grantId))
+            }
+        }
+        for (share in component.friendsService.heldShares()) {
+            val friend = share.friendIn(component.friendConnections.pins()) ?: continue
+            val name = friendName(friend)
+            add(name, friend.fingerprint, getString(R.string.friends_wants_to_share)) {
+                startActivity(OfferActivity.intent(this, share.id))
             }
         }
         for (item in overview?.unpinned.orEmpty()) {

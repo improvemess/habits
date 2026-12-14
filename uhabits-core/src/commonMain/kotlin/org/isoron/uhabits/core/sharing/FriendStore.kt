@@ -64,7 +64,13 @@ data class FriendShare(
         REMOVED("removed"),
 
         /** The owner renewed the key (section 7.3 of `docs/link-less-sharing.md`); a new grant is needed. */
-        STALE("stale");
+        STALE("stale"),
+
+        /**
+         * Fetched to see whether it belongs to a joint habit, which it does
+         * not: it waits for the user to accept or decline it, see [GrantInbox].
+         */
+        HELD("held");
 
         companion object {
             fun of(value: String) = entries.firstOrNull { it.value == value } ?: ACTIVE

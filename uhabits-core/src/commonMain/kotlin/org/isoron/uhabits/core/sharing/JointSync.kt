@@ -189,9 +189,36 @@ class JointSync(
         enqueueMeta(joint.habitUuid)
     }
 
+    /**
+     * The joint habits of this device that wait for the habit of [sender]: the
+     * user created or joined them, [sender] is a member and their habit is not
+     * followed yet. A grant of a pinned friend for one of these is taken over
+     * without asking, see [GrantInbox].
+     */
+    fun jointIdsAwaiting(sender: FriendPin): Set<String> {
+        if (sender.state != FriendPin.State.PINNED) return emptySet()
+        val me = fingerprint()
+        return store.findAll().filter { joint ->
+            if (joint.state == JointHabit.State.ENDED || habitList.getByUUID(joint.habitUuid) == null) return@filter false
+            val members = store.members(joint.jointId)
+            if (members.none { it.fingerprint == me && it.leftOn == null }) return@filter false
+            members.any { member ->
+                member.fingerprint == sender.fingerprint && member.serverUrl == sender.serverUrl &&
+                    member.leftOn == null && !isFollowed(member)
+            }
+        }.map { it.jointId }.toSet()
+    }
+
+    /** Whether the habit of [member] arrives on this device. */
+    fun isFollowed(member: JointMember): Boolean {
+        val shareId = member.friendShareId ?: return false
+        val status = friends.find(member.serverUrl, shareId)?.status
+        return status == FriendShare.Status.ACTIVE || status == FriendShare.Status.INACTIVE
+    }
+
     private fun viewsOf(jointId: String): List<View> {
         val known = pins.all().filter { it.state == FriendPin.State.PINNED }
-        return friends.findAll().mapNotNull { share ->
+        return friends.findAll().filter { it.status != FriendShare.Status.HELD }.mapNotNull { share ->
             val metadata = share.metadata?.takeIf { it.joint?.id == jointId } ?: return@mapNotNull null
             val server = canonical(share.serverUrl)
             val pin = known.firstOrNull { it.friendshipId == share.friendshipId && it.serverUrl == server }
@@ -273,7 +300,9 @@ class JointSync(
         { it.third }
     ) > 0
 
-    private fun merge(jointId: String, incoming: JointMetadataMember) {
+    private fun merge(jointId: String, published: JointMetadataMember) {
+        // Names are only shown, never stored.
+        val incoming = published.copy(name = null)
         val known = store.members(jointId).firstOrNull { it.fingerprint == incoming.fp }
         val old = known?.published()
         val merged = old?.merge(incoming) ?: incoming.normalized()
@@ -319,13 +348,21 @@ class JointSync(
         weeklyPlan = settings.weeklyPlan,
         streakUnit = settings.streakUnit,
         firstWeekday = settings.firstWeekday,
-        members = store.members(joint.jointId).map { it.published() }
+        members = store.members(joint.jointId).map { it.published().copy(name = nameToPublish(it.fingerprint)) }
     )
+
+    /** What the person chose to show to friends, never the label this device's user gave them. */
+    private fun nameToPublish(fp: String): String? =
+        if (fp == fingerprint()) {
+            pins.ownDisplayName
+        } else {
+            pins.all().firstOrNull { it.fingerprint == fp }?.displayName
+        }?.takeIf { it.isNotBlank() }
 
     private fun JointMember.published() =
         JointMetadataMember(fingerprint, serverUrl, countsSince, leftOn, dormantSince)
 
-    private fun enqueueMeta(habitUuid: String) {
+    internal fun enqueueMeta(habitUuid: String) {
         val active = shares.findActiveByHabit(habitUuid)
         if (active.isEmpty()) return
         val time = now()

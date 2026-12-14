@@ -60,6 +60,12 @@ data class InboxSync(
  * A grant for a *new* share needs the user's confirmation ([accept] or
  * [discard]). A grant for a share this device follows already, from the same
  * friend, is a re-grant or a rotated key and is taken over without asking.
+ *
+ * The same is true for the habit of a pinned friend in a joint habit this
+ * device created or joined (see [JointSync.jointIdsAwaiting]). What a share is
+ * about is only known after redeeming it: a grant of such a member is redeemed
+ * at once, and if it turns out to be another habit it is held
+ * ([FriendShare.Status.HELD]) until the user accepts or declines it.
  */
 class GrantInbox(
     private val identity: IdentityService,
@@ -68,6 +74,8 @@ class GrantInbox(
     private val pins: FriendPinStore,
     private val store: FriendStore,
     private val friends: FriendsService,
+    /** Joint habits that wait for the habit of a friend, see [JointSync.jointIdsAwaiting]. */
+    private val awaitedJoints: (FriendPin) -> Set<String> = { emptySet() },
     private val now: () -> Long
 ) {
     private sealed class Check {
@@ -89,6 +97,7 @@ class GrantInbox(
         val suspicious = mutableListOf<SuspiciousGrant>()
         val received = mutableListOf<FriendShare>()
         val errors = linkedMapOf<String, SharingApiException>()
+        releaseHeld(received)
         for (server in servers()) {
             try {
                 val items = identity.withSession(server) { inbox.listInbox(server, it) }
@@ -98,7 +107,9 @@ class GrantInbox(
                         is Check.Suspicious -> suspicious.add(SuspiciousGrant(server, item, check.reason))
                         is Check.Verified -> {
                             val existing = store.find(server, item.shareId)
-                            if (existing == null || existing.friendshipId?.let { it != item.friendshipId } == true) {
+                            if (existing == null && awaitedJoints(check.friend).isNotEmpty()) {
+                                takeOverJoint(IncomingGrant(server, item, check.friend, null), received, suspicious)
+                            } else if (existing == null || existing.friendshipId?.let { it != item.friendshipId } == true) {
                                 pending.add(IncomingGrant(server, item, check.friend, null))
                             } else if (item.keyRevision < existing.keyRevision) {
                                 discardQuietly(server, item)
@@ -123,6 +134,45 @@ class GrantInbox(
     }
 
     /**
+     * Redeems the grant of a member of a joint habit; anything else than their
+     * habit of that joint habit is held for the user to decide.
+     */
+    private suspend fun takeOverJoint(
+        grant: IncomingGrant,
+        received: MutableList<FriendShare>,
+        suspicious: MutableList<SuspiciousGrant>
+    ) {
+        val awaited = awaitedJoints(grant.friend)
+        val share = try {
+            accept(grant)
+        } catch (e: FriendsException) {
+            suspicious.add(SuspiciousGrant(grant.serverUrl, grant.item, e.error))
+            return
+        } catch (e: SharingApiException) {
+            if (e.isTemporary) throw e
+            return
+        }
+        if (share.metadata?.joint?.id in awaited) {
+            received.add(share)
+        } else {
+            store.setStatus(share.id, FriendShare.Status.HELD)
+        }
+    }
+
+    /** Held habits that turn out to be awaited, e.g. because they could not be read at first. */
+    private suspend fun releaseHeld(received: MutableList<FriendShare>) {
+        for (share in friends.heldShares()) {
+            val pin = share.friendIn(pins.all()) ?: continue
+            val joint = share.metadata?.joint?.id ?: continue
+            if (joint in awaitedJoints(pin)) {
+                friends.confirm(share)
+                friends.refresh(share.copy(status = FriendShare.Status.ACTIVE))
+                received.add(share)
+            }
+        }
+    }
+
+    /**
      * Unseals and redeems [grant] and stores the habit, after the user
      * confirmed it. [grant] must come from [sync].
      *
@@ -144,6 +194,8 @@ class GrantInbox(
         val existing = store.find(server, item.shareId)
         val followed = if (existing != null) {
             store.replaceGrant(existing.id, redemption, key, item.friendshipId)
+            // A new key does not decide for the user.
+            if (existing.status == FriendShare.Status.HELD) store.setStatus(existing.id, FriendShare.Status.HELD)
             existing.id
         } else {
             store.insert(

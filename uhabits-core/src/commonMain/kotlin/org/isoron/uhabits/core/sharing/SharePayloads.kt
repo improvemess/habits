@@ -173,6 +173,7 @@ class SharePayloadException(message: String, cause: Throwable? = null) : Excepti
  */
 object SharePayloads {
     const val VERSION = 1
+    private const val MAX_MEMBER_NAME = 40
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -258,7 +259,14 @@ object SharePayloads {
         streakUnit = joint.streakUnit,
         firstWeekday = joint.firstWeekday,
         members = joint.members.map {
-            MemberV1(it.fp, it.server, it.since?.toCSVString(), it.left?.toCSVString(), it.dormantSince?.toCSVString())
+            MemberV1(
+                it.fp,
+                it.server,
+                it.since?.toCSVString(),
+                it.left?.toCSVString(),
+                it.dormantSince?.toCSVString(),
+                it.name
+            )
         }
     )
 
@@ -282,7 +290,8 @@ object SharePayloads {
                     server = m.server,
                     since = m.since?.let { parseDate(it) },
                     left = m.left?.let { parseDate(it) },
-                    dormantSince = m.dormantSince?.let { parseDate(it) }
+                    dormantSince = m.dormantSince?.let { parseDate(it) },
+                    name = m.name?.take(MAX_MEMBER_NAME)
                 )
             }
         )
@@ -385,7 +394,8 @@ object SharePayloads {
         val server: String,
         val since: String? = null,
         val left: String? = null,
-        val dormantSince: String? = null
+        val dormantSince: String? = null,
+        val name: String? = null
     )
 
     @Serializable

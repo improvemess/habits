@@ -31,6 +31,7 @@ import org.isoron.uhabits.core.sharing.SharingApiException
 /** Where "sharing" of a habit leads: to who can see it, or to sharing it if nobody was given it yet. */
 fun sharingIntent(context: Context, habit: Habit): Intent {
     val component = (context.applicationContext as HabitsApplication).component
+    if (component.jointGroups.isJoint(habit)) return JointHabitActivity.intent(context, habit)
     val target = if (component.sharingService.sharesOf(habit).isEmpty()) {
         ShareHabitActivity::class.java
     } else {
@@ -51,6 +52,15 @@ fun sharingIntent(context: Context, uri: Uri): Intent? {
  */
 fun sharingSummary(context: Context, habit: Habit): String? {
     val component = (context.applicationContext as HabitsApplication).component
+    val uuid = habit.uuid
+    if (uuid != null && component.jointGroups.isJoint(habit)) {
+        val others = component.jointGroups.people(uuid).filter { !it.isMe && it.member.leftOn == null }
+        return if (others.isEmpty()) {
+            context.getString(R.string.joint_title)
+        } else {
+            context.getString(R.string.joint_summary, context.joinNames(others.map { context.memberName(it) }))
+        }
+    }
     val pins = component.friendConnections.pins().filter { it.friendshipId != null }
     if (component.sharingService.sharesOf(habit).isEmpty()) {
         return if (pins.isEmpty()) null else context.getString(R.string.sharing_not_shared)

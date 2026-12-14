@@ -51,7 +51,14 @@ class FriendsService(
 
     private val logger = logging.getLogger("FriendsService")
 
-    fun friendShares(): List<FriendShare> = store.findAll()
+    /** The followed habits. */
+    fun friendShares(): List<FriendShare> = store.findAll().filter { it.status != FriendShare.Status.HELD }
+
+    /** Habits that wait for the user to accept them, see [FriendShare.Status.HELD]. */
+    fun heldShares(): List<FriendShare> = store.findAll().filter { it.status == FriendShare.Status.HELD }
+
+    /** The user wants the held habit. */
+    fun confirm(friendShare: FriendShare) = store.setStatus(friendShare.id, FriendShare.Status.ACTIVE)
 
     /** Fetches what changed for every followed habit. One unreachable server does not stop the others. */
     suspend fun sync(): Result {
@@ -119,9 +126,14 @@ class FriendsService(
                 logger.error("Skipping unreadable entry ${entry.date} of ${friendShare.shareId}: ${e.message}")
             }
         }
+        var status = FriendShare.Status.of(content.status)
+        // Still to be accepted; nothing to show if it ended in the meantime.
+        if (friendShare.status == FriendShare.Status.HELD && status != FriendShare.Status.ENDED) {
+            status = FriendShare.Status.HELD
+        }
         store.update(
             friendShare.id,
-            FriendShare.Status.of(content.status),
+            status,
             content.revision,
             metadata,
             canWrite = "write" in content.permissions

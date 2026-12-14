@@ -56,6 +56,7 @@ import org.isoron.uhabits.core.sharing.IdentityRegistrations
 import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
+import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointSync
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
@@ -88,6 +89,7 @@ import org.isoron.uhabits.io.AndroidLogging
 import org.isoron.uhabits.notifications.AndroidNotificationTray
 import org.isoron.uhabits.preferences.SharedPreferencesStorage
 import org.isoron.uhabits.receivers.ReminderController
+import org.isoron.uhabits.sharing.JointNotifications
 import org.isoron.uhabits.sharing.KeystoreIdentityKeyStorage
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
@@ -144,6 +146,7 @@ abstract class HabitsApplicationComponent(
     abstract val inboundWriteStore: InboundWriteStore
     abstract val jointHabitStore: JointHabitStore
     abstract val jointSync: JointSync
+    abstract val jointGroups: JointGroups
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
     abstract val writeInbox: WriteInbox
@@ -238,8 +241,42 @@ abstract class HabitsApplicationComponent(
         preferences,
         identity::fingerprint,
         { System.currentTimeMillis() },
-        onOutboxChanged = { ShareSyncWork.scheduleSync(appContext) }
+        onOutboxChanged = { ShareSyncWork.scheduleSync(appContext) },
+        onSettingsChanged = { JointNotifications.settingsChanged(appContext, pins, habitList, it) }
     )
+
+    @AppScope
+    @Provides
+    open fun jointGroups(
+        jointSync: JointSync,
+        store: JointHabitStore,
+        friends: FriendsService,
+        pins: FriendPinStore,
+        habitList: HabitList,
+        commandRunner: CommandRunner,
+        modelFactory: ModelFactory,
+        preferences: Preferences,
+        sharing: SharingService,
+        grants: GrantService,
+        inbox: GrantInbox,
+        identity: IdentityService,
+        logging: Logging,
+        shareSyncer: ShareSyncer
+    ): JointGroups = JointGroups(
+        jointSync,
+        store,
+        friends,
+        pins,
+        habitList,
+        commandRunner,
+        modelFactory,
+        preferences,
+        sharing,
+        grants,
+        inbox,
+        identity::fingerprint,
+        logging
+    ) { shareSyncer.sync() }
 
     @AppScope
     @Provides
@@ -334,8 +371,17 @@ abstract class HabitsApplicationComponent(
         inbox: InboxApi,
         pins: FriendPinStore,
         store: FriendStore,
-        friends: FriendsService
-    ): GrantInbox = GrantInbox(identity, friendships, inbox, pins, store, friends) { System.currentTimeMillis() }
+        friends: FriendsService,
+        jointSync: JointSync
+    ): GrantInbox = GrantInbox(
+        identity,
+        friendships,
+        inbox,
+        pins,
+        store,
+        friends,
+        jointSync::jointIdsAwaiting
+    ) { System.currentTimeMillis() }
 
     @AppScope
     @Provides

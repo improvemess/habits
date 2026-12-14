@@ -141,21 +141,23 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         val component = HabitsApplication.component
         // Grants first: a rotated key replaces a stale habit before it is read.
         val inbox = component.grantInbox.sync()
-        FriendsNotifications.newShares(applicationContext, inbox.pending.size)
+        val offered = inbox.pending.size + component.friendsService.heldShares().size
+        FriendsNotifications.newShares(applicationContext, offered)
         // The badge of the habit list: requests and offered habits that wait for an answer.
         val server = SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
             ?.takeIf { component.identityService.registration(it) != null }
         val overview = component.refreshFriends(applicationContext, listOfNotNull(server), notify = true)
         val status = FriendsStatus(applicationContext)
-        status.waiting = overview.incoming.size + overview.unpinned.size + inbox.pending.size
+        status.waiting = overview.incoming.size + overview.unpinned.size + offered
         if (inputData.getBoolean(KEY_WAITING_RUN, false) && !component.isWaitingForFriends(applicationContext)) {
             WorkManager.getInstance(applicationContext).cancelUniqueWork(FRIENDS_WAITING)
         }
         val unreachable = inbox.errors.values.any { it.isTemporary }
         val habits = component.friendsService.sync()
+        val connected = component.connectJointHabits(applicationContext)
         // After the habits, so that a new key is known.
         val writes = component.writeSender.sync()
-        if (unreachable || habits == FriendsService.Result.RETRY || writes == WriteSender.Result.RETRY) {
+        if (unreachable || !connected || habits == FriendsService.Result.RETRY || writes == WriteSender.Result.RETRY) {
             Result.retry()
         } else {
             Result.success()
