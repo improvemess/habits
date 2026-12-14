@@ -61,9 +61,10 @@ class ScoreCardPresenter(
         ): ScoreCardState {
             val bucketSize = BUCKET_SIZES[spinnerPosition]
             val today = getToday()
-            val oldest = habit.computedEntries.getKnown().lastOrNull()?.date ?: today
+            val shown = habit.overall
+            val oldest = shown.computedEntries.getKnown().lastOrNull()?.date ?: today
 
-            val scores = habit.scores.getByInterval(oldest, today).groupBy { score ->
+            val scores = shown.scores.getByInterval(oldest, today).groupBy { score ->
                 truncateDate(getTruncateField(bucketSize), score.date, firstWeekday)
             }.map { (date, scores) ->
                 Score(

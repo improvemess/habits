@@ -218,6 +218,7 @@ class FriendActivity : FriendsScreenActivity() {
                     startActivity(FriendHabitActivity.intent(this, share.id))
                 }
             )
+            jointNote(this, component, share)?.let { column.addView(rows.statusLine(it)) }
             rows.status(share, loaded = true)?.let { column.addView(rows.statusLine(it)) }
         }
         column.setPadding(0, 0, 0, ui.dp(4))

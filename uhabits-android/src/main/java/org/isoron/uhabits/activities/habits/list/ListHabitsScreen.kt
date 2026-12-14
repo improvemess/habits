@@ -62,6 +62,7 @@ import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.sharing.JointProgressService
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.ThemeSwitcher
@@ -128,7 +129,8 @@ class ListHabitsScreen(
     private val behavior: Lazy<ListHabitsBehavior>,
     private val preferences: Preferences,
     private val rootView: Lazy<ListHabitsRootView>,
-    private val shareStore: ShareStore
+    private val shareStore: ShareStore,
+    private val jointProgress: JointProgressService
 ) : CommandRunner.Listener,
     MidnightTimer.MidnightListener,
     ListHabitsBehavior.Screen,
@@ -166,6 +168,7 @@ class ListHabitsScreen(
     }
 
     override fun refresh() {
+        jointProgress.attach()
         adapter.setState(
             ListHabitsPresenter.buildState(
                 allHabits = allHabits,

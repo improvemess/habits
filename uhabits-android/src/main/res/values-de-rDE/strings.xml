@@ -1030,4 +1030,23 @@
     <string name="joint_settings_changed_title">%1$s hat die Einstellungen von „%2$s“ geändert</string>
     <string name="joint_settings_changed_text">Sie gelten für alle.</string>
     <string name="joint_settings_replaced_text">Deine eigene Änderung wurde ersetzt. Die Einstellungen gelten für alle.</string>
+    <string name="joint_counter">%1$d/%2$d · %3$s</string>
+    <string name="joint_counter_description">%1$d von %2$d erledigt. Es fehlen noch: %3$s</string>
+    <string name="joint_today">Heute</string>
+    <string name="joint_this_week">Diese Woche</string>
+    <string name="joint_this_month">Diesen Monat</string>
+    <string name="joint_this_year">Dieses Jahr</string>
+    <string name="joint_state_done">Erledigt</string>
+    <string name="joint_state_not_yet">Noch nicht</string>
+    <string name="joint_state_excused">Entschuldigt</string>
+    <string name="joint_state_no_data">Noch keine Daten</string>
+    <string name="joint_state_cheat_day">Cheat Day</string>
+    <string name="joint_state_missed">Verpasst</string>
+    <string name="joint_updated">Aktualisiert %1$s</string>
+    <string name="joint_never_updated">Noch nichts empfangen</string>
+    <string name="joint_friend_habit">Teil deiner gemeinsamen Gewohnheit „%1$s“</string>
+    <plurals name="joint_cheat_days_left">
+        <item quantity="one">Noch %d Cheat Day</item>
+        <item quantity="other">Noch %d Cheat Days</item>
+    </plurals>
 </resources>

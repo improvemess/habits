@@ -97,7 +97,8 @@ open class EntryList {
         frequency: Frequency,
         isNumerical: Boolean,
         calendarPeriod: Boolean = false,
-        anchor: LocalDate? = null
+        anchor: LocalDate? = null,
+        firstWeekday: DayOfWeek = getFirstWeekday()
     ) {
         clear()
         val original = originalEntries.getKnown()
@@ -105,7 +106,7 @@ open class EntryList {
             original.forEach { add(it) }
             densifyWithUnknownPlaceholders(original)
         } else if (isCalendarPeriod(frequency, calendarPeriod)) {
-            val intervals = buildCalendarIntervals(frequency, original, getFirstWeekday(), anchor ?: original.lastOrNull()?.date)
+            val intervals = buildCalendarIntervals(frequency, original, firstWeekday, anchor ?: original.lastOrNull()?.date)
             val computed = buildEntriesFromInterval(original, intervals)
             computed.filter { it.value != UNKNOWN || it.notes.isNotEmpty() }.forEach { add(it) }
         } else {
@@ -146,7 +147,8 @@ open class EntryList {
         targetValue: Double,
         calendarPeriod: Boolean = false,
         anchor: LocalDate? = null,
-        targetValueUpper: Double = targetValue
+        targetValueUpper: Double = targetValue,
+        firstWeekday: DayOfWeek = getFirstWeekday()
     ) {
         if (isNumerical && frequency.denominator > 1 && !isCalendarPeriod(frequency, calendarPeriod)) {
             recomputeRollingCompletion(frequency, targetType, targetValue, targetValueUpper)
@@ -156,7 +158,7 @@ open class EntryList {
                 frequency.period,
                 frequency.periodCount,
                 anchor ?: getKnown().lastOrNull()?.date ?: getToday(),
-                getFirstWeekday()
+                firstWeekday
             )
             val dailyUpper = targetValueUpper / denominator
             val dailyTarget = targetValue / denominator

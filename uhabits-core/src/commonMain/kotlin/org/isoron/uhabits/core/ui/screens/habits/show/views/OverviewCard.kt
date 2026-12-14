@@ -40,13 +40,16 @@ class OverviewCardPresenter {
             val today = getToday()
             val lastMonth = today.minus(30)
             val lastYear = today.minus(365)
-            val scores = habit.scores
+            val shown = habit.overall
+            val scores = shown.scores
             val scoreToday = scores[today].value.toFloat()
             val scoreLastMonth = scores[lastMonth].value.toFloat()
             val scoreLastYear = scores[lastYear].value.toFloat()
             // A time of day has no yes: every day with a recorded time counts (see #174)
+            // A joint habit only counts the days that everyone made
             val totalCount = habit.originalEntries.getKnown()
                 .filter { if (habit.isTimeOfDay) it.value > 0 else it.value == Entry.YES_MANUAL }
+                .filter { habit.joint == null || shown.computedEntries.get(it.date).completed }
                 .count()
                 .toLong()
             return OverviewCardState(

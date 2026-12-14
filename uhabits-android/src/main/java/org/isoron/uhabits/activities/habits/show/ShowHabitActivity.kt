@@ -71,6 +71,7 @@ import org.isoron.uhabits.sharing.recordedRows
 import org.isoron.uhabits.sharing.refreshAudience
 import org.isoron.uhabits.sharing.sharingIntent
 import org.isoron.uhabits.sharing.sharingSummary
+import org.isoron.uhabits.sharing.togetherCard
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.currentTheme
 import org.isoron.uhabits.utils.dismissCurrentAndShow
@@ -207,9 +208,14 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
     /** The row "Sharing" (#352): who sees the habit, leading to the access or the share screen. */
     private fun showSharing() {
-        view.setSharing(sharingSummary(this, habit)) {
-            intent.data?.let { startActivity(sharingIntent(this, it)) }
-        }
+        val open = { intent.data?.let { startActivity(sharingIntent(this, it)) } ?: Unit }
+        view.setSharing(sharingSummary(this, habit), open)
+        val component = (applicationContext as HabitsApplication).component
+        view.setTogether(
+            togetherCard(this, component, habit),
+            themeSwitcher.currentTheme.color(habit.color).toInt(),
+            open
+        )
     }
 
     /** "Recorded by friends" (#373): the entries of friends that still stand, each with "Undo". */
@@ -251,6 +257,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
         override fun refresh() {
             scope.launch {
+                (applicationContext as HabitsApplication).component.jointProgress.attach()
                 view.setState(
                     ShowHabitPresenter.buildState(
                         habit = habit,
@@ -258,6 +265,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                         theme = themeSwitcher.currentTheme
                     )
                 )
+                showSharing()
                 showRecorded()
             }
         }

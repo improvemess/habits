@@ -105,14 +105,14 @@ object ListHabitsPresenter {
         val habits = allHabits.getFiltered(HabitMatcher()).toList()
         for (habit in habits) {
             val id = habit.id ?: continue
-            perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
+            perHabit[id] = CategoryProgress.habitDays(habit.overall, today, cheatDayHistory, firstWeekday, days)
         }
         val real = categories.map { category ->
             val memberHabits = habits.filter { h -> h.categories.any { it.id == category.id } }
             val members = memberHabits.mapNotNull { perHabit[it.id] }
             val display = category.streakDisplay
             val score = if (display == StreakDisplay.SCORE) {
-                CategoryProgress.score(memberHabits, today)
+                CategoryProgress.score(memberHabits.map { it.overall }, today)
             } else {
                 0.0
             }
@@ -140,20 +140,22 @@ object ListHabitsPresenter {
     ): HabitCardState {
         val today = getToday()
         val dateFrom = today.minus(checkmarkCount - 1)
-        val score = habit.scores[today].value
+        // A joint habit shows what all members did; the values stay the own ones (see #444)
+        val shown = habit.overall
+        val score = shown.scores[today].value
         val streakUnit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
-        val cheatDays = CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, getFirstWeekday())
+        val cheatDays = CheatDayEvaluator.forHabit(shown, cheatDayHistory, today, getFirstWeekday())
         val streak = cheatDays.count
         // A manually skipped day keeps the streak alive, but it is not "done". During a pause
         // the flame stays colored (if there is a streak); on the first day after the pause it
         // is gray again until the streak is continued or lapses.
-        val skippedToday = habit.computedEntries.get(today).value == Entry.SKIP
+        val skippedToday = shown.computedEntries.get(today).value == Entry.SKIP
         // In weeks or months the streak only counts completed periods; until the first one is
         // complete there is no streak yet and the flame stays gray at 0.
-        val streakDoneToday = cheatDays.alive && habit.computedEntries.get(today).completed &&
+        val streakDoneToday = cheatDays.alive && shown.computedEntries.get(today).completed &&
             (streakUnit == StreakUnit.DAYS || streak > 0) &&
             (!skippedToday || (streak > 0 && habit.pauses.isPaused(today)))
-        val entries = habit.computedEntries.getByInterval(dateFrom, today)
+        val entries = shown.computedEntries.getByInterval(dateFrom, today)
         return HabitCardState(
             id = id,
             name = habit.name,
@@ -171,13 +173,17 @@ object ListHabitsPresenter {
             checkmarks = entries.map { it.value },
             completed = entries.map { it.completed },
             notes = entries.map { it.notes },
-            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(habit, dateFrom, today),
+            zz = if (habit.tracksProgression) progressionZz(entries, today) else zzStates(shown, dateFrom, today),
             proposal = if (habit.tracksProgression && habit.computedEntries.get(today).value == Entry.UNKNOWN) habit.lastValueBefore(today) else null,
             // A relapse of a habit to quit stays visible in red, so only regular habits are marked
             bridged = if (cheatDays.bridged.isEmpty() || habit.isNegative) {
                 emptyList()
             } else {
-                entries.map { !it.completed && it.value != Entry.SKIP && cheatDays.bridged.any { unit -> it.date in unit } }
+                // The own check mark stays, also where a joint habit was bridged by somebody else
+                entries.map {
+                    !it.completed && it.value != Entry.SKIP && (habit.isNumerical || it.value != Entry.YES_MANUAL) &&
+                        cheatDays.bridged.any { unit -> it.date in unit }
+                }
             },
             category = habit.primaryCategoryName,
             categoryIds = habit.categories.mapNotNull { it.id },
@@ -190,6 +196,11 @@ object ListHabitsPresenter {
                 emptyList()
             },
             isShared = isShared,
+            together = habit.joint?.let { joint ->
+                joint.now?.takeIf { it.waitingForOthers }?.let { now ->
+                    TogetherState(now.done, now.total, now.missing.mapNotNull { id -> habit.team?.nameOf(id) })
+                }
+            },
             blurred = privateMode && habit.privateBlur
         )
     }
@@ -232,8 +243,13 @@ data class HabitCardState(
     val streakDoneToday: Boolean = false,
     val isShared: Boolean = false,
     /** The name is blurred: private mode is on and the habit is marked (see #241). */
-    val blurred: Boolean = false
+    val blurred: Boolean = false,
+    /** Joint habit that the user has done in the running unit while others have not (see #444). */
+    val together: TogetherState? = null
 )
+
+/** [done] of [total] members of a joint habit did it; [missing] are the names of the others. */
+data class TogetherState(val done: Int, val total: Int, val missing: List<String>)
 
 /**
  * How a day is shown: "zz" stands for every day that is passed over without affecting the streak.

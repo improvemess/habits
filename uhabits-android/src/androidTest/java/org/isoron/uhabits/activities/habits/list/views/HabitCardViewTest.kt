@@ -32,6 +32,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
+import org.isoron.uhabits.core.ui.screens.habits.list.TogetherState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +102,16 @@ class HabitCardViewTest : BaseViewTest() {
         for (i in before.indices) {
             assertThat(view.checkmarkPanel.buttons[i], sameInstance(before[i]))
         }
+    }
+
+    /** A joint habit that only the user has done today (see #444). */
+    @Test
+    fun testRender_together() {
+        val state = buildState(habit1, false)
+        val together = TogetherState(2, 4, listOf("Ben", "Cara"))
+        view.setState(state.copy(record = state.record.copy(streak = 5, together = together), showStreak = true))
+        measureView(view, dpToPixels(400), dpToPixels(60))
+        assertRenders(view, "$PATH/render_together.png")
     }
 
     @Test

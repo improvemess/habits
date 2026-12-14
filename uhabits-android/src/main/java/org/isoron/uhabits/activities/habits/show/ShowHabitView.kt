@@ -41,7 +41,9 @@ import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitPresenter
 import org.isoron.uhabits.core.ui.screens.habits.show.ShowHabitState
 import org.isoron.uhabits.databinding.ShowHabitBinding
 import org.isoron.uhabits.sharing.RecordedRow
+import org.isoron.uhabits.sharing.TogetherCard
 import org.isoron.uhabits.utils.InterfaceUtils
+import org.isoron.uhabits.utils.StyledResources
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyToolbarInsets
 import org.isoron.uhabits.utils.setupToolbar
@@ -63,6 +65,57 @@ class ShowHabitView(context: Context) : FrameLayout(context) {
         binding.sharingIcon.text = FontAwesome.SHARE
         binding.sharingIcon.typeface = InterfaceUtils.getFontAwesome(context)
         binding.sharingRow.setOnClickListener { onClick() }
+    }
+
+    /**
+     * The card "Together with ..." of a joint habit (#444); hidden without [card]. It takes the
+     * place of the sharing row and leads to the same screen.
+     */
+    fun setTogether(card: TogetherCard?, color: Int, onClick: () -> Unit) {
+        binding.togetherCard.visibility = if (card == null) GONE else VISIBLE
+        if (card == null) return
+        binding.sharingRow.visibility = GONE
+        binding.togetherCard.setOnClickListener { onClick() }
+        binding.togetherTitle.text = card.title
+        binding.togetherTitle.setTextColor(color)
+        binding.togetherPeriod.text = card.period
+        binding.togetherWarning.text = card.warning
+        binding.togetherWarning.visibility = if (card.warning == null) GONE else VISIBLE
+        binding.togetherList.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val muted = StyledResources(context).getColor(R.attr.contrast60)
+        for (member in card.rows) {
+            val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            line.addView(
+                TextView(context).apply {
+                    text = member.name
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                },
+                LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            )
+            line.addView(
+                TextView(context).apply {
+                    text = member.state
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                }
+            )
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, (8 * dp).toInt(), 0, 0)
+                isFocusable = true
+            }
+            row.addView(line, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            if (member.details.isNotEmpty()) {
+                row.addView(
+                    TextView(context).apply {
+                        text = member.details
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTextColor(muted)
+                    }
+                )
+            }
+            binding.togetherList.addView(row)
+        }
     }
 
     /** The card "Recorded by friends" (#373); hidden without [rows]. */
