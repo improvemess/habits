@@ -32,9 +32,27 @@ data class HabitTimer(
     val startMillis: Long,
     val date: LocalDate,
     /** Length of a countdown in milliseconds; 0 for a plain stopwatch (see #416). */
-    val durationMillis: Long = 0
+    val durationMillis: Long = 0,
+    /** When a countdown was paused, in epoch millis; 0 while it runs (see #490). */
+    val pausedAtMillis: Long = 0
 ) {
-    fun elapsedMillis(nowMillis: Long): Long = (nowMillis - startMillis).coerceAtLeast(0)
+    val isPaused: Boolean get() = pausedAtMillis > 0
+
+    fun elapsedMillis(nowMillis: Long): Long =
+        ((if (isPaused) pausedAtMillis else nowMillis) - startMillis).coerceAtLeast(0)
+
+    fun paused(nowMillis: Long): HabitTimer = if (isPaused) this else copy(pausedAtMillis = nowMillis)
+
+    /** Continues after a pause: the paused time does not count, so the start moves by its length. */
+    fun resumed(nowMillis: Long): HabitTimer =
+        if (!isPaused) {
+            this
+        } else {
+            copy(startMillis = startMillis + (nowMillis - pausedAtMillis).coerceAtLeast(0), pausedAtMillis = 0)
+        }
+
+    /** A countdown that is [extraMillis] longer, like the +1 min of the Android Clock timer. */
+    fun extended(extraMillis: Long): HabitTimer = copy(durationMillis = durationMillis + extraMillis)
 
     val isCountdown: Boolean get() = durationMillis > 0
 
@@ -65,18 +83,19 @@ data class HabitTimer(
 
         /** Serializes timers for the preferences: `habitId,startMillis,daysSince2000[,durationMillis]` joined by `;`. */
         fun serialize(timers: Collection<HabitTimer>): String =
-            timers.joinToString(";") { "${it.habitId},${it.startMillis},${it.date.daysSince2000},${it.durationMillis}" }
+            timers.joinToString(";") { "${it.habitId},${it.startMillis},${it.date.daysSince2000},${it.durationMillis},${it.pausedAtMillis}" }
 
         /** Reads what [serialize] wrote; entries that cannot be read are skipped. */
         fun deserialize(text: String): List<HabitTimer> =
             text.split(";").mapNotNull {
                 val p = it.split(",")
-                if (p.size != 3 && p.size != 4) return@mapNotNull null
+                if (p.size !in 3..5) return@mapNotNull null
                 HabitTimer(
                     p[0].toLongOrNull() ?: return@mapNotNull null,
                     p[1].toLongOrNull() ?: return@mapNotNull null,
                     LocalDate(p[2].toIntOrNull() ?: return@mapNotNull null),
-                    if (p.size == 4) p[3].toLongOrNull() ?: return@mapNotNull null else 0L
+                    if (p.size >= 4) p[3].toLongOrNull() ?: return@mapNotNull null else 0L,
+                    if (p.size == 5) p[4].toLongOrNull() ?: return@mapNotNull null else 0L
                 )
             }
     }

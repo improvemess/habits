@@ -109,6 +109,13 @@
     <string name="timer_countdown_minutes">Minutes</string>
     <string name="timer_countdown_start">Start</string>
     <string name="timer_finished">Time is up</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_plus_minute">+1 min</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_paused">Paused</string>
+    <string name="timer_dismiss">Dismiss</string>
+    <string name="timer_seconds_hint">Seconds</string>
     <string name="timer_alarm_channel">Timer alarms</string>
     <string name="timer_channel">Timers</string>
     <string name="timer_running">Timer running</string>
