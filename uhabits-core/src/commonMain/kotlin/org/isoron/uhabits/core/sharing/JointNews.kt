@@ -103,7 +103,9 @@ object JointNews {
             } else {
                 val gone = "$LEFT${member.fingerprint}:${since.daysSince2000}"
                 // Only about somebody the user knew as a member
-                if (remember.add(gone) && joined in known && counting && !left.isOlderThan(yesterday)) {
+                // Whom the user removed themselves is no news to them
+                val news = remember.add(gone) && member.state != JointMember.State.REMOVED
+                if (news && joined in known && counting && !left.isOlderThan(yesterday)) {
                     events.add(JointEvent.Left(member.fingerprint))
                 }
             }

@@ -44,6 +44,7 @@ import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
+import org.isoron.uhabits.sharing.JointHabitActivity
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.syncJointNow
@@ -130,6 +131,10 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         // What the members of joint habits did since the last sync.
         val hasJointHabits = appComponent.jointHabitStore.findAll().isNotEmpty()
         if (hasJointHabits) ShareSyncWork.syncJointNow(this)
+        // Removed, or the last one left: ask once how to go on
+        if (hasJointHabits) {
+            appComponent.jointUpdates.exitToAsk()?.let { startActivity(JointHabitActivity.intent(this, it)) }
+        }
 
         if (appComponent.reminderScheduler.hasHabitsWithReminders() || hasJointHabits) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {

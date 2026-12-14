@@ -20,6 +20,7 @@ package org.isoron.uhabits.sharing
 
 import android.content.Context
 import android.text.format.DateUtils
+import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.CheatDayHistory
@@ -45,17 +46,16 @@ data class TogetherRow(val name: String, val state: String, val details: String)
 /** Null if [habit] is not joint. */
 fun togetherCard(context: Context, component: HabitsApplicationComponent, habit: Habit): TogetherCard? {
     val uuid = habit.uuid ?: return null
-    val people = component.jointGroups.people(uuid).filter { it.member.leftOn == null }
-    val me = people.firstOrNull { it.isMe } ?: return null
+    val all = component.jointGroups.people(uuid)
+    val me = all.firstOrNull { it.isMe } ?: return null
+    me.member.leftOn?.let { return endedCard(context, component, habit, all, it) }
+    val people = all.filter { it.member.leftOn == null }
     val others = people.filter { !it.isMe }
     val unit = habit.joint?.unit ?: habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
     val missing = others.filter { it.missingFriendship }.map { context.memberName(it) }
+    val exit = component.jointGroups.pendingExit(uuid)
     return TogetherCard(
-        title = if (others.isEmpty()) {
-            context.getString(R.string.joint_title)
-        } else {
-            context.getString(R.string.joint_summary, context.joinNames(others.map { context.memberName(it) }))
-        },
+        title = context.togetherTitle(others),
         period = context.getString(
             when (unit) {
                 StreakUnit.DAYS -> R.string.joint_today
@@ -65,8 +65,48 @@ fun togetherCard(context: Context, component: HabitsApplicationComponent, habit:
             }
         ),
         rows = people.map { togetherRow(context, habit, it, unit) },
-        warning = missing.takeIf { it.isNotEmpty() && me.member.leftOn == null }
-            ?.let { context.getString(R.string.joint_missing_title, context.joinNames(it)) }
+        // Everybody else left: say so where the habit is looked at
+        warning = if (exit != null) {
+            context.getString(R.string.joint_exit_text)
+        } else {
+            missing.takeIf { it.isNotEmpty() }
+                ?.let { context.getString(R.string.joint_missing_title, context.joinNames(it)) }
+        }
+    )
+}
+
+private fun Context.togetherTitle(others: List<JointPerson>): String =
+    if (others.isEmpty()) {
+        getString(R.string.joint_title)
+    } else {
+        getString(R.string.joint_summary, joinNames(others.map { memberName(it) }))
+    }
+
+/** The card of a joint habit the user is out of since [endedOn]: who was in it until then. */
+private fun endedCard(
+    context: Context,
+    component: HabitsApplicationComponent,
+    habit: Habit,
+    people: List<JointPerson>,
+    endedOn: LocalDate
+): TogetherCard {
+    val pending = component.jointGroups.pendingExit(habit.uuid!!) != null
+    val rows = people.map { person ->
+        val since = person.member.countsSince
+        val left = person.member.leftOn
+        val state = when {
+            since == null -> context.getString(R.string.joint_never_counted)
+            left != null && left.isOlderThan(endedOn) -> context.getString(R.string.joint_left_on, context.friendDay(left))
+            else -> context.getString(R.string.joint_until_end)
+        }
+        val details = since?.let { context.getString(R.string.joint_counts_since, context.friendDay(it)) }.orEmpty()
+        TogetherRow(context.memberName(person), state, details)
+    }
+    return TogetherCard(
+        title = context.togetherTitle(people.filter { !it.isMe }),
+        period = context.getString(R.string.joint_ended_on, context.friendDay(endedOn)),
+        rows = rows,
+        warning = if (pending) context.getString(R.string.joint_exit_text) else null
     )
 }
 
@@ -109,7 +149,7 @@ private fun togetherRow(context: Context, habit: Habit, person: JointPerson, uni
     return TogetherRow(context.memberName(person), state, details.joinToString(" · "))
 }
 
-private fun unknownState(person: JointPerson, knownUntil: org.isoron.platform.time.LocalDate?) =
+private fun unknownState(person: JointPerson, knownUntil: LocalDate?) =
     if (!person.isMe && (knownUntil == null || knownUntil.isOlderThan(getToday()))) {
         MemberState.NO_DATA
     } else {

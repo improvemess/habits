@@ -267,6 +267,7 @@ abstract class HabitsApplicationComponent(
         preferences: Preferences,
         sharing: SharingService,
         grants: GrantService,
+        access: ShareAccess,
         inbox: GrantInbox,
         identity: IdentityService,
         logging: Logging,
@@ -282,6 +283,7 @@ abstract class HabitsApplicationComponent(
         preferences,
         sharing,
         grants,
+        access,
         inbox,
         identity::fingerprint,
         logging

@@ -48,6 +48,17 @@ class WidgetUpdater(
     private val preferences: Preferences
 ) : CommandRunner.Listener {
 
+    private companion object {
+        val PROVIDERS = listOf(
+            CheckmarkWidgetProvider::class.java,
+            HistoryWidgetProvider::class.java,
+            ScoreWidgetProvider::class.java,
+            StreakWidgetProvider::class.java,
+            FrequencyWidgetProvider::class.java,
+            TargetWidgetProvider::class.java
+        )
+    }
+
     override fun onCommandFinished(command: Command) {
         if (command is CreateRepetitionCommand) {
             updateWidgets(command.habit.id)
@@ -80,12 +91,7 @@ class WidgetUpdater(
 
     fun updateWidgets(modifiedHabitId: Long?) {
         taskRunner.execute {
-            updateWidgets(modifiedHabitId, CheckmarkWidgetProvider::class.java)
-            updateWidgets(modifiedHabitId, HistoryWidgetProvider::class.java)
-            updateWidgets(modifiedHabitId, ScoreWidgetProvider::class.java)
-            updateWidgets(modifiedHabitId, StreakWidgetProvider::class.java)
-            updateWidgets(modifiedHabitId, FrequencyWidgetProvider::class.java)
-            updateWidgets(modifiedHabitId, TargetWidgetProvider::class.java)
+            PROVIDERS.forEach { updateWidgets(modifiedHabitId, it) }
         }
     }
 
@@ -111,5 +117,19 @@ class WidgetUpdater(
 
     fun updateWidgets() {
         updateWidgets(null)
+    }
+
+    /** Lets the widgets that show the habit [from] show the habit [to] instead, and redraws them. */
+    fun moveWidgets(from: Long, to: Long) {
+        val manager = AppWidgetManager.getInstance(context)
+        for (provider in PROVIDERS) {
+            for (widget in manager.getAppWidgetIds(ComponentName(context, provider))) {
+                val habits = widgetPrefs.getHabitIdsFromWidgetId(widget)
+                if (from in habits) {
+                    widgetPrefs.addWidget(widget, habits.map { if (it == from) to else it }.toLongArray())
+                }
+            }
+        }
+        updateWidgets()
     }
 }

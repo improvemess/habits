@@ -24,6 +24,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.habits.list.views.CheckmarkButtonViewFactory
 import org.isoron.uhabits.activities.habits.list.views.CheckmarkPanelViewFactory
@@ -36,6 +37,7 @@ import org.isoron.uhabits.activities.habits.list.views.RowShape
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.FriendShare
+import org.isoron.uhabits.core.sharing.JointHabit
 import org.isoron.uhabits.core.ui.screens.habits.list.ListHabitsPresenter
 import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
 import org.isoron.uhabits.utils.dim
@@ -109,10 +111,20 @@ class FriendHabitRows(
             if (loaded) null else activity.getString(R.string.friends_loading, sharingHost(share.serverUrl))
         FriendShare.Status.INACTIVE -> activity.getString(R.string.friends_status_inactive)
         FriendShare.Status.ENDED -> activity.getString(R.string.friends_status_ended)
-        FriendShare.Status.REMOVED -> activity.getString(R.string.friends_status_removed)
+        // After leaving, the friend takes the access away: that is not a removal of its own
+        FriendShare.Status.REMOVED -> activity.getString(
+            if (jointHabitEnded(share)) R.string.joint_share_over else R.string.friends_status_removed
+        )
         FriendShare.Status.STALE -> activity.getString(R.string.friends_status_stale)
         // Never listed: it waits under "Waiting for you".
         FriendShare.Status.HELD -> null
+    }
+
+    /** Whether [share] is the habit of a member of a joint habit the user is out of. */
+    private fun jointHabitEnded(share: FriendShare): Boolean {
+        val id = share.metadata?.joint?.id ?: return false
+        val component = (activity.application as HabitsApplication).component
+        return component.jointHabitStore.findByJointId(id)?.state == JointHabit.State.ENDED
     }
 
     /** A status line inside a card. */

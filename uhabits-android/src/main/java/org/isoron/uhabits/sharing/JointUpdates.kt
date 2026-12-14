@@ -29,8 +29,11 @@ import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.EntrySource
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.sharing.IdentityService
+import org.isoron.uhabits.core.sharing.JointEvent
+import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointHabit
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointNews
@@ -53,6 +56,7 @@ class JointUpdates(
     private val habitList: HabitList,
     private val progress: JointProgressService,
     private val identity: IdentityService,
+    private val groups: JointGroups,
     private val notifications: JointNotifications,
     private val widgetUpdater: WidgetUpdater,
     private val taskRunner: TaskRunner
@@ -99,11 +103,47 @@ class JointUpdates(
             val seen = memory.getStringSet(joint.habitUuid, null)
             val news = JointNews.of(habit, store.members(joint.jointId), identity.fingerprint(), seen)
             if (news.seen != seen) memory.edit().putStringSet(joint.habitUuid, news.seen).apply()
-            notifications.show(habit, news.events, ownEntry = joint.habitUuid == ownEntry)
+            val exit = groups.pendingExit(joint.habitUuid)
+            // That the last one left is said once, together with what to do now
+            val events = if (exit == null) news.events else news.events.filter { it !is JointEvent.Left }
+            notifications.show(habit, events, ownEntry = joint.habitUuid == ownEntry)
+            if (exit != null && once("notified:${joint.habitUuid}")) notifications.exit(habit, exit)
             if (JointNews.isWaiting(habit)) waiting = true
         }
         if (HabitsApplication.isTestMode()) return
         if (waiting) ShareSyncWork.scheduleJointWaiting(context) else ShareSyncWork.cancelJointWaiting(context)
+    }
+
+    /**
+     * A joint habit about which the user has to choose and was not asked on the
+     * screen yet, or null. Asking counts as done with this call.
+     */
+    fun exitToAsk(): Habit? = store.findAll()
+        .filter { groups.pendingExit(it.habitUuid) != null }
+        .mapNotNull { habitList.getByUUID(it.habitUuid) }
+        .firstOrNull { !it.isArchived && once("asked:${it.uuid}") }
+
+    /** True the first time for [key]. */
+    private fun once(key: String): Boolean {
+        if (memory.getBoolean(key, false)) return false
+        memory.edit().putBoolean(key, true).apply()
+        return true
+    }
+
+    /**
+     * Leaves the joint habit of [habit], see [JointGroups.leave]; widgets,
+     * reminder and Health Connect move to the personal copy, which is returned.
+     */
+    suspend fun leave(habit: Habit, continueAlone: Boolean): Habit? {
+        val copy = groups.leave(habit.uuid ?: return null, continueAlone)
+        notifications.cancelExit(habit)
+        // Frozen: the card shows it as ended
+        progress.attach()
+        val from = habit.id
+        val to = copy?.id
+        if (from != null && to != null) widgetUpdater.moveWidgets(from, to) else widgetUpdater.updateWidgets()
+        listeners.forEach { it.onJointHabitsUpdated() }
+        return copy
     }
 
     override fun onCommandFinished(command: Command) {

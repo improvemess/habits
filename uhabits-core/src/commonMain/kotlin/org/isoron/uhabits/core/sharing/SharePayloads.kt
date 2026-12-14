@@ -94,6 +94,9 @@ data class SharedHabitMetadata(
 fun interface ShareMetadataSource {
     fun metadataOf(habit: Habit, historyStart: LocalDate): SharedHabitMetadata
 
+    /** Whether no more entries of [habit] are shared, e.g. because the user left its joint habit. */
+    fun isFrozen(habit: Habit): Boolean = false
+
     companion object {
         /** The habit alone. */
         val PLAIN = ShareMetadataSource { habit, historyStart ->
