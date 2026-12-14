@@ -163,6 +163,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Missing German translations** (#417). About 45 strings were still English in the German UI, for example *Categorize* and *Source*: the category texts, the Health Connect screens and dialogs, the data source names, *Search*, *Skip*, the streak flame setting and the stack widget names. No data model change (Export/Import: n/a).
 * **Bottom tabs "List" and "Friends"** (#420). The friends button at the top of the habit list is replaced by a bottom navigation with the tabs "List" and "Friends". The Friends tab shows the badge with the number of requests and offered habits that wait for an answer.
 * **No "About" entry in the main menu** (#422). The three-dot menu of the main screen no longer has *About Loop*; the about screen is deliberately not reachable from anywhere for now and will come back in a different place. Export/Import: n/a.
+* **Readable dialog buttons in both themes** (#424). The *Cancel* and other secondary buttons of dialogs and of the target and cheat-day sheets were dark gray on a dark background in the dark theme. They now use the text color of the theme. Export/Import: n/a.
 
 ## Sharing server
 
