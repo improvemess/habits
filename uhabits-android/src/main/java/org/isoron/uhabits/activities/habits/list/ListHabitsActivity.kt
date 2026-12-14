@@ -54,6 +54,7 @@ import org.isoron.uhabits.utils.restartWithFade
 class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
 
     var pureBlack: Boolean = false
+    private var nightMode: Boolean = false
     lateinit var appComponent: HabitsApplicationComponent
     lateinit var component: HabitsActivityComponent
     lateinit var taskRunner: TaskRunner
@@ -88,6 +89,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         prefs = appComponent.preferences
         prefs.addListener(this)
         pureBlack = prefs.isPureBlackEnabled
+        nightMode = component.themeSwitcher.isNightMode
         midnightTimer = appComponent.midnightTimer
         rootView = component.listHabitsRootView
         screen = component.listHabitsScreen
@@ -151,7 +153,8 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
                 Log.e("ListHabitActivity", "TaskRunner failed", e)
             }
         }
-        if (prefs.theme == THEME_DARK && prefs.isPureBlackEnabled != pureBlack) {
+        val themeChanged = component.themeSwitcher.isNightMode != nightMode
+        if (themeChanged || (prefs.theme == THEME_DARK && prefs.isPureBlackEnabled != pureBlack)) {
             restartWithFade(ListHabitsActivity::class.java)
         }
         parseIntents()

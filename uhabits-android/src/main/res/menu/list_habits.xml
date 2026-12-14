@@ -85,14 +85,6 @@
         </item>
 
         <item
-            android:id="@+id/actionToggleNightMode"
-            android:checkable="true"
-            android:enabled="true"
-            android:orderInCategory="50"
-            android:title="@string/night_mode"
-            app:showAsAction="never"/>
-
-        <item
             android:id="@+id/actionSettings"
             android:orderInCategory="100"
             android:title="@string/action_settings"
