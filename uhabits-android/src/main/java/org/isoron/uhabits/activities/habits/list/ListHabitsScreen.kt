@@ -183,7 +183,8 @@ class ListHabitsScreen(
                 } else {
                     emptySet()
                 },
-                cheatDayHistory = preferences.cheatDayHistory
+                cheatDayHistory = preferences.cheatDayHistory,
+                uncategorizedCollapsed = preferences.isUncategorizedCollapsed
             )
         )
     }

@@ -62,7 +62,9 @@ object ListHabitsPresenter {
         /** UUIDs of habits shared with friends; their cards get a marker. */
         sharedHabits: Set<String> = emptySet(),
         /** Global cheat days level history (see #20). */
-        cheatDayHistory: CheatDayHistory = CheatDayHistory()
+        cheatDayHistory: CheatDayHistory = CheatDayHistory(),
+        /** Collapsed state of the virtual "Uncategorized" category (see #411). */
+        uncategorizedCollapsed: Boolean = false
     ): ListHabitsState {
         val view = allHabits.getFiltered(filter)
         view.primaryOrder = primaryOrder
@@ -82,7 +84,7 @@ object ListHabitsPresenter {
             checkmarkCount = checkmarkCount,
             theme = theme,
             showStreak = showStreak,
-            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory)
+            categories = categoryHeaders(allHabits, checkmarkCount, cheatDayHistory, uncategorizedCollapsed)
         )
     }
 
@@ -92,7 +94,7 @@ object ListHabitsPresenter {
      * habits does not change the state of a category. Every habit is evaluated once, however many
      * categories it is in.
      */
-    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory): List<CategoryHeader> {
+    internal fun categoryHeaders(allHabits: HabitList, days: Int, cheatDayHistory: CheatDayHistory, uncategorizedCollapsed: Boolean = false): List<CategoryHeader> {
         val categories = allHabits.categories.getAll().filter { it.id != null }
         if (categories.isEmpty()) return emptyList()
         val today = getToday()
@@ -101,10 +103,9 @@ object ListHabitsPresenter {
         val habits = allHabits.getFiltered(HabitMatcher()).toList()
         for (habit in habits) {
             val id = habit.id ?: continue
-            if (habit.categories.isEmpty()) continue
             perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
         }
-        return categories.map { category ->
+        val real = categories.map { category ->
             val memberHabits = habits.filter { h -> h.categories.any { it.id == category.id } }
             val members = memberHabits.mapNotNull { perHabit[it.id] }
             val display = category.streakDisplay
@@ -115,6 +116,12 @@ object ListHabitsPresenter {
             }
             CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days), display, score)
         }
+        // The virtual "Uncategorized" category (see #411) only exists next to real ones
+        val looseHabits = habits.filter { it.categories.isEmpty() }
+        if (looseHabits.isEmpty()) return real
+        val loose = looseHabits.mapNotNull { perHabit[it.id] }
+        val uncategorized = CategoryHeader(CategoryHeader.UNCATEGORIZED_ID, "", uncategorizedCollapsed, CategoryProgress.combine(loose, days))
+        return listOf(uncategorized) + real
     }
 
     /**
@@ -338,4 +345,12 @@ data class CategoryHeader(
     val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
     /** The score of the category, 0 to 1; only computed when [streakDisplay] is [StreakDisplay.SCORE]. */
     val score: Double = 0.0
-)
+) {
+    /** The virtual "Uncategorized" header (see #411); its name is localized by the UI. */
+    val isUncategorized: Boolean get() = id == UNCATEGORIZED_ID
+
+    companion object {
+        /** Real category ids start at 1, so 0 can stand for "no category". */
+        const val UNCATEGORIZED_ID = 0L
+    }
+}

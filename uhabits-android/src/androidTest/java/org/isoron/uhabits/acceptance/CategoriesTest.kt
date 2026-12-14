@@ -89,11 +89,29 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
 
         // The "+" at the right edge of the header opens the create flow with the category chosen
+        // (the list also has a "+" for the virtual "Uncategorized" header above it: take the lowest one)
+        val plus = Matchers.allOf(
+            ViewMatchers.withContentDescription(R.string.add_habit_to_category),
+            ViewMatchers.isDisplayed()
+        )
+        fun top(v: android.view.View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
+        fun collect(v: android.view.View, out: MutableList<android.view.View>) {
+            if (plus.matches(v)) out.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i), out)
+        }
         Espresso.onView(
-            Matchers.allOf(
-                ViewMatchers.withContentDescription(R.string.add_habit_to_category),
-                ViewMatchers.isDisplayed()
-            )
+            object : org.hamcrest.TypeSafeMatcher<android.view.View>() {
+                override fun describeTo(description: org.hamcrest.Description) {
+                    description.appendText("lowest add-habit button")
+                }
+
+                override fun matchesSafely(item: android.view.View): Boolean {
+                    if (!plus.matches(item)) return false
+                    val all = mutableListOf<android.view.View>()
+                    collect(item.rootView, all)
+                    return all.maxByOrNull { top(it) } === item
+                }
+            }
         )
             .perform(ViewActions.click())
         chooseYesOrNoHabitToBuild()
