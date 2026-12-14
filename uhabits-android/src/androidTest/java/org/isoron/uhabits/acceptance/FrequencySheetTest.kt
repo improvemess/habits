@@ -151,7 +151,10 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.frequencyLabel))
             .check(ViewAssertions.matches(ViewMatchers.withText("Target")))
         Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText(R.string.every_day)))
+            .check(ViewAssertions.matches(org.hamcrest.Matchers.not(ViewMatchers.withText(R.string.target_choose))))
+        // A yes/no habit starts with a schedule (daily); the sheet offers it
+        openFrequencySheet()
+        exists(R.id.scheduleOptionDaily)
     }
 
     @Test
