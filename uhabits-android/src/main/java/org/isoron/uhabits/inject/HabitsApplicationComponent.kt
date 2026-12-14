@@ -92,6 +92,7 @@ import org.isoron.uhabits.notifications.AndroidNotificationTray
 import org.isoron.uhabits.preferences.SharedPreferencesStorage
 import org.isoron.uhabits.receivers.ReminderController
 import org.isoron.uhabits.sharing.JointNotifications
+import org.isoron.uhabits.sharing.JointUpdates
 import org.isoron.uhabits.sharing.KeystoreIdentityKeyStorage
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
@@ -154,6 +155,7 @@ abstract class HabitsApplicationComponent(
     abstract val jointSync: JointSync
     abstract val jointGroups: JointGroups
     abstract val jointProgress: JointProgressService
+    abstract val jointUpdates: JointUpdates
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
     abstract val writeInbox: WriteInbox

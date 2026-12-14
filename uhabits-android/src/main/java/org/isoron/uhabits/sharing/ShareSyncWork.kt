@@ -32,6 +32,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
 import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.core.sharing.FriendsService
@@ -103,6 +104,34 @@ fun ShareSyncWork.scheduleFriendsWaiting(context: Context) {
 }
 
 /**
+ * Fetches what the members of joint habits did, right away; e.g. when the habit
+ * list opens or after an own entry. Does nothing while such a run is pending.
+ */
+fun ShareSyncWork.syncJointNow(context: Context) {
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        "joint-sync-now",
+        ExistingWorkPolicy.KEEP,
+        OneTimeWorkRequestBuilder<JointSyncWorker>().setConstraints(onlineConstraints()).build()
+    )
+}
+
+/** While the user is done and others are not, looks every 15 minutes, see [JointUpdates.check]. */
+fun ShareSyncWork.scheduleJointWaiting(context: Context) {
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        JOINT_WAITING,
+        ExistingPeriodicWorkPolicy.KEEP,
+        PeriodicWorkRequestBuilder<JointSyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(onlineConstraints())
+            .setInitialDelay(1, TimeUnit.MINUTES)
+            .build()
+    )
+}
+
+fun ShareSyncWork.cancelJointWaiting(context: Context) {
+    WorkManager.getInstance(context).cancelUniqueWork(JOINT_WAITING)
+}
+
+/**
  * To call on app start and resume: fetches the write requests of friends right
  * away and keeps looking every 15 minutes, as long as [needed].
  */
@@ -132,6 +161,7 @@ fun ShareSyncWork.schedulePeriodicWriteInbox(context: Context) {
 
 private const val WRITE_INBOX = "write-inbox"
 private const val FRIENDS_WAITING = "friends-waiting"
+private const val JOINT_WAITING = "joint-waiting"
 private const val KEY_WAITING_RUN = "waiting"
 
 private fun onlineConstraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -165,6 +195,23 @@ class FriendsSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     } catch (e: Exception) {
         Log.e("ShareSyncWork", "Syncing friends' habits failed", e)
         Result.retry()
+    }
+}
+
+/** Only what joint habits need: the followed habits and the connections of the members. */
+class JointSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        // No retry: a pending one would hold back the next; the other syncs ask again.
+        try {
+            val component = HabitsApplication.component
+            component.friendsService.sync()
+            component.connectJointHabits(applicationContext)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("ShareSyncWork", "Syncing joint habits failed", e)
+        }
+        return Result.success()
     }
 }
 

@@ -25,51 +25,132 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.StreakUnit
+import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.FriendPinStore
+import org.isoron.uhabits.core.sharing.JointEvent
+import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointSettingsChange
+import org.isoron.uhabits.inject.AppContext
+import org.isoron.uhabits.intents.PendingIntentFactory
 
 /** What happens in joint habits, see `docs/design/friends/JOINT_HABITS.md`. */
-object JointNotifications {
-    private const val CHANNEL_ID = "JOINT_HABITS"
-    private const val SETTINGS_NOTIFICATION_ID = 3_000_003
+@Inject
+class JointNotifications(
+    @AppContext private val context: Context,
+    private val preferences: Preferences,
+    private val groups: JointGroups,
+    private val pendingIntents: PendingIntentFactory
+) {
+    /** Tells [events] of [habit]; after an [ownEntry] not that it completed the habit or who is missing. */
+    fun show(habit: Habit, events: List<JointEvent>, ownEntry: Boolean) {
+        val uuid = habit.uuid ?: return
+        val name = habit.shownName(preferences.isPrivateMode)
+        for (event in events) {
+            when (event) {
+                is JointEvent.UnitEvent -> {
+                    if (ownEntry) continue
+                    val done = event is JointEvent.EveryoneDone
+                    val enabled = if (done) {
+                        preferences.isJointDoneNotificationEnabled
+                    } else {
+                        preferences.isJointMissingNotificationEnabled
+                    }
+                    if (!enabled) continue
+                    val title = if (done) R.string.joint_done_title else R.string.joint_missing_you_title
+                    val text = if (done) R.string.joint_done_text else R.string.joint_missing_you_text
+                    context.post(
+                        "$uuid:${event.date.daysSince2000}",
+                        UNIT_NOTIFICATION_ID,
+                        context.getString(title, name),
+                        context.getString(text, context.getString(periodOf(event))),
+                        pendingIntents.showHabit(habit)
+                    )
+                }
+                is JointEvent.Joined -> member(habit, event.member, R.string.joint_joined_title, R.string.joint_joined_text)
+                is JointEvent.Left -> member(habit, event.member, R.string.joint_left_title, R.string.joint_left_text)
+            }
+        }
+    }
 
-    /** A member changed the settings of a joint habit: say who; opens the habit's members. */
-    fun settingsChanged(context: Context, pins: FriendPinStore, habits: HabitList, change: JointSettingsChange) {
-        val habit = habits.getByUUID(change.habitUuid) ?: return
-        val name = pins.all().firstOrNull { it.fingerprint == change.by }?.let { context.friendName(it) }
-            ?: context.getString(R.string.joint_unknown_person)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.joint_notification_channel),
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
+    private fun member(habit: Habit, fingerprint: String, title: Int, text: Int) {
+        val uuid = habit.uuid ?: return
+        val person = groups.people(uuid).firstOrNull { it.member.fingerprint == fingerprint } ?: return
+        context.post(
+            "$uuid:$fingerprint",
+            MEMBER_NOTIFICATION_ID,
+            context.getString(title, context.memberName(person), habit.shownName(preferences.isPrivateMode)),
+            context.getString(text),
+            context.openMembers(habit)
         )
-        val open = PendingIntent.getActivity(
-            context,
+    }
+
+    private fun periodOf(event: JointEvent.UnitEvent): Int = when (event.unit) {
+        StreakUnit.DAYS -> if (event.past) R.string.joint_yesterday else R.string.joint_today
+        StreakUnit.WEEKS -> if (event.past) R.string.joint_last_week else R.string.joint_this_week
+        StreakUnit.MONTHS -> if (event.past) R.string.joint_last_month else R.string.joint_this_month
+        StreakUnit.YEARS -> if (event.past) R.string.joint_last_year else R.string.joint_this_year
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "JOINT_HABITS"
+        private const val SETTINGS_NOTIFICATION_ID = 3_000_003
+        private const val UNIT_NOTIFICATION_ID = 3_000_004
+        private const val MEMBER_NOTIFICATION_ID = 3_000_005
+
+        /** A member changed the settings of a joint habit: say who; opens the habit's members. */
+        fun settingsChanged(context: Context, pins: FriendPinStore, habits: HabitList, change: JointSettingsChange) {
+            val habit = habits.getByUUID(change.habitUuid) ?: return
+            val name = pins.all().firstOrNull { it.fingerprint == change.by }?.let { context.friendName(it) }
+                ?: context.getString(R.string.joint_unknown_person)
+            context.post(
+                change.habitUuid,
+                SETTINGS_NOTIFICATION_ID,
+                context.getString(R.string.joint_settings_changed_title, name, habit.name),
+                context.getString(
+                    if (change.replacedOwnChange) {
+                        R.string.joint_settings_replaced_text
+                    } else {
+                        R.string.joint_settings_changed_text
+                    }
+                ),
+                context.openMembers(habit)
+            )
+        }
+
+        private fun Context.openMembers(habit: Habit): PendingIntent = PendingIntent.getActivity(
+            this,
             0,
-            JointHabitActivity.intent(context, habit).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            JointHabitActivity.intent(this, habit).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val title = context.getString(R.string.joint_settings_changed_title, name, habit.name)
-        val text = context.getString(
-            if (change.replacedOwnChange) R.string.joint_settings_replaced_text else R.string.joint_settings_changed_text
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        try {
-            NotificationManagerCompat.from(context).notify(change.habitUuid, SETTINGS_NOTIFICATION_ID, notification)
-        } catch (e: SecurityException) {
-            // Notifications are not allowed; the new settings are shown in the habit.
+
+        private fun Context.post(tag: String, id: Int, title: String, text: String, open: PendingIntent) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.joint_notification_channel),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+            )
+            val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            try {
+                NotificationManagerCompat.from(this).notify(tag, id, notification)
+            } catch (e: SecurityException) {
+                // Notifications are not allowed; the habit shows it.
+            }
         }
     }
 }

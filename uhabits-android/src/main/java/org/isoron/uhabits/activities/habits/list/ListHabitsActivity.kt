@@ -46,6 +46,7 @@ import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
+import org.isoron.uhabits.sharing.syncJointNow
 import org.isoron.uhabits.sharing.updateWriteInbox
 import org.isoron.uhabits.utils.applyRootViewInsets
 import org.isoron.uhabits.utils.dismissCurrentDialog
@@ -126,7 +127,11 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
         ShareSyncWork.updateWriteInbox(this, appComponent.writeInbox.isNeeded())
         if (appComponent.writeSender.hasPending()) ShareSyncWork.scheduleFriendsSync(this)
 
-        if (appComponent.reminderScheduler.hasHabitsWithReminders()) {
+        // What the members of joint habits did since the last sync.
+        val hasJointHabits = appComponent.jointHabitStore.findAll().isNotEmpty()
+        if (hasJointHabits) ShareSyncWork.syncJointNow(this)
+
+        if (appComponent.reminderScheduler.hasHabitsWithReminders() || hasJointHabits) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 scheduleReminders()
             } else {

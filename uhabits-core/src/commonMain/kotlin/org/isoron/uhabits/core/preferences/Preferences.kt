@@ -279,6 +279,20 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_shared_icon", enabled)
         }
 
+    /** Notification once everyone did a joint habit (#445). On by default. */
+    open var isJointDoneNotificationEnabled: Boolean
+        get() = storage.getBoolean("pref_joint_done_notification", true)
+        set(enabled) {
+            storage.putBoolean("pref_joint_done_notification", enabled)
+        }
+
+    /** Notification when only the user is missing in a joint habit (#445). Off by default. */
+    open var isJointMissingNotificationEnabled: Boolean
+        get() = storage.getBoolean("pref_joint_missing_notification", false)
+        set(enabled) {
+            storage.putBoolean("pref_joint_missing_notification", enabled)
+        }
+
     /** Private mode: the names of habits marked "blur in private mode" are hidden (see #241). */
     open var isPrivateMode: Boolean
         get() = storage.getBoolean("pref_private_mode", false)

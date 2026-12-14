@@ -88,6 +88,7 @@ import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.inject.ActivityScope
 import org.isoron.uhabits.intents.IntentFactory
 import org.isoron.uhabits.sharing.FriendsStatus
+import org.isoron.uhabits.sharing.JointUpdates
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
 import org.isoron.uhabits.tasks.ExportDBTaskFactory
@@ -130,8 +131,10 @@ class ListHabitsScreen(
     private val preferences: Preferences,
     private val rootView: Lazy<ListHabitsRootView>,
     private val shareStore: ShareStore,
-    private val jointProgress: JointProgressService
+    private val jointProgress: JointProgressService,
+    private val jointUpdates: JointUpdates
 ) : CommandRunner.Listener,
+    JointUpdates.Listener,
     MidnightTimer.MidnightListener,
     ListHabitsBehavior.Screen,
     ListHabitsMenuBehavior.Screen,
@@ -154,6 +157,7 @@ class ListHabitsScreen(
     fun onAttached() {
         commandRunner.addListener(this)
         midnightTimer.addListener(this)
+        jointUpdates.addListener(this)
         rootView.value.onLoadedDaysChanged = { refresh() }
         rootView.value.tbar.setOnClickListener { listSwitcher.show() }
         onListChanged()
@@ -165,7 +169,10 @@ class ListHabitsScreen(
         cheatDayNotice = null
         commandRunner.removeListener(this)
         midnightTimer.removeListener(this)
+        jointUpdates.removeListener(this)
     }
+
+    override fun onJointHabitsUpdated() = refresh()
 
     override fun refresh() {
         jointProgress.attach()
