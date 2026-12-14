@@ -272,9 +272,11 @@ class HeaderView(
             // clipped to the columns area and fade with the part of them that is still visible.
             val fraction = scrollFraction
             val shift = fraction * width
-            val right = canvas.width.toFloat() - dim(R.dimen.listSideMargin)
+            // Same whole-pixel geometry as the rows (side padding, panel width, divider width), so the
+            // edge below sits exactly above the lines of the rows.
+            val right = (canvas.width - dim(R.dimen.listSideMargin).toInt()).toFloat()
             val rtl = isRTL()
-            val clipLeft = right - count * width
+            val clipLeft = right - (count * width).toInt()
             canvas.save()
             if (rtl) {
                 canvas.clipRect(canvas.width - right, 0f, canvas.width - clipLeft, height)
@@ -321,7 +323,7 @@ class HeaderView(
             canvas.restore()
 
             // Clear edge between the name area and the day columns, same as in the rows.
-            val edgeWidth = dp(2.0f)
+            val edgeWidth = dp(2.0f).toInt().toFloat()
             if (rtl) {
                 canvas.drawRect(canvas.width - clipLeft, 0f, canvas.width - clipLeft + edgeWidth, height, edgePaint)
             } else {
