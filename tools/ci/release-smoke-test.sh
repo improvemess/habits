@@ -137,7 +137,7 @@ create_habit() {
         step "Name" "$PACKAGE:id/nameInput" &&
         $ADB shell input text "$name" || return 1
     if [ -n "$target" ]; then
-        # The target field is below the fold (unit type, source, unit and step size come first).
+        # The target field is below the fold (source, unit type and unit come first).
         # Close the keyboard first: with it open, only a thin strip of the fields is left (less
         # still when the save button does not give way in time), and a swipe can land on the save
         # button or fling past the field. Slow drags do not fling; scroll back up if it was passed.
