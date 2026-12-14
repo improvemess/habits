@@ -336,7 +336,7 @@
     <string name="duration_set">Set duration</string>
     <string name="step_size">Step size</string>
     <string name="track_progression">Track progression</string>
-    <string name="track_progression_hint">For values like body weight: proposes the last value</string>
+    <string name="track_progression_hint">Suggests the last entered value to map a progression (e.g. body weight)</string>
     <string name="private_blur">Blur in private mode</string>
     <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
     <string name="step_size_example">e.g. 200</string>
