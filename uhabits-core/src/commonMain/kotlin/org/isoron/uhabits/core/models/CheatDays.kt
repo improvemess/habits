@@ -453,7 +453,9 @@ object CheatDayEvaluator {
                 day = day.plus(1)
             }
             val done = if (matchesGoal) performed >= goal else missed == 0 && completed > 0
-            val over = !end.isNewerThan(today)
+            // A calendar period is still running on its last day; rolling blocks end today by design
+            val calendar = EntryList.isCalendarPeriod(habit.effectiveFrequency, habit.calendarPeriod)
+            val over = if (calendar) end.isOlderThan(today) else !end.isNewerThan(today)
             if (done) {
                 result.add(UnitOutcome(last, true, true, unitStart))
             } else if (over && (completed + missed) > 0) {
