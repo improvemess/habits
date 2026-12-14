@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
 import org.isoron.uhabits.core.commands.MoveCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
+import org.isoron.uhabits.core.commands.ReorderCategoriesCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
 import org.isoron.uhabits.core.commands.ToggleCategoryCollapsedCommand
@@ -187,6 +188,9 @@ open class ListHabitsBehavior(
                 }
                 CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
                 CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
+                CategoryAction.REORDER -> screen.showReorderCategories(all.map { it.name }) { names ->
+                    commandRunner.run(ReorderCategoriesCommand(habitList, names.mapNotNull { habitList.categories.getByName(it) }))
+                }
                 CategoryAction.STREAK_DISPLAY -> screen.showCategoryStreakDisplayDialog(existing.name, existing.streakDisplay) { display ->
                     commandRunner.run(ChangeCategoryStreakDisplayCommand(habitList, existing, display))
                 }
@@ -278,6 +282,8 @@ open class ListHabitsBehavior(
         /** Lets the user choose what the header of a category shows (see #414). */
         fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit)
 
+        /** A list of all category names to reorder by dragging; [onConfirmed] gets them in the new order (see #412). */
+        fun showReorderCategories(names: List<String>, onConfirmed: (List<String>) -> Unit)
         fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
@@ -314,4 +320,4 @@ open class ListHabitsBehavior(
 }
 
 /** What the long-press menu of a category header offers (see #198). */
-enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN, STREAK_DISPLAY }
+enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN, REORDER, STREAK_DISPLAY }

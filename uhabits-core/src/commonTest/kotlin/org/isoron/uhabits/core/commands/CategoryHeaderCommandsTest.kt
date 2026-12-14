@@ -36,6 +36,22 @@ class CategoryHeaderCommandsTest : BaseUnitTest() {
     }
 
     @Test
+    fun testReorderCategoriesAppliesTheDraggedOrder() {
+        val a = habitList.categories.getOrCreate("A")!!
+        val b = habitList.categories.getOrCreate("B")!!
+        val c = habitList.categories.getOrCreate("C")!!
+        val d = habitList.categories.getOrCreate("D")!!
+
+        ReorderCategoriesCommand(habitList, listOf(c, a, d, b)).run()
+        assertEquals(listOf("C", "A", "D", "B"), habitList.categories.getAll().map { it.name })
+        assertEquals(listOf(0, 1, 2, 3), habitList.categories.getAll().map { it.position })
+
+        // categories that are not listed keep their order behind the listed ones
+        ReorderCategoriesCommand(habitList, listOf(b)).run()
+        assertEquals(listOf("B", "C", "A", "D"), habitList.categories.getAll().map { it.name })
+    }
+
+    @Test
     fun testDeleteCategoryKeepsHabits() {
         val habit = fixtures.createEmptyHabit("H", PaletteColor(1), 0, "Sport")
         habitList.add(habit)

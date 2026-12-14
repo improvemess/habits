@@ -165,6 +165,23 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
     }
 
+    /** The drag list itself is exercised by hand; here the dialog opens with the categories and confirms (see #412). */
+    @Test
+    fun shouldOfferTheReorderListInTheLongPressMenu() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+        createHabitInCategory("Read", "Books", create = true)
+
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.reorder_categories)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.reorderCategoriesList))
+            .inRoot(RootMatchers.isDialog())
+            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        Espresso.onView(ViewMatchers.withText(android.R.string.ok)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        verifyDisplaysText("Health")
+        verifyDisplaysText("Books")
+    }
+
     /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
     @Test
     fun shouldRenameAndDeleteACategoryFromTheLongPressMenu() {
