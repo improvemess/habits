@@ -121,13 +121,45 @@ class HabitCardView(
 
     private var currentToggleTaskId = 0
 
+    /**
+     * The habit whose blurred name is shown for a moment (see #475). It only changes this card,
+     * nothing is stored; a tap on the eye icon reveals, so tap and long press of the row keep their meaning.
+     */
+    private var revealedId: Long? = null
+    private val hideRevealRunnable = Runnable { hideReveal() }
+    private lateinit var revealButton: ImageButton
+
+    private fun hideReveal() {
+        removeCallbacks(hideRevealRunnable)
+        if (revealedId == null) return
+        revealedId = null
+        state?.let { setState(it) }
+    }
+
+    private fun reveal() {
+        revealedId = state?.record?.id ?: return
+        removeCallbacks(hideRevealRunnable)
+        postDelayed(hideRevealRunnable, REVEAL_MILLIS)
+        state?.let { setState(it) }
+    }
+
+    override fun onDetachedFromWindow() {
+        hideReveal()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != View.VISIBLE) hideReveal()
+    }
+
     fun setState(newState: HabitCardViewState) {
         state = newState
         val r = newState.record
         val c = getActiveColor(r)
         label.apply {
             // Private mode (see #241): a real blur from Android 12, masked dots before
-            val blurred = r.blurred
+            val blurred = r.blurred && revealedId != r.id
             text = if (blurred && SDK_INT < Build.VERSION_CODES.S) PRIVATE_HABIT_NAME else r.name
             setTextColor(c)
             typeface = Typeface.DEFAULT
@@ -142,6 +174,12 @@ class HabitCardView(
                 )
             }
         }
+        // A card that is bound to another habit starts blurred again
+        if (revealedId != null && revealedId != r.id) {
+            removeCallbacks(hideRevealRunnable)
+            revealedId = null
+        }
+        revealButton.visibility = if (r.blurred && revealedId == null) View.VISIBLE else View.GONE
         sharedIcon.apply {
             setTextColor(c)
             visibility = if (r.isShared) View.VISIBLE else View.GONE
@@ -342,6 +380,18 @@ class HabitCardView(
             setOnClickListener { onAddClick() }
         }
 
+        revealButton = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_reveal_name)
+            setBackgroundResource(R.drawable.category_add_bg)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = context.getString(R.string.reveal_name)
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(dp(40f).toInt(), dp(44f).toInt()).apply {
+                gravity = Gravity.CENTER
+            }
+            setOnClickListener { reveal() }
+        }
+
         sharedIcon = TextView(context).apply {
             text = FontAwesome.SHARE
             typeface = InterfaceUtils.getFontAwesome(context)
@@ -413,6 +463,7 @@ class HabitCardView(
             addView(arrow)
             addView(nameColumn)
             addView(addButton)
+            addView(revealButton)
             addView(sharedIcon)
             addView(columnsDivider)
             addView(checkmarkPanel)
@@ -512,6 +563,9 @@ class HabitCardView(
     }
 
     companion object {
+        /** How long a revealed name stays readable (see #475). */
+        const val REVEAL_MILLIS = 10_000L
+
         fun (() -> Unit).delay(delayInMillis: Long) {
             Handler(Looper.getMainLooper()).postDelayed(this, delayInMillis)
         }
