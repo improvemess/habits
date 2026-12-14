@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.activities.habits.list.views
 
+import android.content.Context
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.tatarka.inject.annotations.Inject
@@ -199,7 +200,7 @@ class HabitCardListAdapter(
                 habits.filter { header.id in it.categoryIds }
             }
             if (members.isEmpty()) return@forEach
-            val title = if (header.isUncategorized) uncategorizedTitle() else header.name
+            val title = if (header.isUncategorized) "" else header.name
             built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed || categoryMoveMode, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized))
             if (!header.collapsed && !categoryMoveMode) {
                 members.forEach { built.add(Row.Habit(it, header.id)) }
@@ -208,8 +209,8 @@ class HabitCardListAdapter(
         return built
     }
 
-    private fun uncategorizedTitle(): String =
-        listView?.context?.getString(R.string.uncategorized) ?: "Uncategorized"
+    /** The name of the virtual category is never stored: it is looked up in the app language when the row is shown. */
+    private fun uncategorizedTitle(context: Context): String = context.getString(R.string.uncategorized)
 
     /** Whether the row is the header of the virtual "Uncategorized" category (see #411). */
     fun isUncategorizedAt(position: Int): Boolean =
@@ -344,7 +345,7 @@ class HabitCardListAdapter(
                 val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE, row.streakDisplay, row.score)
                 listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.history.copy(name = row.title), categoryMoveMode && row.title == movingCategory, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
+                    HabitCardViewState(row.history.copy(name = if (row.uncategorized) uncategorizedTitle((holder as HabitCardViewHolder).itemView.context) else row.title), categoryMoveMode && !row.uncategorized && row.title == movingCategory, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
                 )
             }
         }
