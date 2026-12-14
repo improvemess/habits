@@ -24,6 +24,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Joint habits: done only if every member did it (see #440). */
@@ -59,7 +60,7 @@ class JointEvaluatorTest : BaseUnitTest() {
     }
 
     private fun member(id: String, habit: Habit?, since: Int = 21, left: Int? = null, dormant: Int? = null) =
-        JointMember(id, habit, day(since), left?.let { day(it) }, dormant?.let { day(it) })
+        JointMember(id, habit, day(since), left?.let { day(it) }, listOfNotNull(dormant?.let { Dormancy(day(it)) }))
 
     private fun evaluate(vararg members: JointMember, unit: StreakUnit = StreakUnit.DAYS, today: Int = 25) =
         JointEvaluator.evaluate(members.toList(), unit, day(today), DayOfWeek.MONDAY)
@@ -155,6 +156,33 @@ class JointEvaluatorTest : BaseUnitTest() {
             assertEquals(listOf("a", "b"), result.on(21).done)
             assertEquals(listOf("a"), result.on(22).done)
             assertEquals(5, result.count)
+        }
+    }
+
+    @Test
+    fun comingBackFromDormancyDoesNotRewriteThePast() {
+        val b = member("b", habit("x..xx")).copy(dormant = listOf(Dormancy(day(22), day(24))))
+        val result = evaluate(member("a", habit("xxxxx")), b)
+        assertEquals(listOf("a", "b"), result.on(21).done)
+        assertEquals(listOf("a"), result.on(23).done)
+        assertEquals(listOf("a", "b"), result.on(24).done)
+        assertEquals(5, result.count)
+    }
+
+    @Test
+    fun aDormancyEndedOnTheDayItStartedChangesNothing() {
+        assertTrue(member("b", null).copy(dormant = listOf(Dormancy(day(22), day(22)))).countsIn(day(21), day(27)))
+        assertFalse(member("b", null).copy(dormant = listOf(Dormancy(day(22), day(23)))).countsIn(day(21), day(27)))
+    }
+
+    @Test
+    fun theNewestChangeOfADormancyWins() {
+        val started = Dormancy(day(22), changedAt = 1, changedBy = "a")
+        val ended = Dormancy(day(22), day(24), changedAt = 2, changedBy = "b")
+        val again = Dormancy(day(22), changedAt = 3, changedBy = "a")
+        for (order in listOf(listOf(started, ended, again), listOf(again, started, ended), listOf(ended, again, started))) {
+            val merged = order.fold(emptyList<Dormancy>()) { all, next -> Dormancy.merge(all, listOf(next)) }
+            assertEquals(listOf(again), merged)
         }
     }
 

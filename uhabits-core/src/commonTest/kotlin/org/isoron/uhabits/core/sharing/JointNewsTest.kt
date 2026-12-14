@@ -23,6 +23,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.CustomCheatDays
+import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
@@ -151,6 +152,23 @@ class JointNewsTest : BaseUnitTest() {
         val left = news(habit, joined.seen, members)
         assertEquals(listOf<JointEvent>(JointEvent.Left("cleo")), left.events)
         assertEquals(emptyList(), news(habit, left.seen, members).events)
+    }
+
+    @Test
+    fun beingSetDormantAndBackByOthersIsTold() {
+        val habit = habit(mine = emptyList(), other = emptyList())
+        val seen = news(habit).seen
+        fun with(span: Dormancy) = listOf(member("me").copy(dormancies = listOf(span)), member("ben"))
+
+        val dormant = news(habit, seen, with(Dormancy(today, changedBy = "ben")))
+        assertEquals(listOf<JointEvent>(JointEvent.Dormant("me", "ben", true)), dormant.events)
+        assertEquals(emptyList(), news(habit, dormant.seen, with(Dormancy(today, changedBy = "ben"))).events)
+
+        val back = news(habit, dormant.seen, with(Dormancy(today, today, changedBy = "ben")))
+        assertEquals(listOf<JointEvent>(JointEvent.Dormant("me", "ben", false)), back.events)
+
+        // What the user did themselves is no news
+        assertEquals(emptyList(), news(habit, seen, with(Dormancy(today, changedBy = "me"))).events)
     }
 
     @Test

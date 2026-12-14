@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.sharing
 
 import org.isoron.platform.time.LocalDate
+import org.isoron.uhabits.core.models.Dormancy
 
 /**
  * The `joint` block of the share metadata of a joint habit (see
@@ -42,7 +43,12 @@ data class JointMetadata(
     val streakUnit: Int,
     /** 1 is Sunday, 7 is Saturday. */
     val firstWeekday: Int,
-    val members: List<JointMetadataMember>
+    val members: List<JointMetadataMember>,
+    /**
+     * Fingerprints of the counting members the publisher is not friends with
+     * any more, so that the others know that the group is incomplete.
+     */
+    val apart: List<String> = emptyList()
 )
 
 /** One membership as published in [JointMetadata]. */
@@ -52,7 +58,7 @@ data class JointMetadataMember(
     /** First day the member counts, null while joining. */
     val since: LocalDate? = null,
     val left: LocalDate? = null,
-    val dormantSince: LocalDate? = null,
+    val dormant: List<Dormancy> = emptyList(),
     /**
      * The name the member chose, so that somebody who is not their friend yet
      * can be told who is missing. Null if the publisher does not know it.
@@ -65,26 +71,28 @@ data class JointMetadataMember(
      *
      * A membership is identified by its first day, which the member's own
      * device sets once. A later first day is a new membership (joined again)
-     * and replaces the older one. For the same membership a set end (left or
-     * dormant) wins, and the earliest one counts.
+     * and replaces the older one. For the same membership a set end wins, and
+     * the earliest one counts. The dormant stretches are combined, see
+     * [Dormancy.merge].
      */
     fun merge(other: JointMetadataMember): JointMetadataMember {
         require(fp == other.fp) { "not the same member" }
         val a = normalized()
         val b = other.normalized()
         val order = compareValues(a.since?.daysSince2000, b.since?.daysSince2000)
-        if (order != 0) return if (order > 0) a else b
+        val dormant = Dormancy.merge(a.dormant, b.dormant)
+        if (order != 0) return (if (order > 0) a else b).copy(dormant = dormant)
         return a.copy(
             server = minOf(a.server, b.server),
             left = earliest(a.left, b.left),
-            dormantSince = earliest(a.dormantSince, b.dormantSince),
+            dormant = dormant,
             name = listOfNotNull(a.name, b.name).minOrNull()
         )
     }
 
     /** A membership that ended while joining counts from its end on, i.e. never. */
     fun normalized(): JointMetadataMember =
-        if (since != null) this else copy(since = earliest(left, dormantSince))
+        if (since != null) this else copy(since = left)
 
     private fun earliest(a: LocalDate?, b: LocalDate?): LocalDate? =
         listOfNotNull(a, b).minByOrNull { it.daysSince2000 }

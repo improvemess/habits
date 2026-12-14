@@ -35,6 +35,7 @@ import org.isoron.uhabits.core.sharing.FriendPinStore
 import org.isoron.uhabits.core.sharing.JointEvent
 import org.isoron.uhabits.core.sharing.JointExit
 import org.isoron.uhabits.core.sharing.JointGroups
+import org.isoron.uhabits.core.sharing.JointRift
 import org.isoron.uhabits.core.sharing.JointSettingsChange
 import org.isoron.uhabits.inject.AppContext
 import org.isoron.uhabits.intents.PendingIntentFactory
@@ -74,8 +75,57 @@ class JointNotifications(
                 }
                 is JointEvent.Joined -> member(habit, event.member, R.string.joint_joined_title, R.string.joint_joined_text)
                 is JointEvent.Left -> member(habit, event.member, R.string.joint_left_title, R.string.joint_left_text)
+                is JointEvent.Dormant -> dormant(habit, event)
             }
         }
+    }
+
+    /** Tells that two members are no friends any more, so that somebody has to leave. */
+    fun rift(habit: Habit, rift: JointRift) {
+        val uuid = habit.uuid ?: return
+        val people = groups.people(uuid)
+        context.post(
+            "$uuid:${rift.first}:${rift.second}",
+            RIFT_NOTIFICATION_ID,
+            context.getString(R.string.joint_incomplete_title, habit.shownName(preferences.isPrivateMode)),
+            context.riftTitle(rift, people),
+            context.openMembers(habit)
+        )
+    }
+
+    private fun dormant(habit: Habit, event: JointEvent.Dormant) {
+        val uuid = habit.uuid ?: return
+        val people = groups.people(uuid)
+        val person = people.firstOrNull { it.member.fingerprint == event.member } ?: return
+        val by = people.firstOrNull { it.member.fingerprint == event.by }?.let { context.memberName(it) }
+            ?: context.getString(R.string.joint_unknown_person)
+        val name = habit.shownName(preferences.isPrivateMode)
+        val member = context.memberName(person)
+        val title = when {
+            person.isMe -> context.getString(
+                if (event.dormant) R.string.joint_you_set_dormant else R.string.joint_you_set_back,
+                by,
+                name
+            )
+            event.by == event.member -> context.getString(
+                if (event.dormant) R.string.joint_is_dormant else R.string.joint_is_back,
+                member,
+                name
+            )
+            else -> context.getString(
+                if (event.dormant) R.string.joint_set_dormant_title else R.string.joint_set_back_title,
+                by,
+                member,
+                name
+            )
+        }
+        context.post(
+            "$uuid:${event.member}",
+            MEMBER_NOTIFICATION_ID,
+            title,
+            context.getString(if (event.dormant) R.string.joint_dormant_note else R.string.joint_back_note),
+            context.openMembers(habit)
+        )
     }
 
     /** Tells that the user has to choose how to go on; opens the habit's members, which ask. */
@@ -122,6 +172,7 @@ class JointNotifications(
         private const val UNIT_NOTIFICATION_ID = 3_000_004
         private const val MEMBER_NOTIFICATION_ID = 3_000_005
         private const val EXIT_NOTIFICATION_ID = 3_000_006
+        private const val RIFT_NOTIFICATION_ID = 3_000_007
 
         /** A member changed the settings of a joint habit: say who; opens the habit's members. */
         fun settingsChanged(context: Context, pins: FriendPinStore, habits: HabitList, change: JointSettingsChange) {

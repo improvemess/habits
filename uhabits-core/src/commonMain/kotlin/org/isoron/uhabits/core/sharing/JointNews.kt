@@ -52,6 +52,9 @@ sealed interface JointEvent {
     data class Joined(val member: String) : JointEvent
 
     data class Left(val member: String) : JointEvent
+
+    /** Somebody else ([by]) set [member] dormant, or with [dormant] false back. */
+    data class Dormant(val member: String, val by: String, val dormant: Boolean) : JointEvent
 }
 
 /** [events] not told yet, and what to remember so that they are not told again. */
@@ -93,6 +96,20 @@ object JointNews {
         val counting = own?.countsSince != null && own.leftOn == null
         for (member in members) {
             val since = member.countsSince ?: continue
+            if (member.leftOn == null) {
+                for (span in member.dormancies) {
+                    val from = "$DORMANT${member.fingerprint}:${span.since.daysSince2000}"
+                    val until = span.until
+                    val key = if (until == null) from else "$from:${until.daysSince2000}"
+                    val date = until ?: span.since
+                    // What the user did themselves is no news to them
+                    if (remember.add(key) && seen != null && counting && span.changedBy != me &&
+                        !date.isOlderThan(yesterday)
+                    ) {
+                        events.add(JointEvent.Dormant(member.fingerprint, span.changedBy, until == null))
+                    }
+                }
+            }
             if (member.fingerprint == me) continue
             val joined = "$MEMBER${member.fingerprint}:${since.daysSince2000}"
             val left = member.leftOn
@@ -143,4 +160,5 @@ object JointNews {
     private const val MISSING = "missing:"
     private const val MEMBER = "member:"
     private const val LEFT = "left:"
+    private const val DORMANT = "dormant:"
 }

@@ -24,6 +24,7 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.models.CustomCheatDays
+import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
@@ -325,7 +326,8 @@ class JointSyncTest : BaseUnitTest() {
         val days = listOf(null, LocalDate(1), LocalDate(2), LocalDate(3))
         val views = days.flatMap { since ->
             days.flatMap { left ->
-                listOf(null, LocalDate(2)).map { JointMetadataMember("a", server, since, left, it) }
+                listOf(emptyList(), listOf(Dormancy(LocalDate(2))), listOf(Dormancy(LocalDate(2), LocalDate(3), 1)))
+                    .map { JointMetadataMember("a", server, since, left, it) }
             }
         }
         for (a in views) {

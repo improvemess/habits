@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -32,6 +33,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import kotlinx.coroutines.runBlocking
 import org.hamcrest.CoreMatchers.not
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
@@ -54,6 +56,7 @@ import org.isoron.uhabits.core.sharing.Redemption
 import org.isoron.uhabits.core.sharing.ShareKey
 import org.isoron.uhabits.core.sharing.SharedHabitMetadata
 import org.isoron.uhabits.sharing.FriendsStatus
+import org.isoron.uhabits.sharing.JointHabitActivity
 import org.isoron.uhabits.sharing.OfferActivity
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
@@ -63,7 +66,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Creating, joining (#443) and leaving (#446) a joint habit. The sharing server cannot be reached. */
+/**
+ * Creating, joining (#443), leaving (#446) and managing the members (#447) of a joint habit. The sharing
+ * server cannot be reached.
+ */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 class JointHabitTest : BaseUserInterfaceTest() {
@@ -170,6 +176,59 @@ class JointHabitTest : BaseUserInterfaceTest() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         onView(withId(R.id.togetherTitle)).check(matches(withText("Together with Alice")))
+    }
+
+    @Test
+    fun shouldSetAMemberDormantAndLeaveByArchiving() {
+        pinAlice()
+        context.startActivity(
+            OfferActivity.intent(context, invitation())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        clickText("Do it together")
+        verifyDisplaysText("Members")
+        val joint = component.jointHabitStore.findAll().single()
+        fun alice() = component.jointHabitStore.members(joint.jointId).single { it.fingerprint == ALICE }
+
+        clickText("Alice")
+        clickText("Set dormant")
+        waitFor { alice().dormantSince }
+        clickText("Alice")
+        clickText("Count again")
+        waitFor { alice().takeIf { it.dormantSince == null } }
+
+        val habit = component.habitList.getByUUID(joint.habitUuid)!!
+        context.startActivity(
+            component.intentFactory.startShowHabitActivity(context, habit.id!!)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        openActionBarOverflowOrOptionsMenu(context)
+        onView(withText(R.string.archive)).perform(click())
+        verifyDisplaysText("Leave and archive?")
+        onView(withText("Just leave")).perform(click())
+
+        waitFor { habit.takeIf { it.isArchived } }
+        assertEquals(JointHabit.State.ENDED, component.jointHabitStore.findByHabit(joint.habitUuid)!!.state)
+    }
+
+    @Test
+    fun shouldRemoveAMemberAsTheCreator() {
+        pinAlice()
+        val habit = component.modelFactory.buildHabit().apply { name = "Walk" }
+        component.habitList.add(habit)
+        runBlocking { component.jointGroups.create(habit, pins.all(), SERVER) }
+        context.startActivity(
+            JointHabitActivity.intent(context, habit)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+
+        clickText("Alice")
+        clickText("Remove from this habit")
+        verifyDisplaysText("Remove Alice?")
+        onView(withText("Remove")).perform(click())
+
+        val joint = component.jointHabitStore.findAll().single()
+        waitFor { component.jointHabitStore.members(joint.jointId).single { it.fingerprint == ALICE }.leftOn }
     }
 
     private fun <T : Any> waitFor(value: () -> T?): T {

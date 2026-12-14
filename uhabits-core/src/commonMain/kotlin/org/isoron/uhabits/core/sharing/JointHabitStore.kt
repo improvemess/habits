@@ -23,6 +23,7 @@ import org.isoron.platform.io.PreparedStatement
 import org.isoron.platform.io.StepResult
 import org.isoron.platform.io.run
 import org.isoron.platform.time.LocalDate
+import org.isoron.uhabits.core.models.Dormancy
 
 /** An own habit that is done together with others. */
 data class JointHabit(
@@ -43,7 +44,9 @@ data class JointHabit(
     /** Fingerprint of the creator. */
     val createdBy: String,
     /** The shared settings of this revision, encoded [JointSettings]; null before they arrived. */
-    val settings: String? = null
+    val settings: String? = null,
+    /** The user deleted the habit; it is removed once the others know that they left. */
+    val deletePending: Boolean = false
 ) {
     enum class State { INVITED, JOINING, ACTIVE, ENDED }
 }
@@ -62,11 +65,14 @@ data class JointMember(
     val countsSince: LocalDate? = null,
     /** Day the member left or was removed. */
     val leftOn: LocalDate? = null,
-    /** First day the member is dormant and does not count, null while not dormant. */
-    val dormantSince: LocalDate? = null,
+    /** The stretches in which the member does not count, oldest first. */
+    val dormancies: List<Dormancy> = emptyList(),
     /** This device has granted the member access to the own share. */
     val granted: Boolean = false
 ) {
+    /** First day of the running stretch in which the member is dormant, null while not dormant. */
+    val dormantSince: LocalDate? get() = dormancies.lastOrNull { it.until == null }?.since
+
     enum class State { INVITED, JOINING, ACTIVE, LEFT, REMOVED }
 }
 
@@ -81,7 +87,8 @@ class JointHabitStore(private val db: Database) {
     fun put(habit: JointHabit) {
         db.run(
             "INSERT OR REPLACE INTO JointHabits(habit, joint_id, own_share_id, state, since, config_rev, " +
-                "config_updated_at, config_by, created_by, settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "config_updated_at, config_by, created_by, settings, delete_pending) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, habit.habitUuid)
             bindText(2, habit.jointId)
@@ -93,6 +100,7 @@ class JointHabitStore(private val db: Database) {
             bindText(8, habit.configBy)
             bindText(9, habit.createdBy)
             bindTextOrNull(10, habit.settings)
+            bindInt(11, if (habit.deletePending) 1 else 0)
         }
     }
 
@@ -108,8 +116,8 @@ class JointHabitStore(private val db: Database) {
     fun putMember(member: JointMember) {
         db.run(
             "INSERT OR REPLACE INTO JointMembers(joint_id, fingerprint, server_url, friendship_id, " +
-                "friend_share_id, state, counts_since, left_on, dormant_since, granted) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "friend_share_id, state, counts_since, left_on, dormant_since, granted, dormancies) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, member.jointId)
             bindText(2, member.fingerprint)
@@ -121,13 +129,14 @@ class JointHabitStore(private val db: Database) {
             bindDateOrNull(8, member.leftOn)
             bindDateOrNull(9, member.dormantSince)
             bindInt(10, if (member.granted) 1 else 0)
+            bindTextOrNull(11, encode(member.dormancies))
         }
     }
 
     fun members(jointId: String): List<JointMember> {
         val stmt = db.prepareStatement(
             "SELECT joint_id, fingerprint, server_url, friendship_id, friend_share_id, state, counts_since, " +
-                "left_on, dormant_since, granted FROM JointMembers WHERE joint_id = ? ORDER BY fingerprint"
+                "left_on, granted, dormancies FROM JointMembers WHERE joint_id = ? ORDER BY fingerprint"
         )
         stmt.bindText(1, jointId)
         val result = mutableListOf<JointMember>()
@@ -142,8 +151,8 @@ class JointHabitStore(private val db: Database) {
                     state = JointMember.State.valueOf(stmt.getText(5)),
                     countsSince = stmt.getLongOrNull(6)?.let { LocalDate.fromUnixTime(it) },
                     leftOn = stmt.getLongOrNull(7)?.let { LocalDate.fromUnixTime(it) },
-                    dormantSince = stmt.getLongOrNull(8)?.let { LocalDate.fromUnixTime(it) },
-                    granted = stmt.getInt(9) != 0
+                    dormancies = decodeDormancies(stmt.getTextOrNull(9)),
+                    granted = stmt.getInt(8) != 0
                 )
             )
         }
@@ -167,7 +176,7 @@ class JointHabitStore(private val db: Database) {
     private fun queryHabits(where: String, bind: PreparedStatement.() -> Unit): List<JointHabit> {
         val stmt = db.prepareStatement(
             "SELECT habit, joint_id, own_share_id, state, since, config_rev, config_updated_at, config_by, " +
-                "created_by, settings FROM JointHabits $where ORDER BY joint_id"
+                "created_by, settings, delete_pending FROM JointHabits $where ORDER BY joint_id"
         )
         stmt.bind()
         val result = mutableListOf<JointHabit>()
@@ -183,12 +192,28 @@ class JointHabitStore(private val db: Database) {
                     configUpdatedAt = stmt.getLong(6),
                     configBy = stmt.getText(7),
                     createdBy = stmt.getText(8),
-                    settings = stmt.getTextOrNull(9)
+                    settings = stmt.getTextOrNull(9),
+                    deletePending = stmt.getInt(10) != 0
                 )
             )
         }
         stmt.finalize()
         return result
+    }
+
+    /** `since,until,changedAt,changedBy` per stretch, separated by `;`; dates as Unix time. */
+    private fun encode(dormancies: List<Dormancy>): String? = dormancies
+        .joinToString(";") { "${it.since.unixTime},${it.until?.unixTime ?: ""},${it.changedAt},${it.changedBy}" }
+        .ifEmpty { null }
+
+    private fun decodeDormancies(encoded: String?): List<Dormancy> = encoded?.split(";").orEmpty().map {
+        val (since, until, changedAt, changedBy) = it.split(",")
+        Dormancy(
+            LocalDate.fromUnixTime(since.toLong()),
+            until.toLongOrNull()?.let(LocalDate::fromUnixTime),
+            changedAt.toLong(),
+            changedBy
+        )
     }
 
     private fun PreparedStatement.bindTextOrNull(index: Int, value: String?) {

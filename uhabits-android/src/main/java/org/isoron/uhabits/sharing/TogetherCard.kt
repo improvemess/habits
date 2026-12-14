@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.models.MemberState
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.sharing.FriendShare
 import org.isoron.uhabits.core.sharing.JointPerson
+import org.isoron.uhabits.core.sharing.JointRift
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 
 /** The card "Together with ..." of a joint habit (see #444). */
@@ -54,6 +55,7 @@ fun togetherCard(context: Context, component: HabitsApplicationComponent, habit:
     val unit = habit.joint?.unit ?: habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
     val missing = others.filter { it.missingFriendship }.map { context.memberName(it) }
     val exit = component.jointGroups.pendingExit(uuid)
+    val rift = component.jointGroups.rifts(uuid).firstOrNull()
     return TogetherCard(
         title = context.togetherTitle(others),
         period = context.getString(
@@ -64,10 +66,12 @@ fun togetherCard(context: Context, component: HabitsApplicationComponent, habit:
                 StreakUnit.YEARS -> R.string.joint_this_year
             }
         ),
-        rows = people.map { togetherRow(context, habit, it, unit) },
+        rows = people.map { togetherRow(context, habit, it, unit, dormant = me.member.dormantSince != null) },
         // Everybody else left: say so where the habit is looked at
         warning = if (exit != null) {
             context.getString(R.string.joint_exit_text)
+        } else if (rift != null) {
+            context.riftTitle(rift, all)
         } else {
             missing.takeIf { it.isNotEmpty() }
                 ?.let { context.getString(R.string.joint_missing_title, context.joinNames(it)) }
@@ -110,7 +114,25 @@ private fun endedCard(
     )
 }
 
-private fun togetherRow(context: Context, habit: Habit, person: JointPerson, unit: StreakUnit): TogetherRow {
+/** "You and Anna are no longer friends". */
+fun Context.riftTitle(rift: JointRift, people: List<JointPerson>): String {
+    val (mine, others) = people.filter { it.member.fingerprint in rift }.partition { it.isMe }
+    val names = others.map { memberName(it) }
+    return if (mine.isEmpty()) {
+        getString(R.string.joint_rift_title, names.getOrElse(0) { "" }, names.getOrElse(1) { "" })
+    } else {
+        getString(R.string.joint_rift_you_title, names.joinToString())
+    }
+}
+
+/** With the user [dormant], there is no joint day for them to tell about. */
+private fun togetherRow(
+    context: Context,
+    habit: Habit,
+    person: JointPerson,
+    unit: StreakUnit,
+    dormant: Boolean
+): TogetherRow {
     val member = person.member
     val joint = habit.joint
     val data = habit.team?.members?.firstOrNull { it.id == member.fingerprint }
@@ -119,7 +141,7 @@ private fun togetherRow(context: Context, habit: Habit, person: JointPerson, uni
         member.dormantSince != null -> context.getString(R.string.joint_dormant)
         !counting -> context.getString(R.string.joint_not_counting)
         // While the user does not count, there is no joint day to tell about
-        data == null -> context.getString(R.string.joint_counts_since, context.friendDay(member.countsSince!!))
+        data == null || dormant -> context.getString(R.string.joint_counts_since, context.friendDay(member.countsSince!!))
         else -> context.getString(
             // Nobody did anything yet in a running week or month: there is no unit to look at
             when (joint?.now?.stateOf(member.fingerprint) ?: unknownState(person, data.knownUntil)) {

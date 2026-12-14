@@ -29,8 +29,10 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   "cheatDays": "...", "dueDays": "...", "weeklyPlan": "...", "streakUnit": 0, "firstWeekday": 1,
   "members": [
     { "fp": "<fingerprint>", "server": "<url>", "since": "2027-01-04",
-      "left": null, "dormantSince": null, "name": "Anna" }
-  ]
+      "left": null, "name": "Anna",
+      "dormant": [ { "since": "2027-02-01", "until": null, "at": 1801000000000, "by": "<fingerprint>" } ] }
+  ],
+  "apart": []
 }
 ```
 
@@ -38,7 +40,11 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   the earliest date counts, joining again is a new entry. The order of syncs does not matter.
   A membership is identified by its `since`, which only the member's own device sets, once; a later
   `since` replaces the older membership. Somebody who leaves or is removed while still joining gets
-  `since` = `left`, so they never counted. `dormantSince` ends a membership like `left` does.
+  `since` = `left`, so they never counted.
+- **Dormant:** `dormant` lists the stretches in which a member does not count, from `since` until the
+  day before `until`. It does not touch the membership, so coming back keeps the past. Stretches are
+  identified by their `since`; of two versions the newest (`at`, `by`) wins.
+- **Apart:** `apart` lists the counting members the publisher is no friend of any more.
 - **Names:** `name` is what the member chose to show to friends (never a label somebody else gave
   them), if the publisher knows it. It is only shown, never stored, and tells an invited person who
   is missing. Everyone who can read the share sees it, also a reader who is not a member.
@@ -104,10 +110,19 @@ in the calendar) and does not add to the streak.
   share ended). The one who left stops sharing once everybody they granted took their access away.
   After 30 days neither waits any longer.
 - **Remove:** only the creator (any member once the creator has left). Every device revokes its own
-  reader for the removed member, as above.
-- **Dormant:** any member may set an inactive member dormant; until then they block the group.
-- **Friendship ends** between two members: the group is marked incomplete and asks who leaves.
-- Archiving or deleting a joint habit leaves the group, after asking.
+  reader for the removed member, as above. The removed member counted until the day before.
+- **Dormant:** any member may set a member who counts dormant and back, also themselves; until then
+  an inactive member blocks the group. Days before the change stay as they were. A dormant member is
+  still a member: "everybody else left" does not count them as gone.
+- **Friendship ends** between two members: the group is marked incomplete and asks who leaves (a
+  banner and one notification). The two can leave, whoever may remove members can remove one of
+  them, or they become friends again. Access is granted again then.
+- **Archive:** leaves the group after asking ("Continue alone" or "Just leave"), then the habit stays
+  archived.
+- **Delete:** leaves the group after asking. The habit is archived at once and deleted when the own
+  share has ended, i.e. once the others know (at the latest after 30 days); deleting it right away
+  would end the share before they learn about the leave. Taking it out of the archive keeps it.
+  *Delete all data* does not wait.
 
 ## Screens
 

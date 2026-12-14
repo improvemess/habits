@@ -25,6 +25,7 @@ import dev.mokkery.verify
 import kotlinx.coroutines.test.runTest
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.sharing.FakeJointHabitExit
 import org.isoron.uhabits.core.tasks.CoroutineTaskRunner
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -48,7 +49,8 @@ class ShowHabitMenuPresenterTest : BaseUnitTest() {
             habitList,
             screen,
             system,
-            taskRunner
+            taskRunner,
+            FakeJointHabitExit()
         )
     }
 

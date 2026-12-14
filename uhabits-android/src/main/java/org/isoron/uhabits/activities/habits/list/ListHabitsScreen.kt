@@ -91,6 +91,7 @@ import org.isoron.uhabits.sharing.FriendsStatus
 import org.isoron.uhabits.sharing.JointUpdates
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceIdStorage
 import org.isoron.uhabits.sharing.SharedPreferencesDeviceTokenStore
+import org.isoron.uhabits.sharing.leaveJointDialog
 import org.isoron.uhabits.tasks.ExportDBTaskFactory
 import org.isoron.uhabits.tasks.ImportDataTask
 import org.isoron.uhabits.tasks.ImportDataTaskFactory
@@ -143,7 +144,7 @@ class ListHabitsScreen(
     val activity = (context as AppCompatActivity)
     private var cheatDayNotice: AlertDialog? = null
     private val listSwitcher by lazy {
-        HabitListSwitcher(activity, allHabits, preferences) { onListChanged() }
+        HabitListSwitcher(activity, allHabits, preferences, jointUpdates) { onListChanged() }
     }
 
     /** Applies the selected list to the filter and the title and reloads the habits. */
@@ -267,6 +268,11 @@ class ListHabitsScreen(
 
     override fun showDeleteConfirmationScreen(callback: OnConfirmedCallback, quantity: Int) {
         ConfirmDeleteDialog(activity, callback, quantity).dismissCurrentAndShow()
+    }
+
+    override fun showLeaveJointDialog(habits: List<Habit>, delete: Boolean, onConfirmed: (continueAlone: Boolean) -> Unit) {
+        leaveJointDialog(activity, habits, jointUpdates::mustLeave, preferences.isPrivateMode, delete, onConfirmed)
+            .dismissCurrentAndShow()
     }
 
     override fun showEditHabitsScreen(selected: List<Habit>) {

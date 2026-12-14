@@ -32,6 +32,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.tasks.ExportCSVTask
 import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
@@ -48,7 +49,8 @@ class ShowHabitMenuPresenter(
     private val habitList: HabitList,
     private val screen: Screen,
     private val system: System,
-    private val taskRunner: TaskRunner
+    private val taskRunner: TaskRunner,
+    private val joint: JointHabitExit
 ) {
 
     fun canArchive(): Boolean {
@@ -64,6 +66,14 @@ class ShowHabitMenuPresenter(
     }
 
     fun onArchiveHabits() {
+        // Archiving a joint habit leaves it
+        if (joint.mustLeave(habit)) {
+            screen.showLeaveJointDialog(habit, false) { continueAlone ->
+                joint.leave(listOf(habit), false, continueAlone)
+                screen.close()
+            }
+            return
+        }
         commandRunner.run(ArchiveHabitsCommand(habitList, listOf(habit)))
         screen.showMessage(Message.HABIT_ARCHIVED)
     }
@@ -108,10 +118,21 @@ class ShowHabitMenuPresenter(
     }
 
     fun onDeleteHabit() {
-        screen.showDeleteConfirmationScreen {
-            commandRunner.run(DeleteHabitsCommand(habitList, listOf(habit)))
-            screen.close()
+        if (joint.mustLeave(habit)) {
+            screen.showLeaveJointDialog(habit, true) { delete() }
+        } else {
+            screen.showDeleteConfirmationScreen { delete() }
         }
+    }
+
+    private fun delete() {
+        // The others have to hear that the user left before the habit goes
+        if (joint.mustLeave(habit) || joint.deletesLater(habit)) {
+            joint.leave(listOf(habit), delete = true, continueAlone = false)
+        } else {
+            commandRunner.run(DeleteHabitsCommand(habitList, listOf(habit)))
+        }
+        screen.close()
     }
 
     fun onUnarchiveHabits() {
@@ -156,6 +177,7 @@ class ShowHabitMenuPresenter(
         fun showMessage(m: Message?)
         fun showSendFileScreen(filename: String)
         fun showDeleteConfirmationScreen(callback: OnConfirmedCallback)
+        fun showLeaveJointDialog(habit: Habit, delete: Boolean, onConfirmed: (continueAlone: Boolean) -> Unit)
         fun showEditPauseEndDialog(
             pause: Pause,
             earliest: LocalDate,

@@ -89,7 +89,7 @@ class JointProgressService(
             name = nameOf(person),
             countsSince = member.countsSince,
             leftOn = member.leftOn,
-            dormantSince = member.dormantSince,
+            dormant = member.dormancies,
             entries = metadata?.let { meta -> friends.entries(share.id).filterKeys { it >= meta.historyStart } },
             pauses = metadata?.pauses.orEmpty().map { Pause(it.start, it.end) },
             syncedAt = syncedAt,

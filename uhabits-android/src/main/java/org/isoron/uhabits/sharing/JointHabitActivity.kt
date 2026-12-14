@@ -36,6 +36,7 @@ import org.isoron.uhabits.core.sharing.JointExit
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointMember
 import org.isoron.uhabits.core.sharing.JointPerson
+import org.isoron.uhabits.core.sharing.JointRift
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.sharing.ui.ButtonKind
 import org.isoron.uhabits.sharing.ui.FriendsScreenActivity
@@ -165,7 +166,25 @@ class JointHabitActivity : FriendsScreenActivity() {
             )
         }
 
-        val missing = people.filter { it.missingFriendship && !over }
+        if (!over && me?.member?.dormantSince != null) {
+            body.add(
+                ui.banner(
+                    Tone.WARN,
+                    getString(R.string.joint_you_dormant_title),
+                    getString(R.string.joint_you_dormant_text),
+                    getString(R.string.joint_count_again)
+                ) { setDormant(me.member.fingerprint, false) }
+            )
+        }
+
+        val rifts = if (over) emptyList() else component.jointGroups.rifts(uuid)
+        for (rift in rifts) body.add(riftBanner(rift, people))
+
+        val mine = me?.member?.fingerprint
+        val missing = people.filter { person ->
+            val inRift = rifts.any { person.member.fingerprint in it && mine != null && mine in it }
+            person.missingFriendship && !over && !inRift
+        }
         if (missing.isNotEmpty()) {
             val names = joinNames(missing.map { memberName(it) })
             body.add(
@@ -236,12 +255,108 @@ class JointHabitActivity : FriendsScreenActivity() {
         } else {
             null
         }
+        val uuid = habit.uuid.orEmpty()
+        val changeable = component.jointGroups.canRemove(uuid, member.fingerprint) ||
+            component.jointGroups.canSetDormant(uuid, member.fingerprint)
         return ui.row(
             name,
             sublabel = status,
             lead = ui.avatar(name, member.fingerprint),
-            tail = again
+            tail = again ?: if (changeable) ui.chevron() else null,
+            onClick = if (changeable) {
+                { memberActions(person) }
+            } else {
+                null
+            }
         )
+    }
+
+    /** Set dormant or back, and remove: what the user may do about a member. */
+    private fun memberActions(person: JointPerson) {
+        val uuid = habit.uuid ?: return
+        val member = person.member
+        val name = memberName(person)
+        val dormant = member.dormantSince != null
+        val children = mutableListOf<View>()
+        lateinit var dialog: com.google.android.material.bottomsheet.BottomSheetDialog
+        if (component.jointGroups.canSetDormant(uuid, member.fingerprint)) {
+            children.add(ui.note(getString(if (dormant) R.string.joint_back_note else R.string.joint_dormant_note)))
+            val label = if (dormant) R.string.joint_count_again else R.string.joint_set_dormant
+            children.add(
+                ui.button(getString(label), ButtonKind.SECONDARY) {
+                    dialog.dismiss()
+                    setDormant(member.fingerprint, !dormant)
+                }
+            )
+        }
+        if (component.jointGroups.canRemove(uuid, member.fingerprint)) {
+            children.add(
+                ui.button(getString(R.string.joint_remove), ButtonKind.TEXT) {
+                    dialog.dismiss()
+                    confirmRemove(person)
+                }
+            )
+        }
+        dialog = sheet(name, *children.toTypedArray())
+    }
+
+    private fun confirmRemove(person: JointPerson) {
+        val uuid = habit.uuid ?: return
+        confirmSheet(
+            getString(R.string.joint_remove_title, memberName(person)),
+            getString(R.string.joint_remove_message),
+            null,
+            getString(R.string.joint_remove_confirm)
+        ) {
+            // Somebody else may have changed the group meanwhile
+            if (component.jointGroups.canRemove(uuid, person.member.fingerprint)) {
+                component.jointGroups.remove(uuid, person.member.fingerprint)
+                changed()
+            }
+        }
+    }
+
+    private fun setDormant(fingerprint: String, dormant: Boolean) {
+        val uuid = habit.uuid ?: return
+        if (!component.jointGroups.canSetDormant(uuid, fingerprint)) return
+        component.jointGroups.setDormant(uuid, fingerprint, dormant)
+        changed()
+    }
+
+    /** Shows a change of the members at once and tells the others. */
+    private fun changed() {
+        component.jointUpdates.onFetched()
+        render()
+        refresh()
+    }
+
+    /** Two members are no friends any more: somebody has to leave. */
+    private fun riftBanner(rift: JointRift, people: List<JointPerson>): View {
+        val uuid = habit.uuid.orEmpty()
+        val both = people.filter { it.member.fingerprint in rift }
+        val options = both.filter { it.isMe || component.jointGroups.canRemove(uuid, it.member.fingerprint) }
+        return ui.banner(
+            Tone.WARN,
+            riftTitle(rift, people),
+            getString(R.string.joint_rift_text),
+            if (options.isEmpty()) null else getString(R.string.joint_rift_action)
+        ) { whoLeaves(options) }
+    }
+
+    private fun whoLeaves(options: List<JointPerson>) {
+        lateinit var dialog: com.google.android.material.bottomsheet.BottomSheetDialog
+        val buttons = options.map { person ->
+            val label = if (person.isMe) {
+                getString(R.string.joint_leave)
+            } else {
+                getString(R.string.joint_remove_name, memberName(person))
+            }
+            ui.button(label, ButtonKind.SECONDARY) {
+                dialog.dismiss()
+                if (person.isMe) choose() else confirmRemove(person)
+            }
+        }
+        dialog = sheet(getString(R.string.joint_rift_action), *buttons.toTypedArray())
     }
 
     /** "Continue alone" (preselected) or "Just leave"; also when the user is out already. */

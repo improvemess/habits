@@ -22,6 +22,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.core.AppScope
@@ -35,6 +38,7 @@ import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.JointEvent
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointHabit
+import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointNews
 import org.isoron.uhabits.core.sharing.JointProgressService
@@ -60,13 +64,15 @@ class JointUpdates(
     private val notifications: JointNotifications,
     private val widgetUpdater: WidgetUpdater,
     private val taskRunner: TaskRunner
-) : CommandRunner.Listener {
+) : CommandRunner.Listener, JointHabitExit {
 
     fun interface Listener {
         /** Called on the main thread. */
         fun onJointHabitsUpdated()
     }
 
+    /** Lives as long as the process, so that a started leave is finished. */
+    private val scope = MainScope()
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val memory = context.getSharedPreferences("joint_news", Context.MODE_PRIVATE)
 
@@ -108,6 +114,9 @@ class JointUpdates(
             val events = if (exit == null) news.events else news.events.filter { it !is JointEvent.Left }
             notifications.show(habit, events, ownEntry = joint.habitUuid == ownEntry)
             if (exit != null && once("notified:${joint.habitUuid}")) notifications.exit(habit, exit)
+            for (rift in groups.rifts(joint.habitUuid)) {
+                if (once("rift:${joint.habitUuid}:${rift.first}:${rift.second}")) notifications.rift(habit, rift)
+            }
             if (JointNews.isWaiting(habit)) waiting = true
         }
         if (HabitsApplication.isTestMode()) return
@@ -144,6 +153,30 @@ class JointUpdates(
         if (from != null && to != null) widgetUpdater.moveWidgets(from, to) else widgetUpdater.updateWidgets()
         listeners.forEach { it.onJointHabitsUpdated() }
         return copy
+    }
+
+    override fun mustLeave(habit: Habit): Boolean = groups.isMember(habit)
+
+    override fun deletesLater(habit: Habit): Boolean = groups.isShared(habit)
+
+    override fun leave(habits: List<Habit>, delete: Boolean, continueAlone: Boolean) {
+        scope.launch {
+            for (habit in habits) {
+                try {
+                    leave(habit, continueAlone)
+                    if (delete) habit.uuid?.let { groups.deleteWhenKnown(it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("JointUpdates", "Leaving a joint habit failed", e)
+                }
+            }
+            // Tells the others, and deletes what they know about
+            if (!HabitsApplication.isTestMode()) {
+                ShareSyncWork.scheduleSync(context)
+                ShareSyncWork.syncJointNow(context)
+            }
+        }
     }
 
     override fun onCommandFinished(command: Command) {
