@@ -1301,9 +1301,22 @@ class EditHabitActivity : AppCompatActivity() {
         binding.headerPill.backgroundTintList = ColorStateList.valueOf(opaque or scheme.soft)
         binding.headerPill.setTextColor(opaque or scheme.ink)
         binding.moreHeader.setTextColor(opaque or scheme.ink)
+        tintSwitch(binding.progressionSwitch, opaque or scheme.main)
+        tintSwitch(binding.privateBlurSwitch, opaque or scheme.main)
         binding.moreHeader.compoundDrawableTintList = ColorStateList.valueOf(opaque or scheme.ink)
         window.statusBarColor = background
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !themeSwitcher.isNightMode
+    }
+
+    /** Checked thumb and track follow the habit color; the unchecked state keeps the theme default (see #495). */
+    private fun tintSwitch(view: androidx.appcompat.widget.SwitchCompat, accent: Int) {
+        val checked = intArrayOf(android.R.attr.state_checked)
+        val unchecked = intArrayOf(-android.R.attr.state_checked)
+        val neutral = themeColor(R.attr.editorMuted)
+        view.thumbTintList = ColorStateList(arrayOf(checked, unchecked), intArrayOf(accent, neutral))
+        val trackOn = (accent and 0x00FFFFFF) or 0x80000000.toInt()
+        val trackOff = (neutral and 0x00FFFFFF) or 0x55000000
+        view.trackTintList = ColorStateList(arrayOf(checked, unchecked), intArrayOf(trackOn, trackOff))
     }
 
     private fun getFormattedValidationError(@StringRes resId: Int): Spanned {
