@@ -165,7 +165,6 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
     }
 
-    /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
     /** The drag list itself is exercised by hand; here the dialog opens with the categories and confirms (see #412). */
     @Test
     fun shouldOfferTheReorderListInTheLongPressMenu() {
@@ -183,6 +182,7 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Books")
     }
 
+    /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
     @Test
     fun shouldRenameAndDeleteACategoryFromTheLongPressMenu() {
         launchApp()
