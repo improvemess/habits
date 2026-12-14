@@ -109,7 +109,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
     override fun onResume() {
         screen.refresh()
         screen.onAttached()
-        menu.updateFriendsButton()
+        rootView.tabs.updateBadge()
         screen.showCheatDayNoticeIfNeeded()
         rootView.postInvalidate()
         midnightTimer.onResume()
