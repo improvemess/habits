@@ -193,6 +193,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Shorter label "Other" for habits without a category** (#502). The virtual header for habits without a category now reads "Other" (German: "Sonstige") instead of "Uncategorized"/"Keine Kategorie", so it is no longer cut off. Only the displayed text changes; nothing is stored or exported.
 * **Fix: readable tooltips in dark mode** (#494). Tooltips (long-press on toolbar icons and buttons) now use a dark frame with white text in both themes instead of white text on a white background in dark mode. Purely visual; Export/Import: n/a.
 * **Fix: switches in the habit editor follow the habit color** (#507, closes #495). The *Track progression* and *Private* switches (thumb and track, when on) use the color of the habit and follow color changes in the editor instead of the default blue. Display only: export and import are not affected.
+* **Cheat days above streak unit in the editor** (#497). In the "More" group of the habit editor, the *Cheat days* row is now shown above *Streak unit*, for both creating and editing. Only the order changes.
 
 ## Sharing server
 
