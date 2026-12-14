@@ -83,6 +83,22 @@ class HabitCardListAdapterTest : BaseAndroidTest() {
         assertThat(adapter.habitAt(5)?.id, equalTo(4L))
     }
 
+    /** Habits without a category get the virtual "Uncategorized" header, which collapses like any other (see #411). */
+    @Test
+    fun testSetState_uncategorizedHeaderCollapses() {
+        val adapter = HabitCardListAdapter(habitList, prefs)
+        val virtual = CategoryHeader(CategoryHeader.UNCATEGORIZED_ID, "", false)
+        val items = listOf(card(1L, 1L), card(2L), card(3L))
+
+        adapter.setState(state(items, listOf(virtual, health)))
+        assertThat(adapter.itemCount, equalTo(5))
+        assertThat(adapter.isUncategorizedAt(0), equalTo(true))
+        assertThat(adapter.isUncategorizedAt(3), equalTo(false))
+
+        adapter.setState(state(items, listOf(virtual.copy(collapsed = true), health)))
+        assertThat(adapter.itemCount, equalTo(3))
+    }
+
     /** A category is one card: header on top, habits below; a collapsed header and habits without a category stand alone (see #280). */
     @Test
     fun testShapeAt_groupsCategoryRowsIntoOneCard() {

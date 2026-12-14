@@ -133,6 +133,10 @@ class HabitCardListAdapter(
             habits.forEach { built.add(Row.Habit(it, null)) }
             return built
         }
+        // Without a virtual header (a state built without one) they stay at the top without a header
+        if (headers.none { it.isUncategorized }) {
+            habits.filter { it.categoryIds.isEmpty() }.forEach { built.add(Row.Habit(it, null)) }
+        }
         headers.forEach { header ->
             val members = if (header.isUncategorized) {
                 habits.filter { it.categoryIds.isEmpty() }
