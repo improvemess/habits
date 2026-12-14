@@ -19,6 +19,7 @@
 
 package org.isoron.uhabits.activities.habits.list.views
 
+import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import org.hamcrest.CoreMatchers.equalTo
@@ -104,5 +105,20 @@ class EntryPanelViewTest : BaseViewTest() {
         view.buttons[2].performClick()
         view.buttons[3].performClick()
         assertThat(dates, equalTo(listOf(day(3), day(5), day(6))))
+    }
+
+    @Test
+    fun testReadOnly_buttonsDoNotReactToTouch() {
+        val dates = mutableListOf<LocalDate>()
+        view.onToggle = { t, _, _ -> dates.add(t) }
+        view.readOnly = true
+        val x = view.buttons[0].let { it.left + it.width / 2f }
+        val y = view.buttons[0].let { it.top + it.height / 2f }
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(0, 50, MotionEvent.ACTION_UP, x, y, 0)
+        val handled = view.dispatchTouchEvent(down)
+        view.dispatchTouchEvent(up)
+        assertThat(handled, equalTo(false))
+        assertThat(dates, equalTo(emptyList()))
     }
 }

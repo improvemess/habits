@@ -115,7 +115,7 @@ class HabitsTest : BaseUserInterfaceTest() {
             .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
-            .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Line break")))
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
@@ -123,7 +123,7 @@ class HabitsTest : BaseUserInterfaceTest() {
 
         // Typing Enter does not insert a line break
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
-            .perform(ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Typed")))
     }
@@ -208,7 +208,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Reading")
         clickText("Choose unit type")
-        clickText("Duration (h:mm)")
+        clickText("Duration")
         Espresso.onView(ViewMatchers.withId(R.id.targetDurationPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         pickDuration(1, 30)
@@ -312,7 +312,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Neither")
         Espresso.pressBack()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
         // Picking a value and resetting goes back to following the list setting (see #305)
         openShowStreakPicker()
         clickText("Neither")
@@ -321,7 +321,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         openShowStreakPicker()
         clickText("Reset")
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
         // The score replaces the streak
         openShowStreakPicker()
         clickText("Score")
@@ -371,6 +371,10 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
         verifyDisplaysText("0 per 7 completed days")
+        // Reset goes back to the global setting, whose name replaces the rule (see #462)
+        openCheatDaysPicker()
+        clickText("Reset")
+        verifyDoesNotDisplayText("0 per 7 completed days")
     }
 
     @Test

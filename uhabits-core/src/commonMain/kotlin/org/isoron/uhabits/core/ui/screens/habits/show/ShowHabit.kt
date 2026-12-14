@@ -104,7 +104,7 @@ class ShowHabitPresenter(
             theme: Theme
         ): ShowHabitState {
             return ShowHabitState(
-                title = habit.name,
+                title = habit.shownName(preferences.isPrivateMode),
                 color = habit.color,
                 // The target card sums values per period, which a time of day cannot do (see #165)
                 isNumerical = habit.isNumerical && !habit.isTimeOfDay,

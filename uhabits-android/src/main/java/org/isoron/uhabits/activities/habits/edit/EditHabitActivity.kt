@@ -56,6 +56,7 @@ import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.DurationPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
+import org.isoron.uhabits.activities.common.dialogs.withNewCategoryRow
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
 import org.isoron.uhabits.core.commands.CommandRunner
@@ -100,6 +101,7 @@ import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.is24HourTimeFormat
 import org.isoron.uhabits.utils.requestFocusWithKeyboard
+import org.isoron.uhabits.utils.tintUnderline
 import org.isoron.uhabits.utils.toFormattedString
 import org.isoron.uhabits.utils.toText
 import kotlin.math.roundToInt
@@ -239,6 +241,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
             binding.progressionSwitch.isChecked = habit.trackProgression
+            binding.privateBlurSwitch.isChecked = habit.privateBlur
             targetText = habit.targetValue.toString()
             targetChosen = true
             if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
@@ -585,6 +588,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
         habit.type = habitType
         habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
+        habit.privateBlur = binding.privateBlurSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) {
             habit.createdOn = getToday()
@@ -764,7 +768,7 @@ class EditHabitActivity : AppCompatActivity() {
         return existing + chosen.filter { name -> existing.none { it.equals(name, ignoreCase = true) } }
     }
 
-    /** Multi-select of the existing categories with "New category" at the end (see #197). */
+    /** Multi-select of the existing categories with a "New category" row below them (see #197, #461). */
     private fun showCategoryPicker(chosen: List<String>) {
         val names = selectableCategories(chosen)
         val picked = chosen.toMutableList()
@@ -783,9 +787,8 @@ class EditHabitActivity : AppCompatActivity() {
                 categoryNames = picked
                 populateCategories()
             }
-            .setNeutralButton(R.string.category_new) { _, _ -> showNewCategoryPrompt(picked) }
             .setNegativeButton(android.R.string.cancel, null)
-            .create()
+            .withNewCategoryRow(names.size) { showNewCategoryPrompt(picked) }
             .dismissCurrentAndShow()
     }
 
@@ -795,6 +798,7 @@ class EditHabitActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_DONE
+            tintUnderline(androidColor)
         }
         val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
         val content = FrameLayout(this).apply {
@@ -870,10 +874,18 @@ class EditHabitActivity : AppCompatActivity() {
      */
     private fun showCheatDaysDialog() {
         val start = cheatDays ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom()
-        CheatDaysSheet(this, start, androidColor) {
+        val reset: (() -> Unit)? = if (cheatDays == null) {
+            null
+        } else {
+            {
+                cheatDays = null
+                populateCheatDays()
+            }
+        }
+        CheatDaysSheet(this, start, androidColor, {
             cheatDays = it
             populateCheatDays()
-        }.show()
+        }, reset).show()
     }
 
     private fun populateStreakUnit() {
@@ -1182,6 +1194,8 @@ class EditHabitActivity : AppCompatActivity() {
         binding.buttonSave.setTextColor(opaque or scheme.onMain)
         binding.headerPill.backgroundTintList = ColorStateList.valueOf(opaque or scheme.soft)
         binding.headerPill.setTextColor(opaque or scheme.ink)
+        binding.moreHeader.setTextColor(opaque or scheme.ink)
+        binding.moreHeader.compoundDrawableTintList = ColorStateList.valueOf(opaque or scheme.ink)
         window.statusBarColor = background
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !themeSwitcher.isNightMode
     }

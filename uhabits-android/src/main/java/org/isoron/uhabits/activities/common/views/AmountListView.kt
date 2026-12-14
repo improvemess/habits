@@ -34,8 +34,9 @@ import org.isoron.uhabits.utils.formatTime
 import java.text.DecimalFormat
 
 /**
- * The logged amounts of a day as rows such as "08:15 · 250 ml", newest first (see #279). Only the first
- * [AmountRows.MAX_VISIBLE] rows show; a link below unfolds the others in place and folds them again.
+ * The logged amounts of a day as rows such as "08:15 · 250 ml", newest first (see #279). Only the latest
+ * row shows ([AmountRows.MAX_VISIBLE], see #457); a "Show more" link below unfolds the others in place and
+ * folds them again.
  */
 class AmountListView @JvmOverloads constructor(
     context: Context,
@@ -57,7 +58,7 @@ class AmountListView @JvmOverloads constructor(
             applyAccent()
         }
 
-    /** Whether the rows beyond the first three are shown. */
+    /** Whether the rows beyond the latest one are shown. */
     var expanded = false
         private set
 

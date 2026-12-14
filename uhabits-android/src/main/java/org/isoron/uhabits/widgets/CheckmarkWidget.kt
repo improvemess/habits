@@ -54,7 +54,7 @@ open class CheckmarkWidget(
             val today = getToday()
             setBackgroundAlpha(preferedBackgroundAlpha)
             activeColor = WidgetTheme().color(habit.color).toInt()
-            name = habit.name
+            name = habit.shownName(prefs.isPrivateMode)
             isNegative = habit.isNegative
             entryValue = habit.computedEntries.get(today).value
             if (habit.isNumerical) {

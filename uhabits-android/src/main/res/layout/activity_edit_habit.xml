@@ -140,6 +140,17 @@
             <LinearLayout style="@style/EditorCard">
 
                 <LinearLayout
+                    android:id="@+id/healthConnectOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/source" />
+                    <TextView
+                        android:id="@+id/healthConnectSourcePicker"
+                        style="@style/EditorValue" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/unitKindOuterBox"
                     style="@style/EditorRow">
                     <TextView
@@ -148,17 +159,6 @@
                         android:text="@string/unit_kind" />
                     <TextView
                         android:id="@+id/unitKindPicker"
-                        style="@style/EditorValue" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/healthConnectOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        style="@style/EditorLabel"
-                        android:text="@string/source" />
-                    <TextView
-                        android:id="@+id/healthConnectSourcePicker"
                         style="@style/EditorValue" />
                 </LinearLayout>
 
@@ -176,22 +176,6 @@
                         android:imeOptions="actionNext"
                         android:inputType="text"
                         android:maxLines="1" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/stepOuterBox"
-                    style="@style/EditorRow">
-                    <TextView
-                        android:id="@+id/stepLabel"
-                        style="@style/EditorLabel"
-                        android:text="@string/step_size" />
-                    <EditText
-                        android:id="@+id/stepInput"
-                        style="@style/EditorInput"
-                        android:hint="@string/step_size_example"
-                        android:inputType="numberDecimal"
-                        android:maxLines="1"
-                        android:text="1" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -294,6 +278,28 @@
                     android:visibility="gone" />
 
                 <LinearLayout
+                    android:id="@+id/stepOuterBox"
+                    style="@style/EditorRow">
+                    <TextView
+                        android:id="@+id/stepLabel"
+                        style="@style/EditorLabel"
+                        android:text="@string/step_size" />
+                    <EditText
+                        android:id="@+id/stepInput"
+                        style="@style/EditorInput"
+                        android:hint="@string/step_size_example"
+                        android:inputType="numberDecimal"
+                        android:maxLines="1"
+                        android:text="1" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/step_size_hint"
+                        android:textColor="?attr/editorMuted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/progressionOuterBox"
                     style="@style/EditorRow"
                     android:orientation="horizontal">
@@ -317,6 +323,30 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/track_progression" />
+                </LinearLayout>
+                <LinearLayout
+                    style="@style/EditorRow"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            style="@style/EditorLabel"
+                            android:text="@string/private_blur" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/private_blur_hint"
+                            android:textColor="?attr/editorMuted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/privateBlurSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/private_blur" />
                 </LinearLayout>
             </LinearLayout>
 

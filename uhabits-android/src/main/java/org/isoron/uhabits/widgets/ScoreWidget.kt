@@ -61,6 +61,6 @@ class ScoreWidget(
 
     override fun buildView() =
         GraphWidgetView(context, ScoreChart(context)).apply {
-            setTitle(habit.name)
+            setTitle(habit.shownName(prefs.isPrivateMode))
         }
 }

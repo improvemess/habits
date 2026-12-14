@@ -105,7 +105,7 @@
     <string name="timer_start">Start timer</string>
     <string name="timer_stop">Stop timer</string>
     <string name="timer_stop_short">Stop</string>
-    <string name="timer_countdown">Countdown…</string>
+    <string name="timer_countdown">Start countdown</string>
     <string name="timer_countdown_minutes">Minutes</string>
     <string name="timer_countdown_start">Start</string>
     <string name="timer_finished">Time is up</string>
@@ -150,8 +150,8 @@
     <string name="amount_row">%1$s · %2$s</string>
     <string name="amounts_show_fewer">Show fewer</string>
     <plurals name="amounts_show_more">
-        <item quantity="one">Show %1$d more</item>
-        <item quantity="other">Show %1$d more</item>
+        <item quantity="one">Show more</item>
+        <item quantity="other">Show more</item>
     </plurals>
     <string name="time_of_day_midnight_hint">Times after midnight count for the new day. To count them for the previous day, turn on &quot;Extend day a few hours past midnight&quot; in the settings (tap here).</string>
     <string name="create_time_of_day_body">The time something happens</string>
@@ -315,9 +315,9 @@
     <string name="unit_kind_choose">Choose unit type</string>
     <string name="target_choose">Choose target</string>
     <string name="unit_kind_own">Own unit</string>
-    <string name="unit_kind_duration">Duration (h:mm)</string>
+    <string name="unit_kind_duration">Duration</string>
     <string name="source">Source</string>
-    <string name="source_manual">Manual</string>
+    <string name="source_manual">Manual input</string>
     <string name="source_health_connect_steps">Health Connect – Steps</string>
     <string name="source_health_connect_sleep_duration">Health Connect – Sleep duration</string>
     <string name="health_connect_permission_rationale_title">Read from Health Connect?</string>
@@ -336,8 +336,11 @@
     <string name="duration_set">Set duration</string>
     <string name="step_size">Step size</string>
     <string name="track_progression">Track progression</string>
-    <string name="track_progression_hint">For values like body weight: proposes the last value</string>
+    <string name="track_progression_hint">Suggests the last entered value to map a progression (e.g. body weight)</string>
+    <string name="private_blur">Blur in private mode</string>
+    <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
     <string name="step_size_example">e.g. 200</string>
+    <string name="step_size_hint">How much each tap on the habit in the list adds to the value, e.g. 250 for a glass of 250 ml</string>
     <string name="counter_now_at">Now at %1$s</string>
     <string name="undo">Undo</string>
     <string name="target_type">Target Type</string>
@@ -451,7 +454,7 @@
     <string name="category_score">Category score: %1$d%%</string>
     <string name="streak_unit">Streak unit</string>
     <string name="show_streak">Show streak</string>
-    <string name="show_streak_default">Follow list setting (%1$s)</string>
+    <string name="show_streak_default">%1$s (Default)</string>
     <string name="show_streak_streak">Streak</string>
     <string name="show_streak_score">Score</string>
     <string name="show_streak_none">Neither</string>
@@ -474,6 +477,7 @@
     <string name="pref_cheat_day_notice_description">Show a dialog when the app is opened after a cheat day was used, listing the habits and the bridged days.</string>
     <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. Strict: none. Balanced: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. Relaxed: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
     <string name="cheat_days_title">Cheat days</string>
+    <string name="cheat_days_reset">Reset</string>
     <string name="cheat_days_per_completed">%1$d per %2$d completed days</string>
     <string name="cheat_days_rule">Cheat days per completed days</string>
     <string name="cheat_days_per">cheat days per</string>
@@ -562,6 +566,8 @@
     <string name="pref_midnight_delay_title">Extend day a few hours past midnight</string>
     <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Also applies to time-of-day habits: a time like 00:30 then counts for the previous day. Requires app restart.</string>
     <string name="pref_streak_flame_title">Show streak flame</string>
+    <string name="pref_private_mode_title">Private mode</string>
+    <string name="pref_private_mode_description">Blurs the name of every habit marked &quot;Blur in private mode&quot; in the habit list, and masks it in widgets, notifications and the title of the habit screen. Checkmarks stay visible.</string>
     <string name="pref_streak_flame_description">Show a flame with the number of days you completed the habit in a row instead of the score circle. Days off allowed by the habit frequency keep the streak alive without adding to the number.</string>
     <string name="share_with_friends">Share with friends</string>
     <string name="share_server">Server: %1$s</string>

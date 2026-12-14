@@ -47,6 +47,16 @@ abstract class ButtonPanelView<T : View>(
 
     var buttons = mutableListOf<T>()
 
+    /**
+     * Derived days (the history row of a category, see #459) cannot be toggled: the panel takes
+     * every touch away from its buttons and, as it is not clickable itself, passes it on to the row.
+     */
+    var readOnly = false
+
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+        return readOnly || super.onInterceptTouchEvent(ev)
+    }
+
     override fun onCheckmarkSequenceChanged() {
         inflateButtons()
     }

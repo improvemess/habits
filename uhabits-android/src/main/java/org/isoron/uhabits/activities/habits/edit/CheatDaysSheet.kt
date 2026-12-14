@@ -34,6 +34,7 @@ import com.google.android.material.button.MaterialButton
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.utils.dismissCurrentAndShow
+import org.isoron.uhabits.utils.tintUnderline
 
 /**
  * The sheet in which the cheat days of a habit are chosen (see #303): "x cheat days per y completed days",
@@ -43,7 +44,9 @@ class CheatDaysSheet(
     private val activity: Activity,
     initial: CustomCheatDays,
     private val accent: Int,
-    private val onResult: (CustomCheatDays) -> Unit
+    private val onResult: (CustomCheatDays) -> Unit,
+    /** Set while the habit has a rule of its own: offers going back to the global setting. */
+    private val onReset: (() -> Unit)? = null
 ) {
     private val dp = activity.resources.displayMetrics.density
     private val dialog = BottomSheetDialog(activity)
@@ -121,6 +124,19 @@ class CheatDaysSheet(
         val buttons = LinearLayout(activity).apply {
             gravity = Gravity.END
             setPadding(px(16), px(8), px(16), px(12))
+            if (onReset != null) {
+                addView(
+                    MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                        id = R.id.cheatDaysReset
+                        setText(R.string.cheat_days_reset)
+                        setTextColor(textColor())
+                        setOnClickListener {
+                            dialog.dismiss()
+                            onReset.invoke()
+                        }
+                    }
+                )
+            }
             addView(cancel)
             addView(apply)
         }
@@ -147,6 +163,7 @@ class CheatDaysSheet(
         gravity = Gravity.CENTER
         minEms = 2
         setSelectAllOnFocus(true)
+        tintUnderline(accent)
     }
 
     private fun label(text: String) = TextView(activity).apply {

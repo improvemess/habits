@@ -55,7 +55,7 @@ class StreakWidget(
 
     override fun buildView(): View {
         return GraphWidgetView(context, StreakChart(context)).apply {
-            setTitle(habit.name)
+            setTitle(habit.shownName(prefs.isPrivateMode))
             layoutParams = LayoutParams(MATCH_PARENT, MATCH_PARENT)
         }
     }

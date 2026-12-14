@@ -67,13 +67,13 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         )
         content.addView(box, params)
         val margin = (8 * density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(box) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            (v.layoutParams as FrameLayout.LayoutParams).setMargins(margin, bars.top + margin, bars.right + margin, margin)
+            (v.layoutParams as FrameLayout.LayoutParams).setMargins(bars.left + margin, margin, bars.right + margin, bars.bottom + margin)
             v.requestLayout()
             insets
         }
@@ -117,7 +117,7 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         val now = System.currentTimeMillis()
         for (i in shown.indices) {
             val label = (box.getChildAt(i) as LinearLayout).getChildAt(0) as TextView
-            label.text = habitList.getById(shown[i].habitId)!!.name + "  " +
+            label.text = habitList.getById(shown[i].habitId)!!.shownName(component.preferences.isPrivateMode) + "  " +
                 HabitTimer.formatElapsed(
                     if (shown[i].isCountdown) shown[i].remainingMillis(now) else shown[i].elapsedMillis(now)
                 )
@@ -138,7 +138,7 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4); gravity = Gravity.END }
+            ).apply { topMargin = dp(4); gravity = Gravity.CENTER_HORIZONTAL }
         }
         val label = TextView(activity).apply {
             setTextColor(Color.WHITE)

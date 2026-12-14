@@ -24,8 +24,8 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="@drawable/checkmark_dialog_bg"
-    android:minWidth="208dp"
-    android:minHeight="128dp"
+    android:minWidth="280dp"
+    android:minHeight="160dp"
     android:orientation="vertical"
     app:divider="@drawable/checkmark_dialog_divider"
     app:showDividers="middle">
@@ -39,51 +39,61 @@
         android:gravity="center"
         android:hint="@string/notes"
         android:inputType="textCapSentences|textMultiLine"
-        android:padding="4dp"
+        android:minHeight="72dp"
+        android:padding="16dp"
         android:text=""
-        android:textSize="@dimen/smallTextSize" />
+        android:textSize="@dimen/regularTextSize" />
 
     <org.isoron.uhabits.activities.common.views.AmountListView
         android:id="@+id/amountsList"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="8dp"
+        android:padding="12dp"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/timerBtn"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:background="@drawable/ripple_transparent"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
-        android:textSize="@dimen/smallTextSize"
+        android:textSize="@dimen/regularTextSize"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/countdownBtn"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:background="@drawable/ripple_transparent"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
         android:text="@string/timer_countdown"
-        android:textSize="@dimen/smallTextSize"
+        android:textSize="@dimen/regularTextSize"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/timeBtn"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:gravity="center"
-        android:textSize="@dimen/smallTextSize" />
+        android:textSize="@dimen/regularTextSize" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/booleanButtons"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="56dp"
         android:orientation="horizontal"
         android:visibility="gone"
         app:divider="@drawable/checkmark_dialog_divider"
@@ -108,7 +118,7 @@
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/numberButtons"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="56dp"
         android:orientation="horizontal"
         android:visibility="gone"
         app:divider="@drawable/checkmark_dialog_divider"
@@ -123,7 +133,7 @@
             android:inputType="numberDecimal"
             android:selectAllOnFocus="true"
             android:textAlignment="center"
-            android:textSize="@dimen/smallTextSize" />
+            android:textSize="@dimen/regularTextSize" />
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/durationInput"
@@ -143,14 +153,14 @@
                 android:inputType="number"
                 android:selectAllOnFocus="true"
                 android:textAlignment="center"
-                android:textSize="@dimen/smallTextSize" />
+                android:textSize="@dimen/regularTextSize" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:text=":"
-                android:textSize="@dimen/smallTextSize" />
+                android:textSize="@dimen/regularTextSize" />
 
             <androidx.appcompat.widget.AppCompatEditText
                 android:id="@+id/minutes"
@@ -162,7 +172,7 @@
                 android:inputType="number"
                 android:selectAllOnFocus="true"
                 android:textAlignment="center"
-                android:textSize="@dimen/smallTextSize" />
+                android:textSize="@dimen/regularTextSize" />
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <TextView
@@ -171,7 +181,7 @@
             android:layout_height="match_parent"
             android:layout_weight="2"
             android:gravity="center"
-            android:textSize="@dimen/smallTextSize"
+            android:textSize="@dimen/regularTextSize"
             android:visibility="gone" />
 
         <TextView

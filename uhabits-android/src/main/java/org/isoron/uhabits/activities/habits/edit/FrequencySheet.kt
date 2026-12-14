@@ -44,6 +44,7 @@ import org.isoron.uhabits.core.models.ScheduleChoice
 import org.isoron.uhabits.core.models.ScheduleOption
 import org.isoron.uhabits.core.models.ScheduleOptions
 import org.isoron.uhabits.utils.dismissCurrentAndShow
+import org.isoron.uhabits.utils.tintUnderline
 import java.text.DateFormatSymbols
 import java.util.Calendar
 
@@ -269,6 +270,7 @@ class FrequencySheet(
             gravity = Gravity.CENTER
             minEms = 4
             setSelectAllOnFocus(true)
+            tintUnderline(accent)
             targetField = this
         },
         label(targetUnit)
@@ -434,6 +436,7 @@ class FrequencySheet(
         gravity = Gravity.CENTER
         minEms = 2
         setSelectAllOnFocus(true)
+        tintUnderline(accent)
     }
 
     private fun unitSpinner(units: List<PeriodUnit>): Spinner {

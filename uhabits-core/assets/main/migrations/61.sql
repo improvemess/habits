@@ -1,1 +1,1 @@
-alter table JointHabits add column settings text;
+alter table Habits add column private_blur integer not null default 0;

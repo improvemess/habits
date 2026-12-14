@@ -141,6 +141,11 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertFalse(habitList.getByUUID("uuid-plain")!!.trackProgression)
         assertFalse(duration.trackProgression)
 
+        // The private mode flag survives the backup, and is off for every other habit (see #241)
+        assertTrue(habitList.getByUUID("uuid-progression")!!.privateBlur)
+        assertFalse(habitList.getByUUID("uuid-plain")!!.privateBlur)
+        assertFalse(duration.privateBlur)
+
         val plan = habitList.getByUUID("uuid-plan")!!
         assertEquals(
             WeeklyPlan(listOf(WeeklyPlanChange(created, listOf(10.0, 5.0, 5.0, 5.0, 5.0, 5.0, null)))),
@@ -348,6 +353,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 type = HabitType.NUMERICAL.value,
                 unit = "kg",
                 trackProgression = 1,
+                privateBlur = 1,
                 position = 7
             )
         )
