@@ -210,12 +210,6 @@
                             android:id="@+id/targetLabel"
                             style="@style/EditorLabel"
                             android:text="@string/target" />
-                        <EditText
-                            android:id="@+id/targetInput"
-                            style="@style/EditorInput"
-                            android:hint="@string/example_target"
-                            android:inputType="numberDecimal"
-                            android:maxLines="1" />
                         <TextView
                             android:id="@+id/targetTimePicker"
                             style="@style/EditorValue"

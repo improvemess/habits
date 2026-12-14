@@ -146,8 +146,13 @@ create_habit() {
         scroll_to unitKindPicker
         step "Einheitentyp" "$PACKAGE:id/unitKindPicker" &&
             step "Eigene Einheit" "Own unit" || return 1
-        scroll_to targetInput
-        step "Ziel" "$PACKAGE:id/targetInput" && $ADB shell input text "$target" || return 1
+        # The target is set in the target sheet (the "Target" row, see #309). It starts with a
+        # schedule, so only the amount is typed; the keyboard has to be closed to reach "Apply".
+        scroll_to frequencyPicker
+        step "Ziel" "$PACKAGE:id/frequencyPicker" &&
+            step "Ziel-Feld" "$PACKAGE:id/scheduleTarget" && $ADB shell input text "$target" || return 1
+        hide_keyboard
+        step "Übernehmen" "$PACKAGE:id/scheduleApply" || return 1
     fi
     # The save button gives way to the fields while the keyboard is open
     hide_keyboard

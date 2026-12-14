@@ -45,6 +45,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.isoron.uhabits.activities.habits.list.views.HabitCardView
@@ -111,8 +112,7 @@ class TrackProgressionTest : BaseUserInterfaceTest() {
             .check(ViewAssertions.matches(ViewMatchers.isNotChecked()))
             .perform(ViewActions.click())
             .check(ViewAssertions.matches(ViewMatchers.isChecked()))
-        Espresso.onView(ViewMatchers.withId(R.id.targetInput))
-            .perform(ViewActions.scrollTo(), ViewActions.replaceText("60"), ViewActions.closeSoftKeyboard())
+        typeTarget("60")
         clickSave()
         verifyShowsScreen(LIST_HABITS)
         assertTrue(habitList.getByPosition(habitList.size() - 1).trackProgression)
