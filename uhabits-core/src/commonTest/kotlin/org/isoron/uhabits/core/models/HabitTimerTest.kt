@@ -54,6 +54,26 @@ class HabitTimerTest {
     }
 
     @Test
+    fun testCountdown() {
+        val timer = HabitTimer(1, 1_000_000, date, 10 * 60_000)
+        assertEquals(true, timer.isCountdown)
+        assertEquals(1_000_000 + 600_000, timer.endMillis)
+        assertEquals(540_000, timer.remainingMillis(1_060_000))
+        assertEquals(0, timer.remainingMillis(1_000_000 + 700_000))
+        // Stopped early records what has elapsed, stopped late records at most the duration
+        assertEquals(1000, timer.elapsedValue(1_060_000))
+        assertEquals(10_000, timer.elapsedValue(1_000_000 + 700_000))
+    }
+
+    @Test
+    fun testSerializeRoundTripWithCountdownAndOldFormat() {
+        val timers = listOf(HabitTimer(1, 1000, date, 60_000), HabitTimer(7, 2000, date))
+        assertEquals(timers, HabitTimer.deserialize(HabitTimer.serialize(timers)))
+        // Timers saved before countdowns existed have three fields
+        assertEquals(listOf(HabitTimer(3, 5, LocalDate(9000))), HabitTimer.deserialize("3,5,9000"))
+    }
+
+    @Test
     fun testPreferencesKeepOneTimerPerHabit() {
         val prefs = Preferences(MemoryStorage())
         prefs.startTimer(HabitTimer(1, 1000, date))
