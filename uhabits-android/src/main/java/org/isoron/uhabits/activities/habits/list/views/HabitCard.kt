@@ -195,6 +195,8 @@ class HabitCardView(
                 r.proposal
             )
         )
+        checkmarkPanel.readOnly = newState.readOnly
+        numberPanel.readOnly = newState.readOnly
         applyCategory(newState.category, r)
         applyNameColumn(newState.category != null)
         applyShape(newState.shape)
