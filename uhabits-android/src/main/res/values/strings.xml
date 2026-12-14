@@ -569,6 +569,7 @@
     <string name="pref_sharing_server_invalid">This is not a valid server address. Use https://, e.g. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">The sharing server is reachable (uhabits-server %1$s).</string>
     <string name="friends">Friends</string>
+    <string name="tab_list">List</string>
     <string name="friends_empty">Friends can follow the habits you choose. Only you can check them off. Everything is end-to-end encrypted.</string>
     <string name="friends_loading">Loading a habit from %1$s…</string>
     <string name="friends_from_invite_link">From an old invite link (%1$s)</string>

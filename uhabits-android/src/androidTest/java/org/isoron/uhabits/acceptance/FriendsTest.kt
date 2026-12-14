@@ -32,6 +32,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -43,6 +44,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
@@ -144,6 +146,18 @@ class FriendsTest : BaseUserInterfaceTest() {
 
         verifyDisplaysText("No friends yet")
         verifyDisplaysText("Add a friend")
+    }
+
+    @Test
+    fun shouldSwitchBetweenTheListAndFriendsTabs() {
+        launchApp()
+        onView(withId(R.id.tabFriends)).perform(click())
+        verifyDisplaysText("Add a friend")
+
+        onView(withId(R.id.tabList)).perform(click())
+
+        onView(withId(R.id.tabFriends)).check(matches(isDisplayed()))
+        onView(withContentDescription("Add habit")).check(matches(isDisplayed()))
     }
 
     @Test

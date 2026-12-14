@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.R
+import org.isoron.uhabits.activities.common.views.BottomTabs
 import org.isoron.uhabits.core.sharing.FriendEntry
 import org.isoron.uhabits.core.sharing.FriendOverview
 import org.isoron.uhabits.core.sharing.FriendPin
@@ -58,6 +59,8 @@ class FriendsActivity : FriendsScreenActivity() {
     private lateinit var rows: FriendHabitRows
 
     override val onPullToRefresh: (() -> Unit) = { refresh() }
+
+    override val bottomTab = BottomTabs.Tab.FRIENDS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
