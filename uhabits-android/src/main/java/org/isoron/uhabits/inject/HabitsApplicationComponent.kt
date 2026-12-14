@@ -58,6 +58,7 @@ import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
 import org.isoron.uhabits.core.sharing.JointGroups
+import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointProgressService
 import org.isoron.uhabits.core.sharing.JointSync
@@ -288,6 +289,10 @@ abstract class HabitsApplicationComponent(
         identity::fingerprint,
         logging
     ) { shareSyncer.sync() }
+
+    @AppScope
+    @Provides
+    open fun jointHabitExit(updates: JointUpdates): JointHabitExit = updates
 
     @AppScope
     @Provides

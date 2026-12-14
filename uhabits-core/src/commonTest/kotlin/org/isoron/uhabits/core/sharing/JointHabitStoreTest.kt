@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.isoron.platform.io.TestDatabaseHelper
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
+import org.isoron.uhabits.core.models.Dormancy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,7 +40,8 @@ class JointHabitStoreTest : BaseUnitTest() {
         configUpdatedAt = 100,
         configBy = "fp2",
         createdBy = "fp1",
-        settings = "{\"name\":\"Steps\"}"
+        settings = "{\"name\":\"Steps\"}",
+        deletePending = true
     )
 
     private val members = listOf(
@@ -52,7 +54,10 @@ class JointHabitStoreTest : BaseUnitTest() {
             state = JointMember.State.LEFT,
             countsSince = LocalDate(2026, 11, 25),
             leftOn = LocalDate(2026, 11, 28),
-            dormantSince = LocalDate(2026, 11, 27),
+            dormancies = listOf(
+                Dormancy(LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), 5, "fp2"),
+                Dormancy(LocalDate(2026, 11, 27), changedAt = 7, changedBy = "fp1")
+            ),
             granted = true
         ),
         JointMember(

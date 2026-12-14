@@ -24,6 +24,7 @@ import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.models.CheatDayOverrides
+import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.ModelFactory
@@ -53,8 +54,8 @@ data class JointSettingsChange(
  * - As a [CommandRunner.Listener] it notices changes of shared settings made
  *   on this device; the newest change wins.
  *
- * [create], [join] and [updateMember] are what creating, joining, inviting and
- * leaving change.
+ * [create], [join], [updateMember] and [setDormant] are what creating, joining,
+ * inviting, leaving, removing and setting dormant change.
  */
 class JointSync(
     private val store: JointHabitStore,
@@ -168,14 +169,53 @@ class JointSync(
 
     /**
      * Stores a change of a member made on this device (invite, join, leave,
-     * remove, dormant) and publishes it. `countsSince` is set once, by the
-     * member's own device. Coming back after `leftOn` or `dormantSince` means a
-     * later `countsSince` and neither of the two.
+     * remove) and publishes it. `countsSince` is set once, by the member's own
+     * device. Coming back after `leftOn` means a later `countsSince` and no
+     * `leftOn`.
      */
     fun updateMember(member: JointMember) {
         val since = member.published().normalized().since
         store.putMember(member.copy(serverUrl = canonical(member.serverUrl), countsSince = since))
         store.findByJointId(member.jointId)?.let { enqueueMeta(it.habitUuid) }
+    }
+
+    /**
+     * Sets [member] dormant from today on, or ends that from today on. Days
+     * before today stay as they were.
+     */
+    fun setDormant(member: JointMember, dormant: Boolean) {
+        if ((member.dormantSince != null) == dormant) return
+        val today = getToday()
+        val spans = member.dormancies
+        val old = if (dormant) spans.firstOrNull { it.since == today } else spans.last { it.until == null }
+        val changed = Dormancy(
+            since = old?.since ?: today,
+            until = if (dormant) null else today,
+            // Newer than what it replaces, also if another phone's clock was ahead
+            changedAt = maxOf(now(), (old?.changedAt ?: 0) + 1),
+            changedBy = fingerprint()
+        )
+        updateMember(member.copy(dormancies = Dormancy.merge(spans.filter { it.since != changed.since }, listOf(changed))))
+    }
+
+    /**
+     * Whether the group of [joint] is one in which friendships are required: the
+     * fingerprints of the members who count but are no friends of this device's
+     * user any more.
+     */
+    internal fun apartFrom(joint: JointHabit): List<String> {
+        val members = store.members(joint.jointId)
+        val me = fingerprint()
+        val own = members.firstOrNull { it.fingerprint == me }
+        if (joint.state == JointHabit.State.ENDED || own?.countsSince == null || own.leftOn != null) return emptyList()
+        val friendly = pins.all()
+            .filter { it.state == FriendPin.State.PINNED && it.friendshipId != null }
+            .map { it.fingerprint to it.serverUrl }
+            .toSet()
+        return members.filter {
+            it.fingerprint != me && it.countsSince != null && it.leftOn == null &&
+                (it.fingerprint to it.serverUrl) !in friendly
+        }.map { it.fingerprint }
     }
 
     /**
@@ -319,7 +359,7 @@ class JointSync(
         val old = known?.published()
         val merged = old?.merge(incoming) ?: incoming.normalized()
         if (merged == old) return
-        val replaced = old != null && merged.since != old.since && (old.left != null || old.dormantSince != null)
+        val replaced = old != null && merged.since != old.since && old.left != null
         val state = when {
             merged.left != null -> if (known?.state == JointMember.State.REMOVED) JointMember.State.REMOVED else JointMember.State.LEFT
             merged.since != null -> JointMember.State.ACTIVE
@@ -335,7 +375,7 @@ class JointSync(
                 state = state,
                 countsSince = merged.since,
                 leftOn = merged.left,
-                dormantSince = merged.dormantSince,
+                dormancies = merged.dormant,
                 granted = !replaced && known?.granted == true
             )
         )
@@ -360,7 +400,8 @@ class JointSync(
         weeklyPlan = settings.weeklyPlan,
         streakUnit = settings.streakUnit,
         firstWeekday = settings.firstWeekday,
-        members = store.members(joint.jointId).map { it.published().copy(name = nameToPublish(it.fingerprint)) }
+        members = store.members(joint.jointId).map { it.published().copy(name = nameToPublish(it.fingerprint)) },
+        apart = apartFrom(joint)
     )
 
     /** What the person chose to show to friends, never the label this device's user gave them. */
@@ -372,7 +413,7 @@ class JointSync(
         }?.takeIf { it.isNotBlank() }
 
     private fun JointMember.published() =
-        JointMetadataMember(fingerprint, serverUrl, countsSince, leftOn, dormantSince)
+        JointMetadataMember(fingerprint, serverUrl, countsSince, leftOn, dormancies)
 
     internal fun enqueueMeta(habitUuid: String) {
         val active = shares.findActiveByHabit(habitUuid)

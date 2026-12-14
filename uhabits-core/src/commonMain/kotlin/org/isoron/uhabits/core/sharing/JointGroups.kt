@@ -25,6 +25,7 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
+import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -55,8 +56,14 @@ enum class JointExit {
     ALONE
 }
 
+/** Two members of a joint habit (fingerprints) who are no friends any more. */
+data class JointRift(val first: String, val second: String) {
+    operator fun contains(fingerprint: String) = fingerprint == first || fingerprint == second
+}
+
 /**
- * Creating, inviting into, joining and leaving joint habits, and connecting
+ * Creating, inviting into, joining and leaving joint habits, removing members
+ * and setting them dormant, and connecting
  * their members: every member shares their habit with every other member who is
  * a pinned friend, and counts from the day all these connections are in place.
  * [JointSync] keeps settings and member list the same on all devices.
@@ -194,6 +201,75 @@ class JointGroups(
         return habit
     }
 
+    /**
+     * Whether the user may remove the member: the creator may, and any member
+     * once the creator has left.
+     */
+    fun canRemove(habitUuid: String, fingerprint: String): Boolean {
+        val joint = store.findByHabit(habitUuid) ?: return false
+        val members = store.members(joint.jointId)
+        val own = members.own() ?: return false
+        if (joint.state == JointHabit.State.ENDED || own.leftOn != null) return false
+        if (fingerprint == own.fingerprint || members.none { it.fingerprint == fingerprint && it.leftOn == null }) {
+            return false
+        }
+        val creator = members.firstOrNull { it.fingerprint == joint.createdBy }
+        return own.fingerprint == joint.createdBy || creator?.leftOn != null
+    }
+
+    /**
+     * Removes a member: they count until yesterday. Every device takes away the
+     * access to its own habit once the removed one knows, see [connect].
+     */
+    fun remove(habitUuid: String, fingerprint: String) {
+        require(canRemove(habitUuid, fingerprint)) { "not allowed to remove this member" }
+        val joint = requireNotNull(store.findByHabit(habitUuid))
+        val member = store.members(joint.jointId).first { it.fingerprint == fingerprint }
+        jointSync.updateMember(member.copy(leftOn = getToday(), state = JointMember.State.REMOVED))
+    }
+
+    /** Whether the user may set the member dormant or back: any member, for whoever counts. */
+    fun canSetDormant(habitUuid: String, fingerprint: String): Boolean {
+        val joint = store.findByHabit(habitUuid) ?: return false
+        val members = store.members(joint.jointId)
+        val own = members.own() ?: return false
+        if (joint.state == JointHabit.State.ENDED || own.leftOn != null) return false
+        return members.any { it.fingerprint == fingerprint && it.leftOn == null && it.countsSince != null }
+    }
+
+    /** See [JointSync.setDormant]. */
+    fun setDormant(habitUuid: String, fingerprint: String, dormant: Boolean) {
+        require(canSetDormant(habitUuid, fingerprint)) { "not allowed to change this member" }
+        val joint = requireNotNull(store.findByHabit(habitUuid))
+        jointSync.setDormant(store.members(joint.jointId).first { it.fingerprint == fingerprint }, dormant)
+    }
+
+    /**
+     * Pairs of counting members who are no friends any more, from the own
+     * friends and from what the others publish. While there is one, the group
+     * is incomplete and somebody has to leave.
+     */
+    fun rifts(habitUuid: String): List<JointRift> {
+        val joint = store.findByHabit(habitUuid) ?: return emptyList()
+        val members = store.members(joint.jointId)
+        val own = members.own() ?: return emptyList()
+        if (joint.state == JointHabit.State.ENDED || own.leftOn != null) return emptyList()
+        val current = members.filter { it.leftOn == null && it.dormantSince == null && it.countsSince != null }
+        val ids = current.map { it.fingerprint }.toSet()
+        val shares = friends.friendShares()
+        val published = current.filter { it.fingerprint != own.fingerprint }.flatMap { member ->
+            shares.firstOrNull { it.shareId == member.friendShareId && canonical(it.serverUrl) == member.serverUrl }
+                ?.metadata?.joint?.takeIf { it.id == joint.jointId }
+                ?.apart.orEmpty()
+                .map { member.fingerprint to it }
+        }
+        return (jointSync.apartFrom(joint).map { own.fingerprint to it } + published)
+            .filter { (a, b) -> a != b && a in ids && b in ids }
+            .map { (a, b) -> if (a < b) JointRift(a, b) else JointRift(b, a) }
+            .distinct()
+            .sortedBy { it.first + it.second }
+    }
+
     /** Whether the user has to choose how to go on with the joint habit of [habitUuid], and why. */
     fun pendingExit(habitUuid: String): JointExit? {
         val joint = store.findByHabit(habitUuid)?.takeIf { it.state != JointHabit.State.ENDED } ?: return null
@@ -238,6 +314,54 @@ class JointGroups(
             ArchiveHabitsCommand(habitList, listOf(habit)).also { it.run() }
         }
         return solo
+    }
+
+    /**
+     * Deletes the habit of [habitUuid], which the user has left: at once if
+     * nobody has to be told, else archived now and deleted by [connect] once
+     * the own share has ended. Deleting it straight away would end the share
+     * before the others learn about the leave.
+     */
+    suspend fun deleteWhenKnown(habitUuid: String) {
+        commandRunner.runExclusively {
+            val joint = store.findByHabit(habitUuid) ?: return@runExclusively null
+            val habit = habitList.getByUUID(habitUuid) ?: return@runExclusively null
+            if (!isShared(joint, habit)) return@runExclusively delete(habit)
+            store.put(joint.copy(deletePending = true))
+            if (habit.isArchived) return@runExclusively null
+            ArchiveHabitsCommand(habitList, listOf(habit)).also { it.run() }
+        }
+    }
+
+    /** Whether the own share of the joint habit of [habit] is still there. */
+    fun isShared(habit: Habit): Boolean {
+        val joint = habit.uuid?.let { store.findByHabit(it) } ?: return false
+        return isShared(joint, habit)
+    }
+
+    /** Whether the user still takes part in the joint habit of [habit]. */
+    fun isMember(habit: Habit): Boolean {
+        val joint = habit.uuid?.let { store.findByHabit(it) } ?: return false
+        return joint.state != JointHabit.State.ENDED
+    }
+
+    private fun isShared(joint: JointHabit, habit: Habit) =
+        sharing.sharesOf(habit).any { it.shareId == joint.ownShareId }
+
+    private fun delete(habit: Habit) = DeleteHabitsCommand(habitList, listOf(habit)).also { it.run() }
+
+    /** Deletes a habit marked by [deleteWhenKnown] once its share is over. */
+    private suspend fun finishDeletion(habitUuid: String) {
+        commandRunner.runExclusively {
+            val joint = store.findByHabit(habitUuid)?.takeIf { it.deletePending } ?: return@runExclusively null
+            val habit = habitList.getByUUID(habitUuid) ?: return@runExclusively null
+            // Taken out of the archive again: the user wants to keep it
+            if (!habit.isArchived) {
+                store.put(joint.copy(deletePending = false))
+                return@runExclusively null
+            }
+            if (isShared(joint, habit)) null else delete(habit)
+        }
     }
 
     /** A new personal habit with everything [habit] has: settings, entries, notes and pauses. */
@@ -299,6 +423,7 @@ class JointGroups(
             try {
                 if (own.leftOn != null) {
                     endOwnShare(joint, habit, own)
+                    if (joint.deletePending) finishDeletion(joint.habitUuid)
                     continue
                 }
                 if (joint.state == JointHabit.State.ENDED) continue
@@ -313,9 +438,11 @@ class JointGroups(
 
     private suspend fun connect(joint: JointHabit, habit: Habit, own: JointMember): Boolean {
         val share = ownShare(joint, habit, own) ?: return true
+        forgetLostFriends(joint, own)
         publish()
         var complete = revokeGone(share, joint.jointId, own)
         val server = own.serverUrl
+        var grantedNow = false
         for (member in others(joint.jointId, own)) {
             if (member.granted) continue
             val friend = friendOf(member) ?: continue
@@ -332,9 +459,27 @@ class JointGroups(
                 continue
             }
             updateStored(joint.jointId, member.fingerprint) { it.copy(granted = true, friendshipId = friend.friendshipId) }
+            grantedNow = true
+        }
+        // Who is missing as a friend is part of what is published
+        if (grantedNow && joint.state == JointHabit.State.ACTIVE) {
+            jointSync.enqueueMeta(joint.habitUuid)
+            publish()
         }
         startMembership(joint.habitUuid, own.fingerprint)
         return complete
+    }
+
+    /**
+     * A friendship that ended took the access with it: granted again if they
+     * become friends again, and the others are told that the group is
+     * incomplete.
+     */
+    private suspend fun forgetLostFriends(joint: JointHabit, own: JointMember) {
+        val lost = others(joint.jointId, own).filter { it.granted && friendOf(it) == null }
+        if (lost.isEmpty()) return
+        lost.forEach { member -> updateStored(joint.jointId, member.fingerprint) { it.copy(granted = false) } }
+        jointSync.enqueueMeta(joint.habitUuid)
     }
 
     /**

@@ -27,6 +27,7 @@ import dev.mokkery.verify
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.sharing.FakeJointHabitExit
 import org.isoron.uhabits.core.ui.callbacks.OnColorPickedCallback
 import org.isoron.uhabits.core.ui.callbacks.OnConfirmedCallback
 import kotlin.test.BeforeTest
@@ -40,6 +41,7 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
     private val screen: ListHabitsSelectionMenuBehavior.Screen = mock()
 
     private val adapter: ListHabitsSelectionMenuBehavior.Adapter = mock()
+    private val joint = FakeJointHabitExit()
     private lateinit var behavior: ListHabitsSelectionMenuBehavior
     private lateinit var habit1: Habit
     private lateinit var habit2: Habit
@@ -165,6 +167,34 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
     }
 
     @Test
+    fun archivingAJointHabitAsksAndLeaves() {
+        joint.members.add(habit2)
+        every { adapter.getSelected() } returns listOf(habit2, habit3)
+        every { screen.showLeaveJointDialog(any(), any(), any()) } calls { args ->
+            args.arg<(Boolean) -> Unit>(2)(true)
+        }
+        behavior.onArchiveHabits()
+        assertTrue(habit3.isArchived)
+        assertFalse(habit2.isArchived)
+        assertEquals(listOf(Triple(listOf(habit2), false, true)), joint.left)
+    }
+
+    @Test
+    fun deletingAJointHabitLeavesItFirst() {
+        joint.members.add(habit2)
+        val ids = listOf(habit2.id!!, habit3.id!!)
+        every { adapter.getSelected() } returns listOf(habit2, habit3)
+        every { adapter.performRemove(any()) } returns Unit
+        every { screen.showLeaveJointDialog(any(), any(), any()) } calls { args ->
+            args.arg<(Boolean) -> Unit>(2)(false)
+        }
+        behavior.onDeleteHabits()
+        assertEquals(listOf(Triple(listOf(habit2), true, false)), joint.left)
+        assertEquals(habit2, habitList.getById(ids[0]))
+        assertNull(habitList.getById(ids[1]))
+    }
+
+    @Test
     @Throws(Exception::class)
     fun onEditHabits() {
         val selected: List<Habit> = listOf(habit1, habit2)
@@ -196,7 +226,8 @@ class ListHabitsSelectionMenuBehaviorTest : BaseUnitTest() {
             habitList,
             screen,
             adapter,
-            commandRunner
+            commandRunner,
+            joint
         )
     }
 }

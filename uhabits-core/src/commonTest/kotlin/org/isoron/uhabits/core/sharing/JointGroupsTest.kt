@@ -99,6 +99,15 @@ class JointGroupsTest : BaseUnitTest() {
 
         fun isEnded(shareId: String) = shareId in ended
 
+        /** [a] removes [b] as a friend: both lose the access granted through the friendship. */
+        fun unfriend(a: Device, b: Device) {
+            val id = friendships.entries.first { (_, both) -> both == a to b || both == b to a }.key
+            friendships.remove(id)
+            a.pins.remove(server, b.name)
+            b.pins.remove(server, a.name)
+            readers.values.removeAll { it.second == id }
+        }
+
         fun friendshipsOf(me: Device): FriendshipsApi = object : FriendshipsApi by FakeFriendshipsApi() {
             override suspend fun getFriendship(serverUrl: String, sessionToken: String, friendshipId: String): FriendshipDetail {
                 val (a, b) = friendships.getValue(friendshipId)
@@ -699,6 +708,123 @@ class JointGroupsTest : BaseUnitTest() {
         setToday(today.plus(JointGroups.GRACE_DAYS))
         bob.groups.connect()
         assertTrue(hub.isEnded(share))
+    }
+
+    @Test
+    fun testOnlyTheCreatorRemovesUntilTheyLeft() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        val uuid = alice.joint.habitUuid
+        assertTrue(alice.groups.canRemove(uuid, bob.fp))
+        assertFalse(alice.groups.canRemove(uuid, alice.fp))
+        assertFalse(bob.groups.canRemove(bob.joint.habitUuid, carol.fp))
+        assertTrue(runCatching { bob.groups.remove(bob.joint.habitUuid, carol.fp) }.isFailure)
+
+        alice.groups.leave(uuid, continueAlone = false)
+        run(alice, bob, carol)
+        assertTrue(bob.groups.canRemove(bob.joint.habitUuid, carol.fp))
+        bob.groups.remove(bob.joint.habitUuid, carol.fp)
+        run(bob, carol)
+        assertEquals(JointExit.REMOVED, carol.groups.pendingExit(carol.joint.habitUuid))
+        assertFalse(bob.member(carol).granted)
+    }
+
+    @Test
+    fun testSettingDormantAndBackReachesEverybody() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        val today = getToday()
+        // bob is inactive: alice sets him dormant, then carol brings him back
+        setToday(today.plus(2))
+        alice.groups.setDormant(alice.joint.habitUuid, bob.fp, true)
+        run(alice, carol, bob)
+        for (device in listOf(alice, bob, carol)) {
+            assertEquals(today.plus(2), device.member(bob).dormantSince, device.name)
+            assertEquals(today, device.member(bob).countsSince)
+            assertNull(device.groups.pendingExit(device.joint.habitUuid))
+        }
+        setToday(today.plus(5))
+        carol.groups.setDormant(carol.joint.habitUuid, bob.fp, false)
+        run(carol, alice, bob)
+        for (device in listOf(alice, bob, carol)) {
+            assertNull(device.member(bob).dormantSince, device.name)
+            val span = device.member(bob).dormancies.single()
+            assertEquals(today.plus(2) to today.plus(5), span.since to span.until)
+            assertEquals(today, device.member(bob).countsSince)
+        }
+        // Once more, and reverted on the same day
+        bob.groups.setDormant(bob.joint.habitUuid, bob.fp, true)
+        bob.groups.setDormant(bob.joint.habitUuid, bob.fp, false)
+        bob.groups.setDormant(bob.joint.habitUuid, bob.fp, true)
+        run(bob, alice, carol)
+        assertEquals(today.plus(5), alice.member(bob).dormantSince)
+        assertEquals(2, carol.member(bob).dormancies.size)
+    }
+
+    @Test
+    fun testDormantMembersStillCountAsPresent() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        alice.groups.setDormant(alice.joint.habitUuid, carol.fp, true)
+        bob.groups.leave(bob.joint.habitUuid, continueAlone = false)
+        run(alice, bob, carol)
+        assertNull(alice.groups.pendingExit(alice.joint.habitUuid))
+    }
+
+    @Test
+    fun testAnEndedFriendshipIsSeenByEveryMember() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        for (device in listOf(alice, bob, carol)) assertTrue(device.groups.rifts(device.joint.habitUuid).isEmpty())
+
+        hub.unfriend(alice, bob)
+        run(alice, bob, carol)
+
+        val rift = listOf(alice.fp, bob.fp).sorted().let { JointRift(it[0], it[1]) }
+        for (device in listOf(alice, bob, carol)) {
+            assertEquals(listOf(rift), device.groups.rifts(device.joint.habitUuid), device.name)
+        }
+        assertFalse(alice.member(bob).granted)
+
+        hub.befriend(alice, bob)
+        run(alice, bob, carol)
+        run(alice, bob, carol)
+        for (device in listOf(alice, bob, carol)) {
+            assertTrue(device.groups.rifts(device.joint.habitUuid).isEmpty(), device.name)
+        }
+    }
+
+    @Test
+    fun testADeletedJointHabitGoesOnceTheOthersKnow() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        val uuid = bob.joint.habitUuid
+        val share = bob.joint.ownShareId!!
+        val habit = bob.habit
+        assertTrue(bob.groups.isMember(habit))
+
+        bob.groups.leave(uuid, continueAlone = false)
+        bob.groups.deleteWhenKnown(uuid)
+        bob.groups.connect()
+        // alice has not heard of it: the share and the habit stay
+        assertFalse(hub.isEnded(share))
+        assertTrue(bob.habits.getByUUID(uuid)!!.isArchived)
+        assertTrue(bob.groups.isShared(habit))
+
+        run(alice, bob)
+        assertEquals(getToday(), alice.member(bob).leftOn)
+        assertTrue(hub.isEnded(share))
+        assertNull(bob.habits.getByUUID(uuid))
+        // The joint habit stays known, so that old data does not invite again
+        assertEquals(JointHabit.State.ENDED, bob.joint.state)
+    }
+
+    @Test
+    fun testADeletedJointHabitTakenOutOfTheArchiveStays() = runTest {
+        val (_, bob) = group("alice", "bob")
+        val uuid = bob.joint.habitUuid
+        bob.groups.leave(uuid, continueAlone = false)
+        bob.groups.deleteWhenKnown(uuid)
+        bob.habits.getByUUID(uuid)!!.isArchived = false
+        setToday(getToday().plus(JointGroups.GRACE_DAYS))
+        bob.groups.connect()
+        assertNotNull(bob.habits.getByUUID(uuid))
+        assertFalse(bob.joint.deletePending)
     }
 
     @Test

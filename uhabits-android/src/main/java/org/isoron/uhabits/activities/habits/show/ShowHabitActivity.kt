@@ -67,6 +67,7 @@ import org.isoron.uhabits.core.ui.views.DarkTheme
 import org.isoron.uhabits.core.ui.views.OnDateClickedListener
 import org.isoron.uhabits.intents.IntentFactory
 import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.leaveJointDialog
 import org.isoron.uhabits.sharing.recordedRows
 import org.isoron.uhabits.sharing.refreshAudience
 import org.isoron.uhabits.sharing.sharingIntent
@@ -130,7 +131,8 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
             habitList = habitList,
             screen = screen,
             system = HabitsDirFinder(AndroidDirFinder(this)),
-            taskRunner = appComponent.taskRunner
+            taskRunner = appComponent.taskRunner,
+            joint = appComponent.jointUpdates
         )
 
         menu = ShowHabitMenu(
@@ -454,6 +456,21 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
 
         override fun showDeleteConfirmationScreen(callback: OnConfirmedCallback) {
             ConfirmDeleteDialog(this@ShowHabitActivity, callback, 1).dismissCurrentAndShow()
+        }
+
+        override fun showLeaveJointDialog(
+            habit: Habit,
+            delete: Boolean,
+            onConfirmed: (continueAlone: Boolean) -> Unit
+        ) {
+            leaveJointDialog(
+                this@ShowHabitActivity,
+                listOf(habit),
+                (applicationContext as HabitsApplication).component.jointUpdates::mustLeave,
+                preferences.isPrivateMode,
+                delete,
+                onConfirmed
+            ).dismissCurrentAndShow()
         }
 
         override fun close() {

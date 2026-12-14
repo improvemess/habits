@@ -69,6 +69,8 @@ assistant tools. German addresses the user as "du".
 | Continue alone | Allein weiterführen | copy |
 | Just leave | Nur verlassen | |
 | Set dormant | Ruhend setzen | deactivate |
+| Count again | Wieder mitzählen | reactivate |
+| Who leaves? | Wer geht? | |
 | Remove from this habit | Aus der Gewohnheit entfernen | kick |
 | Undone | Rückgängig gemacht | |
 | Recorded by Anna | Von Anna erfasst | |

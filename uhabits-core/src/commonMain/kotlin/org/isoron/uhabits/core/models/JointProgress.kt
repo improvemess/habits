@@ -30,7 +30,7 @@ data class TeamMember(
     /** First day the member counts, null while not all connections are in place. */
     val countsSince: LocalDate?,
     val leftOn: LocalDate? = null,
-    val dormantSince: LocalDate? = null,
+    val dormant: List<Dormancy> = emptyList(),
     /** The entered values of the member; null while nothing arrived, and for the user. */
     val entries: Map<LocalDate, Int>? = null,
     val pauses: List<Pause> = emptyList(),
@@ -91,7 +91,7 @@ class JointProgress private constructor(
             val members = team.members.mapNotNull { member ->
                 val since = member.countsSince ?: return@mapNotNull null
                 val habit = if (member.id == team.me) own else member.entries?.let { habitOf(own, team, member) }
-                JointMember(member.id, habit, since, member.leftOn, member.dormantSince, knownUntil = member.knownUntil)
+                JointMember(member.id, habit, since, member.leftOn, member.dormant, knownUntil = member.knownUntil)
             }
             val result = JointEvaluator.evaluate(members, unit, today, team.firstWeekday, perspective = team.me)
 

@@ -26,7 +26,7 @@ import org.isoron.platform.time.LocalDate
  * One member of a joint habit (see #440). [habit] holds the member's own entries, already recomputed,
  * with the shared settings; it is null while the member's data has not arrived. [history] is only used
  * if the habit has no cheat day rule of its own. The member counts from [countsSince] on, until the
- * day before they left ([leftOn]) or became dormant ([dormantSince]). [knownUntil] is the day the data
+ * day before they left ([leftOn]), except while they are [dormant]. [knownUntil] is the day the data
  * was fetched last: nothing from that day on can count as missed yet. Null if the data is complete.
  */
 data class JointMember(
@@ -34,16 +34,14 @@ data class JointMember(
     val habit: Habit?,
     val countsSince: LocalDate,
     val leftOn: LocalDate? = null,
-    val dormantSince: LocalDate? = null,
+    val dormant: List<Dormancy> = emptyList(),
     val history: CheatDayHistory = CheatDayHistory(),
     val knownUntil: LocalDate? = null
 ) {
-    private val countsUntil: LocalDate? =
-        listOfNotNull(leftOn, dormantSince).reduceOrNull { a, b -> if (a.isOlderThan(b)) a else b }
-
     /** Whether the member takes part in the unit [start]..[end]; only in units they belong to completely. */
     fun countsIn(start: LocalDate, end: LocalDate): Boolean =
-        !start.isOlderThan(countsSince) && (countsUntil == null || end.isOlderThan(countsUntil))
+        !start.isOlderThan(countsSince) && (leftOn == null || end.isOlderThan(leftOn)) &&
+            dormant.none { it.overlaps(start, end) }
 
     /** Whether a unit ending on [date] that is not done may only look so because data is missing. */
     fun isStale(date: LocalDate, today: LocalDate): Boolean {

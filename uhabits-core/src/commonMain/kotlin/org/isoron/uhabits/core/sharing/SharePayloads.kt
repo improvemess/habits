@@ -26,6 +26,7 @@ import org.isoron.uhabits.core.events.HabitEvent
 import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.events.HabitSnapshot
 import org.isoron.uhabits.core.events.PausePeriod
+import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import kotlin.math.roundToInt
@@ -267,10 +268,13 @@ object SharePayloads {
                 it.server,
                 it.since?.toCSVString(),
                 it.left?.toCSVString(),
-                it.dormantSince?.toCSVString(),
+                it.dormant.takeIf { spans -> spans.isNotEmpty() }?.map { span ->
+                    DormancyV1(span.since.toCSVString(), span.until?.toCSVString(), span.changedAt, span.changedBy)
+                },
                 it.name
             )
-        }
+        },
+        apart = joint.apart.takeIf { it.isNotEmpty() }
     )
 
     private fun decodeJoint(j: JointV1): JointMetadata {
@@ -293,10 +297,13 @@ object SharePayloads {
                     server = m.server,
                     since = m.since?.let { parseDate(it) },
                     left = m.left?.let { parseDate(it) },
-                    dormantSince = m.dormantSince?.let { parseDate(it) },
+                    dormant = m.dormant.orEmpty().map { span ->
+                        Dormancy(parseDate(span.since), span.until?.let { parseDate(it) }, span.at, span.by)
+                    },
                     name = m.name?.take(MAX_MEMBER_NAME)
                 )
-            }
+            },
+            apart = j.apart.orEmpty()
         )
     }
 
@@ -388,7 +395,8 @@ object SharePayloads {
         val weeklyPlan: String = "",
         val streakUnit: Int = -1,
         val firstWeekday: Int,
-        val members: List<MemberV1> = emptyList()
+        val members: List<MemberV1> = emptyList(),
+        val apart: List<String>? = null
     )
 
     @Serializable
@@ -397,9 +405,12 @@ object SharePayloads {
         val server: String,
         val since: String? = null,
         val left: String? = null,
-        val dormantSince: String? = null,
+        val dormant: List<DormancyV1>? = null,
         val name: String? = null
     )
+
+    @Serializable
+    private data class DormancyV1(val since: String, val until: String? = null, val at: Long = 0, val by: String = "")
 
     @Serializable
     private data class PauseV1(val start: String, val end: String)

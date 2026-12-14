@@ -41,6 +41,8 @@ import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitCollectionManager
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.preferences.Preferences
+import org.isoron.uhabits.core.sharing.JointHabitExit
+import org.isoron.uhabits.sharing.leaveJointDialog
 import org.isoron.uhabits.utils.dismissCurrentAndShow
 
 /**
@@ -52,6 +54,7 @@ class HabitListSwitcher(
     private val activity: AppCompatActivity,
     private val habitList: HabitList,
     private val preferences: Preferences,
+    private val joint: JointHabitExit,
     private val onChanged: () -> Unit
 ) {
     private val manager = HabitCollectionManager(habitList)
@@ -200,13 +203,38 @@ class HabitListSwitcher(
             .setItems(items.toTypedArray()) { _, which ->
                 val moveTo = others.getOrNull(which)
                 val target = moveTo ?: others.first()
-                if (manager.delete(list, moveTo)) {
-                    if (preferences.selectedListId == list.id) preferences.selectedListId = target.id!!
-                    onChanged()
+                if (moveTo == null) {
+                    deleteWithHabits(list, target)
+                } else {
+                    delete(list, moveTo, target)
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Joint habits are left first; asks before that. */
+    private fun deleteWithHabits(list: HabitCollection, target: HabitCollection) {
+        val inList = habitList.filter { it.listId == list.id }
+        val later = inList.filter { joint.mustLeave(it) || joint.deletesLater(it) }
+        val confirmed = {
+            // They are deleted once the others know, so they wait in another list
+            later.forEach { it.listId = target.id!! }
+            if (later.isNotEmpty()) habitList.update(later)
+            delete(list, null, target)
+            if (later.isNotEmpty()) joint.leave(later, delete = true, continueAlone = false)
+        }
+        if (later.none { joint.mustLeave(it) }) {
+            confirmed()
+            return
+        }
+        leaveJointDialog(activity, inList, joint::mustLeave, preferences.isPrivateMode, true) { confirmed() }.show()
+    }
+
+    private fun delete(list: HabitCollection, moveTo: HabitCollection?, target: HabitCollection) {
+        if (!manager.delete(list, moveTo)) return
+        if (preferences.selectedListId == list.id) preferences.selectedListId = target.id!!
+        onChanged()
     }
 
     /** Lets the user choose the list the selected habits move to, or name a new one. */
