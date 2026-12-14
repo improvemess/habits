@@ -421,7 +421,9 @@
                     android:orientation="vertical"
                     android:showDividers="beginning|middle"
                     android:visibility="gone">
-                    <LinearLayout style="@style/EditorRow">
+                    <LinearLayout
+                        android:id="@+id/notesRow"
+                        style="@style/EditorRow">
                         <TextView
                             style="@style/EditorLabel"
                             android:text="@string/notes" />
