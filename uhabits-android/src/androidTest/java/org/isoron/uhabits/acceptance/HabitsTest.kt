@@ -208,7 +208,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Reading")
         clickText("Choose unit type")
-        clickText("Duration (h:mm)")
+        clickText("Duration")
         Espresso.onView(ViewMatchers.withId(R.id.targetDurationPicker))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         pickDuration(1, 30)
