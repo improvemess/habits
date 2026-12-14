@@ -176,6 +176,7 @@ This fork adds the following on top of upstream. Changes are listed by pull requ
 * **Polished source and unit fields** (#466). In the measurable habit editor, *Source* is shown above *Unit type*, the source option *Manual* is now called *Manual input*, and the unit type *Duration* no longer carries the *(h:mm)* suffix. Export/Import: n/a (labels and layout only).
 * **Clearer 'Track progress' description** (#465). The hint under *Track progress* in the measurable habit editor now reads "Suggests the last entered value to map a progression (e.g. body weight)". Export/Import: n/a (text only).
 * **Category check marks are read-only** (#459). The check marks on a category row are only the result of its habits; tapping or long-pressing them no longer toggles anything (they used to flip visually without effect). A tap on the row still collapses it, a long press opens its menu.
+* **Timer popup at the bottom center** (#455). The floating popup of running habit timers is now shown at the bottom center of the screen instead of the top right.
 
 ## Sharing server
 
