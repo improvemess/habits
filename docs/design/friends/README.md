@@ -12,6 +12,7 @@ for the app and for the web pages of
   example `mockup.html#screen=share&state=error&theme=dark`. Buttons starting with "Demo:" stand
   for something that happens on another device.
 - [WORDS.md](WORDS.md): the words to use, in English and German.
+- [JOINT_HABITS.md](JOINT_HABITS.md): habits that are only done when every member did them.
 
 The mockup fixes layout, order, wording and states. It does not fix the protocol: the emoji
 verification is specified in
