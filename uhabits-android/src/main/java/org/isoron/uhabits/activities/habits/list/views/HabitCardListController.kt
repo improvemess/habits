@@ -48,7 +48,9 @@ class HabitCardListController(
 
     override fun onItemClick(position: Int) {
         val category = adapter.categoryAt(position)
-        if (category != null) {
+        if (adapter.isUncategorizedAt(position)) {
+            adapter.toggleUncategorized()
+        } else if (category != null) {
             behavior.onToggleCategory(category)
         } else {
             activeMode.onItemClick(position)
@@ -57,7 +59,10 @@ class HabitCardListController(
 
     override fun onItemLongClick(position: Int) {
         val category = adapter.categoryAt(position)
-        if (category != null) {
+        if (adapter.isUncategorizedAt(position)) {
+            // not a real category: nothing to rename, delete or move
+            return
+        } else if (category != null) {
             behavior.onCategoryMenu(category)
         } else {
             activeMode.onItemLongClick(position)
@@ -65,7 +70,7 @@ class HabitCardListController(
     }
 
     override fun onCategoryAdd(position: Int) {
-        val category = adapter.categoryAt(position) ?: return
+        val category = if (adapter.isUncategorizedAt(position)) "" else adapter.categoryAt(position) ?: return
         behavior.onCreateHabitInCategory(category)
     }
 

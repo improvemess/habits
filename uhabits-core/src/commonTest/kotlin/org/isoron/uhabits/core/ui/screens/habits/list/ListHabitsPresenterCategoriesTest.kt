@@ -34,6 +34,24 @@ class ListHabitsPresenterCategoriesTest : BaseUnitTest() {
     }
 
     @Test
+    fun testHabitsWithoutCategoryGetAVirtualHeader() {
+        val sport = habitList.categories.getOrCreate("Sport")!!
+        val a = fixtures.createEmptyHabit("A", PaletteColor(1), 0)
+        a.categories = listOf(sport)
+        habitList.add(a)
+        habitList.add(fixtures.createEmptyHabit("B", PaletteColor(1), 1))
+
+        val state = ListHabitsPresenter.buildState(habitList, null, Order.BY_POSITION, Order.BY_NAME_ASC, 5, LightTheme(), uncategorizedCollapsed = true)
+
+        val virtual = state.categories.first()
+        assertEquals(true, virtual.isUncategorized)
+        assertEquals(true, virtual.collapsed)
+        assertEquals(listOf("Sport"), state.categories.drop(1).map { it.name })
+        // nothing is stored: the habit still has no category
+        assertEquals(true, habitList.getByPosition(1).categories.isEmpty())
+    }
+
+    @Test
     fun testHeadersCarryCheckMarkHistoryAndStreakOfTheirHabits() {
         val sport = habitList.categories.getOrCreate("Sport")!!
         val a = fixtures.createEmptyHabit("A", PaletteColor(1), 0)

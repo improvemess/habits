@@ -64,6 +64,7 @@
     <string name="pause_remove_confirm">Remove</string>
     <string name="pause_remove_description">Remove pause</string>
     <string name="categorize">Categorize</string>
+    <string name="uncategorized">Uncategorized</string>
     <string name="list_menu_lists">Lists</string>
     <string name="list_menu_actions">Actions</string>
     <string name="list_new">New list</string>

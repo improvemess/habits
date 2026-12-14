@@ -21,6 +21,7 @@ package org.isoron.uhabits.activities.habits.list.views
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.CategoryDay
 import org.isoron.uhabits.core.models.CategoryProgressResult
 import org.isoron.uhabits.core.models.Entry
@@ -126,16 +127,45 @@ class HabitCardListAdapter(
     private fun buildRows(habits: List<HabitCardState>, headers: List<CategoryHeader>): List<Row> {
         if (habits.isEmpty()) return emptyList()
         val built = mutableListOf<Row>()
-        habits.filter { it.categoryIds.isEmpty() }.forEach { built.add(Row.Habit(it, null)) }
+        // The virtual "Uncategorized" category (see #411) only gets a header next to real ones
+        val hasCategorized = habits.any { it.categoryIds.isNotEmpty() }
+        if (!hasCategorized) {
+            habits.forEach { built.add(Row.Habit(it, null)) }
+            return built
+        }
         headers.forEach { header ->
-            val members = habits.filter { header.id in it.categoryIds }
+            val members = if (header.isUncategorized) {
+                habits.filter { it.categoryIds.isEmpty() }
+            } else {
+                habits.filter { header.id in it.categoryIds }
+            }
             if (members.isEmpty()) return@forEach
-            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress, historyCard(header.progress), header.streakDisplay, header.score))
+            val title = if (header.isUncategorized) uncategorizedTitle() else header.name
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized))
             if (!header.collapsed) {
                 members.forEach { built.add(Row.Habit(it, header.id)) }
             }
         }
         return built
+    }
+
+    private fun uncategorizedTitle(): String =
+        listView?.context?.getString(R.string.uncategorized) ?: "Uncategorized"
+
+    /** Whether the row is the header of the virtual "Uncategorized" category (see #411). */
+    fun isUncategorizedAt(position: Int): Boolean =
+        (rows.getOrNull(position) as? Row.Category)?.uncategorized == true
+
+    /** Collapses or expands the virtual "Uncategorized" category; its state lives in the preferences. */
+    fun toggleUncategorized() {
+        val collapsed = !preferences.isUncategorizedCollapsed
+        preferences.isUncategorizedCollapsed = collapsed
+        val current = state ?: return
+        setState(
+            current.copy(
+                categories = current.categories.map { if (it.isUncategorized) it.copy(collapsed = collapsed) else it }
+            )
+        )
     }
 
     /**
@@ -385,7 +415,7 @@ class HabitCardListAdapter(
         for (i in (k - 1) downTo 0) {
             val row = rows[i]
             if (row is Row.Category) {
-                targetCategory = row.title
+                targetCategory = if (row.uncategorized) "" else row.title
                 break
             }
         }
@@ -419,7 +449,9 @@ sealed class Row {
         val progress: CategoryProgressResult,
         val history: HabitCardState,
         val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
-        val score: Double = 0.0
+        val score: Double = 0.0,
+        /** The virtual "Uncategorized" header (see #411): not a real category, so no menu and no name. */
+        val uncategorized: Boolean = false
     ) : Row()
 }
 

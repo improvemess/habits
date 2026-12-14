@@ -269,6 +269,13 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_shared_icon", enabled)
         }
 
+    /** Collapsed state of the virtual "Uncategorized" category of the habit list (see #411). */
+    open var isUncategorizedCollapsed: Boolean
+        get() = storage.getBoolean("pref_uncategorized_collapsed", false)
+        set(collapsed) {
+            storage.putBoolean("pref_uncategorized_collapsed", collapsed)
+        }
+
     open var isStreakFlameEnabled: Boolean
         get() = storage.getBoolean("pref_streak_flame", true)
         set(enabled) {
