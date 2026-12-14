@@ -24,6 +24,8 @@ assistant tools. German addresses the user as "du".
 | Details | Details | technical information, closed by default | |
 | Advanced | Erweitert | rarely needed settings on the web | |
 | entry | Eintrag | what is recorded for one day | write, write request |
+| joint habit | gemeinsame Gewohnheit | done only when every member did it, see [JOINT_HABITS.md](JOINT_HABITS.md) | group habit |
+| member | Mitglied | a person who does a joint habit | participant, partner |
 
 ## Actions and states
 
@@ -58,6 +60,14 @@ assistant tools. German addresses the user as "du".
 | Saved | Übernommen | applied, synced |
 | Not saved | Nicht übernommen | rejected, conflict |
 | Undo | Rückgängig | revert |
+| Together with | Zusammen mit | |
+| Do it together | Gemeinsam machen | join |
+| Just follow | Nur folgen | |
+| Waiting for {name} | Wartet auf {name} | |
+| Continue alone | Allein weiterführen | copy |
+| Just leave | Nur verlassen | |
+| Set dormant | Ruhend setzen | deactivate |
+| Remove from this habit | Aus der Gewohnheit entfernen | kick |
 | Undone | Rückgängig gemacht | |
 | Recorded by Anna | Von Anna erfasst | |
 | Recorded by friends | Von Freunden erfasst | |

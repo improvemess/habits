@@ -1,0 +1,103 @@
+# Joint habits: design
+
+A joint habit is done together: it only counts as done when **every member** has done it
+(epic [#438](https://github.com/improvemess/habits/issues/438)).
+
+Example: "10,000 steps a day". One member records 11,242. The day is not done yet, because another
+member has no value or a value below 10,000.
+
+## Model
+
+- Every member keeps **their own habit** with their own entries.
+- Every member shares that habit with **every other member** (full mesh), using the existing
+  end-to-end encrypted sharing. The server does not change.
+- A grant can only be issued by the owner of a share. So all members must be friends with each
+  other; the app shows which friendship is missing.
+- A common joint id links the habits. Members are identified by their canonical fingerprint and
+  server URL. A joint habit has at most 8 members.
+- Each app computes the joint result itself.
+
+## Protocol
+
+The encrypted share metadata gets an optional `joint` block. It is additive, the payload stays
+`v: 1`.
+
+```json
+"joint": {
+  "id": "<uuid>", "since": "2027-01-04", "createdBy": "<fingerprint>",
+  "rev": 3, "updatedAt": 1798000000000, "by": "<fingerprint>",
+  "cheatDays": "...", "dueDays": "...", "weeklyPlan": "...", "streakUnit": 0, "firstWeekday": 1,
+  "members": [
+    { "fp": "<fingerprint>", "server": "<url>", "since": "2027-01-04",
+      "left": null, "dormantSince": null }
+  ]
+}
+```
+
+- **Member list:** every member publishes their view. Views are merged as a set; a set `left` wins,
+  the earliest date counts, joining again is a new entry. The order of syncs does not matter.
+- **Settings:** the whole set is taken from the newest `(rev, updatedAt, by)`. A local change uses
+  `rev = max(known) + 1`. Encoded histories are copied as they are, so time zones cannot shift
+  start days. A member whose change was replaced is told who changed the settings.
+
+## Shared and personal settings
+
+| Shared by all members | Personal |
+| --- | --- |
+| name, type, unit, target, frequency, interval, calendar period, count days | colour, categories, list, position |
+| fixed weekdays, weekly plan, streak unit, first weekday, avoided since | reminder, archive, streak display, notes |
+| cheat day rule | Health Connect source, pauses, the stock of cheat days |
+
+A joint habit always has its own cheat day rule (no "follow the global level") and cannot be
+record-only.
+
+## Completion
+
+- A member counts in a unit (day, week, month or year) if they belong to the group for the whole
+  unit: from the first full unit after joining, until the unit before leaving or becoming dormant.
+- Every member is evaluated with their own entries, skips, pauses and cheat days; the stock starts
+  when they join.
+- A unit is **done** if every counting member did it, **bridged** if nobody missed it and someone
+  used a cheat day, **missed** if someone missed it without a cheat day, **open** while someone can
+  still do it or their data has not arrived.
+- A skipped or paused member is left out of that unit. If everyone is excused, the unit is neutral.
+- Weekly goals: everyone reaches their own goal in the week, not necessarily on the same day.
+- "At most" targets: a missing entry counts as fulfilled and is shown as provisional today.
+- Dates are each member's local dates; nothing is converted. The week starts as for the creator.
+
+Reminders, "hide completed" and sorting stay personal: they look at your own entries only.
+
+## Membership
+
+- **Invite:** every member may invite. The invited person chooses "Do it together" or "Just follow".
+- **Join:** the app creates the member's own habit from the metadata. Members who are pinned friends
+  grant each other without asking. A member counts once all connections are in place.
+- **Leave:** choose "Continue alone" (preselected, a personal copy with your own history) or
+  "Just leave". The joint habit is archived and frozen in both cases. The others keep your past
+  data; you stop counting.
+- **Remove:** only the creator (any member once the creator has left). Every device revokes its own
+  reader for the removed member.
+- **Dormant:** any member may set an inactive member dormant; until then they block the group.
+- **Friendship ends** between two members: the group is marked incomplete and asks who leaves.
+- Archiving or deleting a joint habit leaves the group, after asking.
+
+## Screens
+
+- **Editor:** "Together with" picks one or more friends (new habits only).
+- **Offer:** "Do it together" or "Just follow".
+- **List:** state "I am done, others are missing" with a counter such as 2/4.
+- **Detail:** card "Together with ...": per member today's state, age of the data and remaining cheat
+  days; invite, remove, leave; hint for a missing friendship.
+- **Notifications:** everyone is done (on); only you are missing (off); a member joined or left.
+
+While you are done and others are not, the app syncs every 15 minutes.
+
+## Words
+
+See [WORDS.md](WORDS.md).
+
+## Known limits
+
+- Without push, another member's value arrives with the next sync.
+- Health Connect steps are recorded the following day, so such a habit is jointly done a day later.
+- Every member needs an app version with this feature.
