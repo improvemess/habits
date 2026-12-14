@@ -315,9 +315,9 @@
     <string name="unit_kind_choose">Choose unit type</string>
     <string name="target_choose">Choose target</string>
     <string name="unit_kind_own">Own unit</string>
-    <string name="unit_kind_duration">Duration (h:mm)</string>
+    <string name="unit_kind_duration">Duration</string>
     <string name="source">Source</string>
-    <string name="source_manual">Manual</string>
+    <string name="source_manual">Manual input</string>
     <string name="source_health_connect_steps">Health Connect – Steps</string>
     <string name="source_health_connect_sleep_duration">Health Connect – Sleep duration</string>
     <string name="health_connect_permission_rationale_title">Read from Health Connect?</string>
