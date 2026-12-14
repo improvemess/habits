@@ -1102,6 +1102,8 @@
     <string name="joint_rift_text">All members have to be friends with each other. Until they are friends again, somebody has to leave.</string>
     <string name="joint_rift_action">Who leaves?</string>
     <string name="joint_incomplete_title">“%1$s” is incomplete</string>
+    <string name="joint_invited_again_title">%1$s invites you back to “%2$s”</string>
+    <string name="joint_invited_again_text">You can do it together again.</string>
     <string name="joint_invite">Invite a friend</string>
     <string name="joint_invite_action">Invite</string>
     <string name="joint_invite_name">Invite %1$s</string>

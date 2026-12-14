@@ -1060,6 +1060,8 @@
     <string name="joint_rift_text">Alle Mitglieder müssen miteinander befreundet sein. Bis sie wieder befreundet sind, muss jemand gehen.</string>
     <string name="joint_rift_action">Wer geht?</string>
     <string name="joint_incomplete_title">„%1$s“ ist unvollständig</string>
+    <string name="joint_invited_again_title">%1$s lädt dich wieder zu „%2$s“ ein</string>
+    <string name="joint_invited_again_text">Ihr könnt sie wieder gemeinsam machen.</string>
     <string name="joint_invite">Freund einladen</string>
     <string name="joint_invite_action">Einladen</string>
     <string name="joint_invite_name">%1$s einladen</string>

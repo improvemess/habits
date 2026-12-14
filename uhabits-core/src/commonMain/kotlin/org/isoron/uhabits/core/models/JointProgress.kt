@@ -37,8 +37,13 @@ data class TeamMember(
     /** When the data was fetched last (epoch millis). */
     val syncedAt: Long? = null,
     /** The day of [syncedAt]; nothing from that day on is missed yet. */
-    val knownUntil: LocalDate? = null
-)
+    val knownUntil: LocalDate? = null,
+    /** The memberships before the current one. */
+    val earlier: List<Membership> = emptyList()
+) {
+    /** Whether the member counts or counted once. */
+    val everCounted: Boolean get() = countsSince != null || earlier.any { it.counted }
+}
 
 /** Everybody in a joint habit, the user ([me]) included. */
 data class JointTeam(
@@ -85,13 +90,21 @@ class JointProgress private constructor(
         /** Null while the user does not count. */
         fun of(own: Habit, team: JointTeam): JointProgress? {
             val me = team.members.firstOrNull { it.id == team.me } ?: return null
-            if (me.countsSince == null) return null
+            if (!me.everCounted) return null
             val today = team.asOf
             val unit = own.streakUnit ?: StreakUnit.defaultFor(own.effectiveFrequency)
             val members = team.members.mapNotNull { member ->
-                val since = member.countsSince ?: return@mapNotNull null
+                if (!member.everCounted) return@mapNotNull null
                 val habit = if (member.id == team.me) own else member.entries?.let { habitOf(own, team, member) }
-                JointMember(member.id, habit, since, member.leftOn, member.dormant, knownUntil = member.knownUntil)
+                JointMember(
+                    member.id,
+                    habit,
+                    member.countsSince,
+                    member.leftOn,
+                    member.dormant,
+                    knownUntil = member.knownUntil,
+                    earlier = member.earlier
+                )
             }
             val result = JointEvaluator.evaluate(members, unit, today, team.firstWeekday, perspective = team.me)
 

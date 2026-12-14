@@ -30,17 +30,21 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   "members": [
     { "fp": "<fingerprint>", "server": "<url>", "since": "2027-01-04",
       "left": null, "name": "Anna",
-      "dormant": [ { "since": "2027-02-01", "until": null, "at": 1801000000000, "by": "<fingerprint>" } ] }
+      "dormant": [ { "since": "2027-02-01", "until": null, "at": 1801000000000, "by": "<fingerprint>" } ],
+      "earlier": [ { "since": "2026-11-01", "left": "2026-12-01" } ] }
   ],
   "apart": []
 }
 ```
 
 - **Member list:** every member publishes their view. Views are merged as a set; a set `left` wins,
-  the earliest date counts, joining again is a new entry. The order of syncs does not matter.
-  A membership is identified by its `since`, which only the member's own device sets, once; a later
-  `since` replaces the older membership. Somebody who leaves or is removed while still joining gets
-  `since` = `left`, so they never counted.
+  the earliest date counts, joining again is a new membership. The order of syncs does not matter.
+  A membership is identified by its `since`, which only the member's own device sets, once. `since`
+  and `left` describe the current one, `earlier` the ones before. A current membership that another
+  view lists under `earlier`, or a later `since`, replaces it; it moves to `earlier`, so it keeps
+  counting. Somebody who leaves or is removed while still joining gets `since` = `left`, so they
+  never counted. A new membership gets a first day after the earlier ones (the next day when
+  everything happened on one day).
 - **Dormant:** `dormant` lists the stretches in which a member does not count, from `since` until the
   day before `until`. It does not touch the membership, so coming back keeps the past. Stretches are
   identified by their `since`; of two versions the newest (`at`, `by`) wins.
@@ -97,6 +101,13 @@ in the calendar) and does not add to the streak.
   member of a joint habit the user created or joined, and only for their habit of that joint habit.
   What a share is about is known after redeeming it, so a grant of such a member is redeemed at
   once; if it turns out to be another habit, it is held until the user accepts or declines it.
+- **Joining again:** somebody who left or was removed can be invited again by any member. The
+  invitation is a new membership next to the earlier ones. It reaches them through the habit of the
+  member they still follow, which gets access again, with a notification; "Do it together" only
+  counts an invitation that lists their earlier membership. The new habit starts with their entries,
+  notes and pauses up to the day they left; the old habit stays archived as it was (`ENDED`, stored
+  under its own id). Their old share ends. The others keep what they received for the earlier
+  membership and read it together with the new habit.
 - **Own share:** shared from the day of creating or joining. Somebody who stops sharing it is not
   shared again automatically.
 - **Leave:** choose "Continue alone" (preselected, a personal copy with your own history) or

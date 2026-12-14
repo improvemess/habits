@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.events.PausePeriod
 import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.Membership
 import kotlin.math.roundToInt
 
 /** A shared habit as friends see it. */
@@ -271,7 +272,10 @@ object SharePayloads {
                 it.dormant.takeIf { spans -> spans.isNotEmpty() }?.map { span ->
                     DormancyV1(span.since.toCSVString(), span.until?.toCSVString(), span.changedAt, span.changedBy)
                 },
-                it.name
+                it.name,
+                it.earlier.takeIf { periods -> periods.isNotEmpty() }?.map { period ->
+                    PeriodV1(period.since.toCSVString(), period.left?.toCSVString())
+                }
             )
         },
         apart = joint.apart.takeIf { it.isNotEmpty() }
@@ -300,7 +304,10 @@ object SharePayloads {
                     dormant = m.dormant.orEmpty().map { span ->
                         Dormancy(parseDate(span.since), span.until?.let { parseDate(it) }, span.at, span.by)
                     },
-                    name = m.name?.take(MAX_MEMBER_NAME)
+                    name = m.name?.take(MAX_MEMBER_NAME),
+                    earlier = m.earlier.orEmpty().map { period ->
+                        Membership(parseDate(period.since), period.left?.let { parseDate(it) })
+                    }
                 )
             },
             apart = j.apart.orEmpty()
@@ -406,8 +413,12 @@ object SharePayloads {
         val since: String? = null,
         val left: String? = null,
         val dormant: List<DormancyV1>? = null,
-        val name: String? = null
+        val name: String? = null,
+        val earlier: List<PeriodV1>? = null
     )
+
+    @Serializable
+    private data class PeriodV1(val since: String, val left: String? = null)
 
     @Serializable
     private data class DormancyV1(val since: String, val until: String? = null, val at: Long = 0, val by: String = "")

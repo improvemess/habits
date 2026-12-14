@@ -24,6 +24,7 @@ import org.isoron.platform.io.StepResult
 import org.isoron.platform.io.run
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.models.Dormancy
+import org.isoron.uhabits.core.models.Membership
 
 /** An own habit that is done together with others. */
 data class JointHabit(
@@ -48,7 +49,17 @@ data class JointHabit(
     /** The user deleted the habit; it is removed once the others know that they left. */
     val deletePending: Boolean = false
 ) {
+    /**
+     * The id as the members know it. A habit that the user left and then joined
+     * again is kept under its own [jointId], see [JointHabitStore.retire].
+     */
+    val sharedId: String get() = jointId.substringBefore(RETIRED)
+
     enum class State { INVITED, JOINING, ACTIVE, ENDED }
+
+    companion object {
+        const val RETIRED = '#'
+    }
 }
 
 /** A member of a joint habit. */
@@ -68,8 +79,15 @@ data class JointMember(
     /** The stretches in which the member does not count, oldest first. */
     val dormancies: List<Dormancy> = emptyList(),
     /** This device has granted the member access to the own share. */
-    val granted: Boolean = false
+    val granted: Boolean = false,
+    /** The memberships before the current one, oldest first. */
+    val earlier: List<Membership> = emptyList()
 ) {
+    /** First day the member ever counted, also in an earlier membership. */
+    val firstSince: LocalDate?
+        get() = (earlier + listOfNotNull(countsSince?.let { Membership(it, leftOn) }))
+            .firstOrNull { it.counted }?.since
+
     /** First day of the running stretch in which the member is dormant, null while not dormant. */
     val dormantSince: LocalDate? get() = dormancies.lastOrNull { it.until == null }?.since
 
@@ -116,8 +134,8 @@ class JointHabitStore(private val db: Database) {
     fun putMember(member: JointMember) {
         db.run(
             "INSERT OR REPLACE INTO JointMembers(joint_id, fingerprint, server_url, friendship_id, " +
-                "friend_share_id, state, counts_since, left_on, dormant_since, granted, dormancies) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "friend_share_id, state, counts_since, left_on, dormant_since, granted, dormancies, earlier) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, member.jointId)
             bindText(2, member.fingerprint)
@@ -130,13 +148,14 @@ class JointHabitStore(private val db: Database) {
             bindDateOrNull(9, member.dormantSince)
             bindInt(10, if (member.granted) 1 else 0)
             bindTextOrNull(11, encode(member.dormancies))
+            bindTextOrNull(12, encodePeriods(member.earlier))
         }
     }
 
     fun members(jointId: String): List<JointMember> {
         val stmt = db.prepareStatement(
             "SELECT joint_id, fingerprint, server_url, friendship_id, friend_share_id, state, counts_since, " +
-                "left_on, granted, dormancies FROM JointMembers WHERE joint_id = ? ORDER BY fingerprint"
+                "left_on, granted, dormancies, earlier FROM JointMembers WHERE joint_id = ? ORDER BY fingerprint"
         )
         stmt.bindText(1, jointId)
         val result = mutableListOf<JointMember>()
@@ -152,12 +171,29 @@ class JointHabitStore(private val db: Database) {
                     countsSince = stmt.getLongOrNull(6)?.let { LocalDate.fromUnixTime(it) },
                     leftOn = stmt.getLongOrNull(7)?.let { LocalDate.fromUnixTime(it) },
                     dormancies = decodeDormancies(stmt.getTextOrNull(9)),
-                    granted = stmt.getInt(8) != 0
+                    granted = stmt.getInt(8) != 0,
+                    earlier = decodePeriods(stmt.getTextOrNull(10))
                 )
             )
         }
         stmt.finalize()
         return result
+    }
+
+    /**
+     * Moves the joint habit of [habitUuid], which the user left, out of the way,
+     * so that the user can join the same group again with a new habit. The old
+     * habit keeps showing the group as it was.
+     */
+    fun retire(habitUuid: String) {
+        val habit = findByHabit(habitUuid) ?: return
+        val retired = "${habit.sharedId}${JointHabit.RETIRED}$habitUuid"
+        for (table in listOf("JointMembers", "JointHabits")) {
+            db.run("UPDATE $table SET joint_id = ? WHERE joint_id = ?") {
+                bindText(1, retired)
+                bindText(2, habit.jointId)
+            }
+        }
     }
 
     /** Forgets the joint habit of [habitUuid] and its members; the habit itself stays. */
@@ -214,6 +250,16 @@ class JointHabitStore(private val db: Database) {
             changedAt.toLong(),
             changedBy
         )
+    }
+
+    /** `since,left` per membership, separated by `;`; dates as Unix time. */
+    private fun encodePeriods(periods: List<Membership>): String? = periods
+        .joinToString(";") { "${it.since.unixTime},${it.left?.unixTime ?: ""}" }
+        .ifEmpty { null }
+
+    private fun decodePeriods(encoded: String?): List<Membership> = encoded?.split(";").orEmpty().map {
+        val (since, left) = it.split(",")
+        Membership(LocalDate.fromUnixTime(since.toLong()), left.toLongOrNull()?.let(LocalDate::fromUnixTime))
     }
 
     private fun PreparedStatement.bindTextOrNull(index: Int, value: String?) {

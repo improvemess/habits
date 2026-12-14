@@ -23,6 +23,7 @@ import org.isoron.platform.io.TestDatabaseHelper
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.models.Dormancy
+import org.isoron.uhabits.core.models.Membership
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -58,7 +59,11 @@ class JointHabitStoreTest : BaseUnitTest() {
                 Dormancy(LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), 5, "fp2"),
                 Dormancy(LocalDate(2026, 11, 27), changedAt = 7, changedBy = "fp1")
             ),
-            granted = true
+            granted = true,
+            earlier = listOf(
+                Membership(LocalDate(2026, 11, 1), LocalDate(2026, 11, 3)),
+                Membership(LocalDate(2026, 11, 10), null)
+            )
         ),
         JointMember(
             jointId = "j1",
@@ -75,6 +80,17 @@ class JointHabitStoreTest : BaseUnitTest() {
         store.put(joint)
         members.forEach { store.putMember(it) }
         return store
+    }
+
+    @Test
+    fun testARetiredJointHabitMakesRoomForANewOne() = runTest {
+        val store = filledStore()
+        store.retire(joint.habitUuid)
+        val retired = store.findByHabit(joint.habitUuid)!!
+        assertNull(store.findByJointId(joint.jointId))
+        assertEquals(joint.jointId, retired.sharedId)
+        assertEquals(members.map { it.copy(jointId = retired.jointId) }, store.members(retired.jointId))
+        assertTrue(store.members(joint.jointId).isEmpty())
     }
 
     @Test

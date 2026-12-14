@@ -28,6 +28,7 @@ import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.Membership
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.StreakUnit
@@ -324,11 +325,22 @@ class JointSyncTest : BaseUnitTest() {
     @Test
     fun testMemberMergeIsIndependentOfTheOrder() {
         val days = listOf(null, LocalDate(1), LocalDate(2), LocalDate(3))
+        val histories = listOf(
+            emptyList(),
+            listOf(Membership(LocalDate(1), LocalDate(2))),
+            listOf(Membership(LocalDate(2), null)),
+            listOf(Membership(LocalDate(1), LocalDate(1)), Membership(LocalDate(2), LocalDate(3)))
+        )
         val views = days.flatMap { since ->
             days.flatMap { left ->
                 listOf(emptyList(), listOf(Dormancy(LocalDate(2))), listOf(Dormancy(LocalDate(2), LocalDate(3), 1)))
-                    .map { JointMetadataMember("a", server, since, left, it) }
+                    .flatMap { dormant ->
+                        histories.map { JointMetadataMember("a", server, since, left, dormant, earlier = it) }
+                    }
             }
+            // As published: the current membership starts after the earlier ones
+        }.map { it.normalized() }.distinct().filter { view ->
+            view.since == null || view.earlier.all { it.since.daysSince2000 < view.since!!.daysSince2000 }
         }
         for (a in views) {
             assertEquals(a.normalized(), a.merge(a))
@@ -339,7 +351,10 @@ class JointSyncTest : BaseUnitTest() {
         }
         val gone = JointMetadataMember("a", server, LocalDate(1), left = LocalDate(5))
         val back = JointMetadataMember("a", server, LocalDate(7))
-        assertEquals(back, gone.merge(back))
+        assertEquals(back.copy(earlier = listOf(Membership(LocalDate(1), LocalDate(5)))), gone.merge(back))
+        // Invited again: the old view does not end the new membership
+        val invited = JointMetadataMember("a", server, earlier = listOf(Membership(LocalDate(1), LocalDate(5))))
+        assertEquals(invited, gone.merge(invited))
         // Removed while still joining: the removal wins over an older first day.
         val removed = JointMetadataMember("a", server, left = LocalDate(5))
         assertEquals(LocalDate(5), JointMetadataMember("a", server, LocalDate(3)).merge(removed).left)
