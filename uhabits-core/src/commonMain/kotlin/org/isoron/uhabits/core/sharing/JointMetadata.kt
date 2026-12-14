@@ -20,6 +20,7 @@ package org.isoron.uhabits.core.sharing
 
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.models.Dormancy
+import org.isoron.uhabits.core.models.Membership
 
 /**
  * The `joint` block of the share metadata of a joint habit (see
@@ -63,36 +64,64 @@ data class JointMetadataMember(
      * The name the member chose, so that somebody who is not their friend yet
      * can be told who is missing. Null if the publisher does not know it.
      */
-    val name: String? = null
+    val name: String? = null,
+    /** The memberships before the current one, oldest first; empty unless joining again. */
+    val earlier: List<Membership> = emptyList()
 ) {
     /**
      * Combines two views of the same person. The result does not depend on the
      * order in which views are merged.
      *
      * A membership is identified by its first day, which the member's own
-     * device sets once. A later first day is a new membership (joined again)
-     * and replaces the older one. For the same membership a set end wins, and
+     * device sets once. [since], [left] describe the current one; somebody who
+     * is invited again starts a new one, and the ones before are kept in
+     * [earlier]. A current membership that another view lists as earlier, or a
+     * later first day, is replaced. For the same membership a set end wins, and
      * the earliest one counts. The dormant stretches are combined, see
      * [Dormancy.merge].
      */
     fun merge(other: JointMetadataMember): JointMetadataMember {
         require(fp == other.fp) { "not the same member" }
-        val a = normalized()
-        val b = other.normalized()
-        val order = compareValues(a.since?.daysSince2000, b.since?.daysSince2000)
-        val dormant = Dormancy.merge(a.dormant, b.dormant)
-        if (order != 0) return (if (order > 0) a else b).copy(dormant = dormant)
-        return a.copy(
-            server = minOf(a.server, b.server),
-            left = earliest(a.left, b.left),
-            dormant = dormant,
-            name = listOfNotNull(a.name, b.name).minOrNull()
+        val views = listOf(normalized(), other.normalized())
+        val declared = views.flatMap { it.earlier }
+        val past = declared.maxOfOrNull { it.since.daysSince2000 }
+        val current = views.filter { it.since == null || past == null || it.since.daysSince2000 > past }
+        val since = current.mapNotNull { it.since }.maxByOrNull { it.daysSince2000 }
+        val same = current.filter { it.since == since }
+        val replaced = views.filter { it.since != null && it.since != since }
+            .map { Membership(it.since!!, it.left) }
+        return JointMetadataMember(
+            fp = fp,
+            server = same.minOf { it.server },
+            since = since,
+            left = same.map { it.left }.reduce(::earliest),
+            dormant = Dormancy.merge(views[0].dormant, views[1].dormant),
+            name = same.mapNotNull { it.name }.minOrNull(),
+            earlier = closed(declared + replaced, since)
         )
     }
 
-    /** A membership that ended while joining counts from its end on, i.e. never. */
-    fun normalized(): JointMetadataMember =
-        if (since != null) this else copy(since = left)
+    /**
+     * A membership that ended while joining counts from its end on, i.e. never;
+     * it starts after the ones before, so that it is not taken for one of them.
+     */
+    fun normalized(): JointMetadataMember {
+        val before = closed(earlier, since)
+        if (since != null || left == null) return copy(earlier = before)
+        val free = before.lastOrNull()?.since?.plus(1)
+        val day = if (free != null && free.isNewerThan(left)) free else left
+        return copy(since = day, left = day, earlier = before)
+    }
+
+    /** One entry per first day, oldest first, each ended by the time the next one starts. */
+    private fun closed(periods: List<Membership>, current: LocalDate?): List<Membership> {
+        val unique = periods.groupBy { it.since }
+            .map { (since, views) -> Membership(since, views.map { it.left }.reduce(::earliest)) }
+            .sortedBy { it.since.daysSince2000 }
+        return unique.mapIndexed { i, period ->
+            period.copy(left = earliest(period.left, unique.getOrNull(i + 1)?.since ?: current))
+        }
+    }
 
     private fun earliest(a: LocalDate?, b: LocalDate?): LocalDate? =
         listOfNotNull(a, b).minByOrNull { it.daysSince2000 }

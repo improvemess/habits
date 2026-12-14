@@ -32,11 +32,13 @@ import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.FriendPinStore
+import org.isoron.uhabits.core.sharing.FriendShare
 import org.isoron.uhabits.core.sharing.JointEvent
 import org.isoron.uhabits.core.sharing.JointExit
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointRift
 import org.isoron.uhabits.core.sharing.JointSettingsChange
+import org.isoron.uhabits.core.sharing.friendIn
 import org.isoron.uhabits.inject.AppContext
 import org.isoron.uhabits.intents.PendingIntentFactory
 
@@ -46,6 +48,7 @@ class JointNotifications(
     @AppContext private val context: Context,
     private val preferences: Preferences,
     private val groups: JointGroups,
+    private val pins: FriendPinStore,
     private val pendingIntents: PendingIntentFactory
 ) {
     /** Tells [events] of [habit]; after an [ownEntry] not that it completed the habit or who is missing. */
@@ -125,6 +128,25 @@ class JointNotifications(
             title,
             context.getString(if (event.dormant) R.string.joint_dormant_note else R.string.joint_back_note),
             context.openMembers(habit)
+        )
+    }
+
+    /** Tells that a friend invites the user back into a joint habit; opens the habit of the friend, which offers it. */
+    fun invitedAgain(share: FriendShare) {
+        val metadata = share.metadata ?: return
+        val friend = share.friendIn(pins.all())?.let { context.friendName(it) }
+            ?: context.getString(R.string.joint_unknown_person)
+        context.post(
+            "again:${share.id}",
+            MEMBER_NOTIFICATION_ID,
+            context.getString(R.string.joint_invited_again_title, friend, metadata.name),
+            context.getString(R.string.joint_invited_again_text),
+            PendingIntent.getActivity(
+                context,
+                share.id.toInt(),
+                FriendHabitActivity.intent(context, share.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
         )
     }
 

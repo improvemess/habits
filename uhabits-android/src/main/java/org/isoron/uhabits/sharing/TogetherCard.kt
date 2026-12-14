@@ -66,7 +66,10 @@ fun togetherCard(context: Context, component: HabitsApplicationComponent, habit:
                 StreakUnit.YEARS -> R.string.joint_this_year
             }
         ),
-        rows = people.map { togetherRow(context, habit, it, unit, dormant = me.member.dormantSince != null) },
+        rows = people.map {
+            val out = me.member.dormantSince != null || me.member.countsSince == null
+            togetherRow(context, habit, it, unit, selfOut = out)
+        },
         // Everybody else left: say so where the habit is looked at
         warning = if (exit != null) {
             context.getString(R.string.joint_exit_text)
@@ -96,7 +99,7 @@ private fun endedCard(
 ): TogetherCard {
     val pending = component.jointGroups.pendingExit(habit.uuid!!) != null
     val rows = people.map { person ->
-        val since = person.member.countsSince
+        val since = person.member.firstSince
         val left = person.member.leftOn
         val state = when {
             since == null -> context.getString(R.string.joint_never_counted)
@@ -125,13 +128,13 @@ fun Context.riftTitle(rift: JointRift, people: List<JointPerson>): String {
     }
 }
 
-/** With the user [dormant], there is no joint day for them to tell about. */
+/** With the user [selfOut] (dormant, or not counting again yet), there is no joint day for them to tell about. */
 private fun togetherRow(
     context: Context,
     habit: Habit,
     person: JointPerson,
     unit: StreakUnit,
-    dormant: Boolean
+    selfOut: Boolean
 ): TogetherRow {
     val member = person.member
     val joint = habit.joint
@@ -141,7 +144,7 @@ private fun togetherRow(
         member.dormantSince != null -> context.getString(R.string.joint_dormant)
         !counting -> context.getString(R.string.joint_not_counting)
         // While the user does not count, there is no joint day to tell about
-        data == null || dormant -> context.getString(R.string.joint_counts_since, context.friendDay(member.countsSince!!))
+        data == null || selfOut -> context.getString(R.string.joint_counts_since, context.friendDay(member.countsSince!!))
         else -> context.getString(
             // Nobody did anything yet in a running week or month: there is no unit to look at
             when (joint?.now?.stateOf(member.fingerprint) ?: unknownState(person, data.knownUntil)) {

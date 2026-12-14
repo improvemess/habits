@@ -34,6 +34,8 @@ import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.EntrySource
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.sharing.FriendShare
+import org.isoron.uhabits.core.sharing.FriendsService
 import org.isoron.uhabits.core.sharing.IdentityService
 import org.isoron.uhabits.core.sharing.JointEvent
 import org.isoron.uhabits.core.sharing.JointGroups
@@ -63,6 +65,7 @@ class JointUpdates(
     private val groups: JointGroups,
     private val notifications: JointNotifications,
     private val widgetUpdater: WidgetUpdater,
+    private val friends: FriendsService,
     private val taskRunner: TaskRunner
 ) : CommandRunner.Listener, JointHabitExit {
 
@@ -89,8 +92,22 @@ class JointUpdates(
         val changed = progress.attach()
         val joint = store.findAll().isNotEmpty()
         check()
+        tellInvitedAgain()
         if (changed || joint) widgetUpdater.updateWidgets()
         Handler(Looper.getMainLooper()).post { listeners.forEach { it.onJointHabitsUpdated() } }
+    }
+
+    /**
+     * A new invitation into a joint habit the user left arrives without a
+     * question, as the habit of the friend is followed already: say so once.
+     */
+    private fun tellInvitedAgain() {
+        val me = identity.fingerprint()
+        for (share in friends.friendShares().filter { it.status == FriendShare.Status.ACTIVE }) {
+            val joint = groups.invitedAgain(share.metadata) ?: continue
+            val before = joint.members.first { it.fp == me }.earlier.size
+            if (once("again:${joint.id}:$before")) notifications.invitedAgain(share)
+        }
     }
 
     /**

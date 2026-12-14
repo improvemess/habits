@@ -27,6 +27,7 @@ import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
 import org.isoron.uhabits.core.models.Dormancy
+import org.isoron.uhabits.core.models.Membership
 import org.isoron.uhabits.core.sharing.InboundWrite
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.JointHabit
@@ -78,7 +79,11 @@ class LoopDBImporterWritesTest : BaseUnitTest() {
                 Dormancy(LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), 5, "fp2"),
                 Dormancy(LocalDate(2026, 11, 27), changedAt = 7, changedBy = "fp1")
             ),
-            granted = true
+            granted = true,
+            earlier = listOf(
+                Membership(LocalDate(2026, 11, 1), LocalDate(2026, 11, 3)),
+                Membership(LocalDate(2026, 11, 10), null)
+            )
         ),
         JointMember(
             jointId = "j1",

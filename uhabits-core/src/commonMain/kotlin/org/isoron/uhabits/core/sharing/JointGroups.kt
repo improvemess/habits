@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.Membership
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.preferences.Preferences
@@ -122,7 +123,10 @@ class JointGroups(
         val members = store.members(joint.jointId)
         val own = members.own() ?: return emptyList()
         if (own.leftOn != null || freeSlots(habitUuid) == 0) return emptyList()
-        return candidates(own.serverUrl).filter { pin -> members.none { it.fingerprint == pin.fingerprint } }
+        // Somebody who left or was removed can be invited again
+        return candidates(own.serverUrl).filter { pin ->
+            members.none { it.fingerprint == pin.fingerprint && it.leftOn == null }
+        }
     }
 
     /** How many more people can be invited. */
@@ -136,10 +140,11 @@ class JointGroups(
         val joint = requireNotNull(store.findByHabit(habitUuid)) { "not a joint habit" }
         val members = store.members(joint.jointId)
         val own = requireNotNull(members.own()) { "not a member" }
-        val new = friends.filter { pin -> members.none { it.fingerprint == pin.fingerprint } }
+        val new = friends.filter { pin -> members.none { it.fingerprint == pin.fingerprint && it.leftOn == null } }
         require(new.size <= freeSlots(habitUuid)) { "too many members" }
         for (pin in new) {
             require(pin.serverUrl == own.serverUrl && pin.state == FriendPin.State.PINNED) { "not a friend" }
+            val before = members.firstOrNull { it.fingerprint == pin.fingerprint }
             jointSync.updateMember(
                 JointMember(
                     joint.jointId,
@@ -147,10 +152,20 @@ class JointGroups(
                     pin.serverUrl,
                     pin.friendshipId,
                     null,
-                    JointMember.State.INVITED
+                    JointMember.State.INVITED,
+                    dormancies = before?.endedDormancies(own.fingerprint).orEmpty(),
+                    // A new membership; what counted before stays
+                    earlier = before?.let { it.earlier + Membership(it.countsSince!!, it.leftOn) }.orEmpty()
                 )
             )
         }
+    }
+
+    /** The dormant stretches of a membership that is over, none of them running any more. */
+    private fun JointMember.endedDormancies(by: String) = dormancies.map {
+        if (it.until != null) return@map it
+        val end = if (it.since.isNewerThan(leftOn!!)) it.since else leftOn
+        it.copy(until = end, changedAt = it.changedAt + 1, changedBy = by)
     }
 
     /** Lets [connect] send the invitation to the member again, e.g. after it expired. */
@@ -163,15 +178,27 @@ class JointGroups(
         }
     }
 
-    /** The invitation in [metadata] if the user is invited and has not joined yet. */
+    /**
+     * The invitation in [metadata] if the user is invited and has not joined
+     * yet, or left and is invited again.
+     */
     fun invitationIn(metadata: SharedHabitMetadata?): JointMetadata? {
         val joint = metadata?.joint ?: return null
-        if (store.findByJointId(joint.id) != null) return null
         val me = fingerprint()
-        if (joint.members.none { it.fp == me && it.left == null }) return null
+        val mine = joint.members.firstOrNull { it.fp == me && it.left == null } ?: return null
+        val known = store.findByJointId(joint.id)
+        if (known != null) {
+            val own = store.members(known.jointId).own() ?: return null
+            // Only by somebody who knows that the user left, not by what was sent before that
+            if (own.leftOn == null || mine.earlier.none { it.since == own.countsSince }) return null
+        }
         if (joint.members.count { it.since != null && it.left == null && it.fp != me } >= MAX_MEMBERS) return null
         return joint
     }
+
+    /** Like [invitationIn], but only if the user was a member of this joint habit before. */
+    fun invitedAgain(metadata: SharedHabitMetadata?): JointMetadata? =
+        invitationIn(metadata)?.takeIf { store.findByJointId(it.id) != null }
 
     /** Members of the invitation [joint] the user has to add as friends before counting. */
     fun missingFriends(joint: JointMetadata, serverUrl: String): List<JointMetadataMember> {
@@ -184,21 +211,65 @@ class JointGroups(
      * "Do it together": creates the own habit from the invitation in
      * [invitation] and makes it part of the joint habit. The membership starts
      * once [connect] finds all connections in place.
+     *
+     * Somebody who joins again gets a new habit with their history of the
+     * earlier membership, which keeps counting. The old habit stays as it was.
      */
     suspend fun join(invitation: FriendShare): Habit {
         val metadata = requireNotNull(invitation.metadata) { "nothing received yet" }
-        requireNotNull(invitationIn(metadata)) { "not invited" }
+        val joint = requireNotNull(invitationIn(metadata)) { "not invited" }
+        val before = store.findByJointId(joint.id)?.let { retire(it) }
+        val old = before?.habit
         val model = modelFactory.buildHabit()
+        val uuid = model.uuid
         JointSettings.of(metadata)?.applyTo(model, preferences.midnightDelayHours)
-        model.color = PaletteColor(metadata.color)
-        model.createdOn = getToday()
-        model.listId = preferences.selectedListId
+        model.color = old?.color ?: PaletteColor(metadata.color)
+        model.createdOn = old?.createdOn ?: getToday()
+        model.listId = old?.listId ?: preferences.selectedListId
+        old?.let { model.categories = it.categories }
         commandRunner.runExclusively {
-            CreateHabitCommand(modelFactory, habitList, model).also { it.run() }
+            val command = CreateHabitCommand(modelFactory, habitList, model).also { it.run() }
+            if (old != null) copyHistory(old, requireNotNull(habitList.getByUUID(uuid)), before.leftOn)
+            command
         }
-        val habit = requireNotNull(habitList.getByUUID(model.uuid))
-        jointSync.join(habit, metadata, canonical(invitation.serverUrl))
+        val habit = requireNotNull(habitList.getByUUID(uuid))
+        jointSync.join(habit, metadata, canonical(invitation.serverUrl), before?.memberships.orEmpty())
         return habit
+    }
+
+    /** What is left of an earlier membership of the user: the frozen habit, if it was not deleted. */
+    private class Before(val habit: Habit?, val leftOn: LocalDate, val memberships: List<Membership>)
+
+    /**
+     * Ends the earlier part of the user in [joint] for good, before joining
+     * again: the old habit stays as it was, its share ends.
+     */
+    private suspend fun retire(joint: JointHabit): Before {
+        // Removed, and not chosen yet how to go on
+        if (joint.state != JointHabit.State.ENDED) leave(joint.habitUuid, continueAlone = false)
+        val own = requireNotNull(store.members(joint.jointId).own()) { "not a member" }
+        val leftOn = requireNotNull(own.leftOn) { "still a member" }
+        val habit = habitList.getByUUID(joint.habitUuid)
+        val share = habit?.let { sharing.sharesOf(it) }?.firstOrNull { it.shareId == joint.ownShareId }
+        if (share != null) {
+            publish()
+            // Who invites the user again knows that they left
+            sharing.stopSharing(share)
+            publish()
+        }
+        commandRunner.runExclusively {
+            store.retire(joint.habitUuid)
+            null
+        }
+        return Before(habit, leftOn, own.earlier + Membership(requireNotNull(own.countsSince), leftOn))
+    }
+
+    /** The entries, notes and pauses of the earlier membership, so that it keeps counting. */
+    private fun copyHistory(from: Habit, to: Habit, until: LocalDate) {
+        from.originalEntries.getKnown().filter { !it.date.isNewerThan(until) }.forEach { to.originalEntries.add(it) }
+        from.pauses.getAll().forEach { to.pauses.add(it) }
+        to.recompute()
+        habitList.resort()
     }
 
     /**
@@ -385,7 +456,7 @@ class JointGroups(
         val joint = store.findByHabit(habitUuid) ?: return emptyList()
         val me = fingerprint()
         val published = friends.friendShares()
-            .mapNotNull { share -> share.metadata?.joint?.takeIf { it.id == joint.jointId } }
+            .mapNotNull { share -> share.metadata?.joint?.takeIf { it.id == joint.sharedId } }
             .flatMap { it.members }
         return store.members(joint.jointId).map { member ->
             val friend = if (member.fingerprint == me) null else friendOf(member)
@@ -574,7 +645,10 @@ class JointGroups(
                 val connected = others.all { it.granted && friendOf(it) != null } &&
                     counting.all { jointSync.isFollowed(it) }
                 if (connected && counting.size < MAX_MEMBERS) {
-                    started = own.copy(countsSince = getToday(), state = JointMember.State.ACTIVE)
+                    // A first day of its own, also when left and joined again on one day
+                    val free = own.earlier.lastOrNull()?.since?.plus(1)
+                    val since = if (free != null && free.isNewerThan(getToday())) free else getToday()
+                    started = own.copy(countsSince = since, state = JointMember.State.ACTIVE)
                 }
             }
             if ((started != null || own.countsSince != null) && joint.state == JointHabit.State.JOINING) {

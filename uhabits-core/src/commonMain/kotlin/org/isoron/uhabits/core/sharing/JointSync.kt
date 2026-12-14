@@ -27,6 +27,7 @@ import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.Dormancy
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.Membership
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.asCustom
 import org.isoron.uhabits.core.preferences.Preferences
@@ -140,9 +141,15 @@ class JointSync(
     /**
      * Makes [habit], a new habit of this device, part of the joint habit of the
      * invitation [metadata] and takes over its settings. The own membership
-     * starts once [updateMember] sets `countsSince`.
+     * starts once [updateMember] sets `countsSince`. [earlier] are the own
+     * memberships before, when joining again.
      */
-    suspend fun join(habit: Habit, metadata: SharedHabitMetadata, serverUrl: String): JointHabit {
+    suspend fun join(
+        habit: Habit,
+        metadata: SharedHabitMetadata,
+        serverUrl: String,
+        earlier: List<Membership> = emptyList()
+    ): JointHabit {
         val uuid = requireNotNull(habit.uuid) { "habit has no uuid" }
         val invitation = requireNotNull(metadata.joint) { "not a joint habit" }
         require(store.findByHabit(uuid) == null && store.findByJointId(invitation.id) == null) { "joined already" }
@@ -161,7 +168,15 @@ class JointSync(
             )
         )
         store.putMember(
-            JointMember(invitation.id, me, canonical(serverUrl), null, null, JointMember.State.JOINING)
+            JointMember(
+                invitation.id,
+                me,
+                canonical(serverUrl),
+                null,
+                null,
+                JointMember.State.JOINING,
+                earlier = earlier
+            )
         )
         commandRunner.runExclusively { reconcile(uuid, listOf(View(null, null, metadata))) }
         return requireNotNull(store.findByHabit(uuid))
@@ -170,12 +185,19 @@ class JointSync(
     /**
      * Stores a change of a member made on this device (invite, join, leave,
      * remove) and publishes it. `countsSince` is set once, by the member's own
-     * device. Coming back after `leftOn` means a later `countsSince` and no
-     * `leftOn`.
+     * device. Coming back after `leftOn` means a new membership: the old one
+     * moves to `earlier`, `countsSince` and `leftOn` are empty again.
      */
     fun updateMember(member: JointMember) {
-        val since = member.published().normalized().since
-        store.putMember(member.copy(serverUrl = canonical(member.serverUrl), countsSince = since))
+        val normalized = member.published().normalized()
+        store.putMember(
+            member.copy(
+                serverUrl = canonical(member.serverUrl),
+                countsSince = normalized.since,
+                leftOn = normalized.left,
+                earlier = normalized.earlier
+            )
+        )
         store.findByJointId(member.jointId)?.let { enqueueMeta(it.habitUuid) }
     }
 
@@ -276,7 +298,7 @@ class JointSync(
             val pin = known.firstOrNull { it.friendshipId == share.friendshipId && it.serverUrl == server }
                 ?: return@mapNotNull null
             View(pin.fingerprint, share, metadata)
-        }.sortedBy { it.sender }
+        }.sortedWith(compareBy<View> { it.sender }.thenBy { it.share?.id })
     }
 
     /** Merges [views] into the joint habit of [habitUuid]; returns the command that changed the habit. */
@@ -303,7 +325,7 @@ class JointSync(
                 for (member in published.members) {
                     if (!gone || member.fp == view.sender) merge(joint.jointId, member)
                 }
-                if (view.share != null) link(joint.jointId, view.sender!!, view.share)
+                if (view.share != null) link(joint.jointId, view.sender!!, view.share, published)
                 if (gone || !isNewer(published, joint)) continue
                 val settings = JointSettings.of(view.metadata) ?: continue
                 if (joint.configRevision > 0 && published.by != me) {
@@ -359,11 +381,13 @@ class JointSync(
         val old = known?.published()
         val merged = old?.merge(incoming) ?: incoming.normalized()
         if (merged == old) return
-        val replaced = old != null && merged.since != old.since && old.left != null
+        // Somebody who joins again gets access anew, and sends a new habit
+        val replaced = old != null && merged.earlier.size > old.earlier.size
+        val previous = known?.state?.takeIf { !replaced }
         val state = when {
-            merged.left != null -> if (known?.state == JointMember.State.REMOVED) JointMember.State.REMOVED else JointMember.State.LEFT
+            merged.left != null -> if (previous == JointMember.State.REMOVED) JointMember.State.REMOVED else JointMember.State.LEFT
             merged.since != null -> JointMember.State.ACTIVE
-            else -> known?.state ?: JointMember.State.INVITED
+            else -> previous ?: JointMember.State.INVITED
         }
         store.putMember(
             JointMember(
@@ -371,25 +395,29 @@ class JointSync(
                 fingerprint = incoming.fp,
                 serverUrl = merged.server,
                 friendshipId = known?.friendshipId,
-                friendShareId = known?.friendShareId,
+                friendShareId = known?.friendShareId?.takeIf { !replaced },
                 state = state,
                 countsSince = merged.since,
                 leftOn = merged.left,
                 dormancies = merged.dormant,
-                granted = !replaced && known?.granted == true
+                granted = !replaced && known?.granted == true,
+                earlier = merged.earlier
             )
         )
     }
 
     /** Remembers which followed habit and friendship belong to the member. */
-    private fun link(jointId: String, fingerprint: String, share: FriendShare) {
+    private fun link(jointId: String, fingerprint: String, share: FriendShare, published: JointMetadata) {
         val member = store.members(jointId).firstOrNull { it.fingerprint == fingerprint } ?: return
+        // Not the habit of an earlier membership of somebody who is back
+        val own = published.members.firstOrNull { it.fp == fingerprint }
+        if (member.leftOn == null && (own == null || own.left != null || own.earlier.size < member.earlier.size)) return
         val linked = member.copy(friendshipId = share.friendshipId, friendShareId = share.shareId)
         if (linked != member) store.putMember(linked)
     }
 
     private fun publishedBy(joint: JointHabit, settings: JointSettings) = JointMetadata(
-        id = joint.jointId,
+        id = joint.sharedId,
         since = joint.since,
         createdBy = joint.createdBy,
         rev = joint.configRevision,
@@ -413,7 +441,7 @@ class JointSync(
         }?.takeIf { it.isNotBlank() }
 
     private fun JointMember.published() =
-        JointMetadataMember(fingerprint, serverUrl, countsSince, leftOn, dormancies)
+        JointMetadataMember(fingerprint, serverUrl, countsSince, leftOn, dormancies, earlier = earlier)
 
     internal fun enqueueMeta(habitUuid: String) {
         val active = shares.findActiveByHabit(habitUuid)

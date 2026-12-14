@@ -187,6 +187,17 @@ class JointEvaluatorTest : BaseUnitTest() {
     }
 
     @Test
+    fun anEarlierMembershipKeepsCounting() {
+        val b = member("b", habit("x..xx"), since = 24).copy(earlier = listOf(Membership(day(21), day(22))))
+        val result = evaluate(member("a", habit("xxxxx")), b)
+        assertEquals(listOf("a", "b"), result.on(21).done)
+        assertEquals(listOf("a"), result.on(22).done)
+        assertEquals(listOf("a", "b"), result.on(24).done)
+        assertEquals(5, result.count)
+        assertEquals(day(21), b.firstSince)
+    }
+
+    @Test
     fun weeklyGoalsDoNotNeedTheSameDay() {
         val weekly: Habit.() -> Unit = { frequency = Frequency(2, 7); calendarPeriod = true }
         val result = evaluate(

@@ -29,6 +29,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.HealthConnectDataType
+import org.isoron.uhabits.core.models.Membership
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.Reminder
@@ -307,7 +308,8 @@ class JointGroupsTest : BaseUnitTest() {
             syncer.sync()
         }
 
-        val joint: JointHabit get() = store.findAll().single()
+        /** The joint habit the user takes part in, or took part in last. */
+        val joint: JointHabit get() = store.findAll().single { it.jointId == it.sharedId }
         fun member(other: Device) = store.members(joint.jointId).first { it.fingerprint == other.fp }
         val countsSince get() = member(this).countsSince
         val habit: Habit get() = habits.getByUUID(joint.habitUuid)!!
@@ -825,6 +827,110 @@ class JointGroupsTest : BaseUnitTest() {
         bob.groups.connect()
         assertNotNull(bob.habits.getByUUID(uuid))
         assertFalse(bob.joint.deletePending)
+    }
+
+    /** bob counted two days, left for two and is back since today (the fifth day). */
+    private suspend fun rejoined(): Triple<Device, Device, String> {
+        val (alice, bob) = group("alice", "bob")
+        val first = getToday()
+        for (day in 0..1) {
+            setToday(first.plus(day))
+            alice.record(10_000_000)
+            bob.record(10_000_000, notes = "day $day")
+            run(alice, bob)
+        }
+        setToday(first.plus(2))
+        val old = bob.joint.habitUuid
+        bob.groups.leave(old, continueAlone = false)
+        run(alice, bob)
+        for (day in 2..3) {
+            setToday(first.plus(day))
+            alice.record(10_000_000)
+            run(alice, bob)
+        }
+        setToday(first.plus(4))
+        val uuid = alice.joint.habitUuid
+        assertEquals(listOf(bob.fp), alice.groups.invitable(uuid).map { it.fingerprint })
+        alice.groups.invite(uuid, listOf(alice.friend(bob)))
+        run(alice, bob)
+
+        val share = bob.friends.friendShares().single { bob.groups.invitedAgain(it.metadata) != null }
+        bob.groups.join(share)
+        run(bob, alice)
+        return Triple(alice, bob, old)
+    }
+
+    @Test
+    fun testJoiningAgainKeepsTheEarlierMembership() = runTest {
+        val first = getToday()
+        val (alice, bob, old) = rejoined()
+
+        assertTrue(bob.joint.habitUuid != old)
+        assertEquals(first.plus(4), bob.countsSince)
+        for (device in listOf(alice, bob)) {
+            val member = device.member(bob)
+            assertEquals(listOf(Membership(first, first.plus(2))), member.earlier, device.name)
+            assertEquals(first.plus(4), member.countsSince)
+            assertNull(member.leftOn)
+            assertTrue(member.granted == (device === alice))
+        }
+        assertEquals("day 0", bob.habit.originalEntries.get(first).notes)
+
+        bob.record(10_000_000)
+        alice.record(10_000_000)
+        run(bob, alice)
+        val progress = alice.progress()
+        progress.attach()
+        val units = alice.habit.joint!!.result.units.associateBy { it.date }
+        for (day in listOf(0, 1, 4)) {
+            assertEquals(2, units.getValue(first.plus(day)).done.size, "day $day")
+        }
+        for (day in listOf(2, 3)) assertEquals(listOf(alice.fp), units.getValue(first.plus(day)).done, "day $day")
+        assertEquals(5, alice.habit.joint!!.result.count)
+
+        // The new habit of bob shows the days he counted
+        val own = bob.progress()
+        own.attach()
+        assertEquals(
+            listOf(first, first.plus(1), first.plus(4)),
+            bob.habit.joint!!.result.units.map { it.date }
+        )
+        assertEquals(3, bob.habit.joint!!.result.count)
+        // and the old one stays as it was
+        val frozen = bob.habits.getByUUID(old)!!
+        assertTrue(frozen.isArchived)
+        assertEquals(first.plus(2), frozen.team!!.asOf)
+        assertEquals(2, frozen.joint!!.result.count)
+        assertEquals(JointHabit.State.ENDED, bob.store.findByHabit(old)!!.state)
+        assertNull(bob.groups.pendingExit(old))
+    }
+
+    @Test
+    fun testARemovedMemberCanBeInvitedAgainBeforeChoosing() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        val old = bob.joint.habitUuid
+        val today = getToday()
+        alice.groups.remove(alice.joint.habitUuid, bob.fp)
+        run(alice, bob, carol)
+        assertEquals(JointExit.REMOVED, bob.groups.pendingExit(old))
+        // What was sent before the removal is no invitation
+        assertTrue(bob.friends.friendShares().none { bob.groups.invitationIn(it.metadata) != null })
+
+        alice.groups.invite(alice.joint.habitUuid, listOf(alice.friend(bob)))
+        run(alice, carol, bob)
+        bob.groups.join(bob.friends.friendShares().first { bob.groups.invitedAgain(it.metadata) != null })
+        run(bob, carol, alice)
+
+        // Removed and back on the day he joined: the new membership gets a first day of its own
+        for (device in listOf(alice, bob, carol)) {
+            val member = device.member(bob)
+            assertNull(member.leftOn, device.name)
+            assertEquals(today.plus(1), member.countsSince, device.name)
+            assertEquals(listOf(Membership(today, today)), member.earlier, device.name)
+        }
+        assertTrue(carol.member(bob).granted)
+        assertEquals(2, bob.habits.size())
+        assertEquals(JointHabit.State.ENDED, bob.store.findByHabit(old)!!.state)
     }
 
     @Test

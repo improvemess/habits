@@ -26,21 +26,29 @@ import org.isoron.platform.time.LocalDate
  * One member of a joint habit (see #440). [habit] holds the member's own entries, already recomputed,
  * with the shared settings; it is null while the member's data has not arrived. [history] is only used
  * if the habit has no cheat day rule of its own. The member counts from [countsSince] on, until the
- * day before they left ([leftOn]), except while they are [dormant]. [knownUntil] is the day the data
+ * day before they left ([leftOn]), and in their [earlier] memberships, except while they are
+ * [dormant]. [countsSince] is null while somebody who joins again does not count yet. [knownUntil] is the day the data
  * was fetched last: nothing from that day on can count as missed yet. Null if the data is complete.
  */
 data class JointMember(
     val id: String,
     val habit: Habit?,
-    val countsSince: LocalDate,
+    val countsSince: LocalDate?,
     val leftOn: LocalDate? = null,
     val dormant: List<Dormancy> = emptyList(),
     val history: CheatDayHistory = CheatDayHistory(),
-    val knownUntil: LocalDate? = null
+    val knownUntil: LocalDate? = null,
+    val earlier: List<Membership> = emptyList()
 ) {
+    private val periods: List<Membership> =
+        (earlier + listOfNotNull(countsSince?.let { Membership(it, leftOn) })).filter { it.counted }
+
+    /** First day the member ever counted. */
+    val firstSince: LocalDate? get() = periods.minByOrNull { it.since.daysSince2000 }?.since
+
     /** Whether the member takes part in the unit [start]..[end]; only in units they belong to completely. */
     fun countsIn(start: LocalDate, end: LocalDate): Boolean =
-        !start.isOlderThan(countsSince) && (leftOn == null || end.isOlderThan(leftOn)) &&
+        periods.any { !start.isOlderThan(it.since) && (it.left == null || end.isOlderThan(it.left)) } &&
             dormant.none { it.overlaps(start, end) }
 
     /** Whether a unit ending on [date] that is not done may only look so because data is missing. */
@@ -157,7 +165,7 @@ object JointEvaluator {
         val outcomes = CheatDayEvaluator.unitsOf(habit, unit, today, firstWeekday)
             .filter { member.countsIn(it.start, it.date) && (it.done || !member.isStale(it.date, today)) }
         // Own cheat days only: the stock starts when the member joins
-        val start = member.countsSince.takeIf { !it.isNewerThan(today) }
+        val start = member.firstSince?.takeIf { !it.isNewerThan(today) }
         val result = CheatDayEvaluator.evaluate(outcomes, unit, start) {
             habit.cheatDayOverrides.levelOn(it, member.history)
         }
