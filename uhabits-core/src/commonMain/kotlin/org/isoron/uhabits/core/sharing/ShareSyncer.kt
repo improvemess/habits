@@ -19,7 +19,6 @@
 package org.isoron.uhabits.core.sharing
 
 import org.isoron.uhabits.core.events.HabitEvent
-import org.isoron.uhabits.core.events.HabitEventFactory
 import org.isoron.uhabits.core.io.Logging
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -44,7 +43,8 @@ class ShareSyncer(
     tokens: DeviceTokenStore,
     ownerIdentityStore: OwnerIdentityStore,
     private val deviceIdentity: DeviceIdentity,
-    logging: Logging
+    logging: Logging,
+    private val metadataSource: ShareMetadataSource = ShareMetadataSource.PLAIN
 ) {
     enum class Result { DONE, RETRY }
 
@@ -121,7 +121,7 @@ class ShareSyncer(
     }
 
     private suspend fun sendMeta(server: String, token: String, share: Share, habit: Habit) {
-        val metadata = SharedHabitMetadata.from(HabitEventFactory.snapshot(habit), share.historyStart)
+        val metadata = metadataSource.metadataOf(habit, share.historyStart)
         api.putMeta(server, token, share.shareId, SharePayloads.sealMetadata(share.key, share.shareId, metadata))
     }
 

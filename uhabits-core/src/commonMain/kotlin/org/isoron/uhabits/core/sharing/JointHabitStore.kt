@@ -41,7 +41,9 @@ data class JointHabit(
     /** Fingerprint of the member who changed the settings last. */
     val configBy: String,
     /** Fingerprint of the creator. */
-    val createdBy: String
+    val createdBy: String,
+    /** The shared settings of this revision, encoded [JointSettings]; null before they arrived. */
+    val settings: String? = null
 ) {
     enum class State { INVITED, JOINING, ACTIVE, ENDED }
 }
@@ -79,7 +81,7 @@ class JointHabitStore(private val db: Database) {
     fun put(habit: JointHabit) {
         db.run(
             "INSERT OR REPLACE INTO JointHabits(habit, joint_id, own_share_id, state, since, config_rev, " +
-                "config_updated_at, config_by, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                "config_updated_at, config_by, created_by, settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ) {
             bindText(1, habit.habitUuid)
             bindText(2, habit.jointId)
@@ -90,6 +92,7 @@ class JointHabitStore(private val db: Database) {
             bindLong(7, habit.configUpdatedAt)
             bindText(8, habit.configBy)
             bindText(9, habit.createdBy)
+            bindTextOrNull(10, habit.settings)
         }
     }
 
@@ -164,7 +167,7 @@ class JointHabitStore(private val db: Database) {
     private fun queryHabits(where: String, bind: PreparedStatement.() -> Unit): List<JointHabit> {
         val stmt = db.prepareStatement(
             "SELECT habit, joint_id, own_share_id, state, since, config_rev, config_updated_at, config_by, " +
-                "created_by FROM JointHabits $where ORDER BY joint_id"
+                "created_by, settings FROM JointHabits $where ORDER BY joint_id"
         )
         stmt.bind()
         val result = mutableListOf<JointHabit>()
@@ -179,7 +182,8 @@ class JointHabitStore(private val db: Database) {
                     configRevision = stmt.getLong(5),
                     configUpdatedAt = stmt.getLong(6),
                     configBy = stmt.getText(7),
-                    createdBy = stmt.getText(8)
+                    createdBy = stmt.getText(8),
+                    settings = stmt.getTextOrNull(9)
                 )
             )
         }

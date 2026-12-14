@@ -38,7 +38,8 @@ class JointHabitStoreTest : BaseUnitTest() {
         configRevision = 3,
         configUpdatedAt = 100,
         configBy = "fp2",
-        createdBy = "fp1"
+        createdBy = "fp1",
+        settings = "{\"name\":\"Steps\"}"
     )
 
     private val members = listOf(
