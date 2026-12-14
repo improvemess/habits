@@ -298,3 +298,12 @@ fun View.applyToolbarInsets() {
         insets
     }
 }
+
+/** Colors the underline of an input in [color] (the habit color) while it has focus and mutes it otherwise. */
+fun EditText.tintUnderline(color: Int) {
+    val muted = StyledResources(context).getColor(R.attr.contrast60)
+    backgroundTintList = android.content.res.ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+        intArrayOf(color, muted)
+    )
+}

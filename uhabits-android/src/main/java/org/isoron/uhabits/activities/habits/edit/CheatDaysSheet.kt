@@ -34,6 +34,7 @@ import com.google.android.material.button.MaterialButton
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.utils.dismissCurrentAndShow
+import org.isoron.uhabits.utils.tintUnderline
 
 /**
  * The sheet in which the cheat days of a habit are chosen (see #303): "x cheat days per y completed days",
@@ -147,6 +148,7 @@ class CheatDaysSheet(
         gravity = Gravity.CENTER
         minEms = 2
         setSelectAllOnFocus(true)
+        tintUnderline(accent)
     }
 
     private fun label(text: String) = TextView(activity).apply {
