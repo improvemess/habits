@@ -128,6 +128,14 @@ class HabitsApplication : Application() {
 
         val taskRunner = component.taskRunner
         taskRunner.execute {
+            // Countdown alarms do not survive an app update or a reboot, so set them again (see #416)
+            if (!isTestMode()) {
+                try {
+                    org.isoron.uhabits.timer.HabitTimerController(context).rescheduleAlarms()
+                } catch (e: RuntimeException) {
+                    android.util.Log.e("HabitsApplication", "could not reschedule timer alarms", e)
+                }
+            }
             reminderScheduler.scheduleAll()
             widgetUpdater.updateWidgets()
         }

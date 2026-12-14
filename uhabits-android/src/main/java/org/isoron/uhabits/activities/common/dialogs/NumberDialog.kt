@@ -189,16 +189,38 @@ class NumberDialog : AppCompatDialogFragment() {
             dismissedViaSaveAction = true
             dismissAllowingStateLoss()
         }
+        view.countdownBtn.setOnClickListener {
+            val input = android.widget.EditText(requireContext()).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                hint = getString(R.string.timer_countdown_minutes)
+            }
+            android.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.timer_countdown)
+                .setView(input)
+                .setPositiveButton(R.string.timer_countdown_start) { _, _ ->
+                    val minutes = input.text.toString().toLongOrNull() ?: 0
+                    if (minutes > 0 && isAdded) {
+                        controller.start(habitId, minutes * 60_000)
+                        dismissedViaSaveAction = true
+                        dismissAllowingStateLoss()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
         tick = object : Runnable {
             override fun run() {
                 // removeCallbacks does not reach a view that is already detached, so the tick can still
                 // fire after the dialog is gone: stop on its own then instead of touching a dead fragment
                 if (!isAdded) return
                 val timer = controller.runningTimer(habitId)
+                view.countdownBtn.visibility = if (timer == null) View.VISIBLE else View.GONE
+                val now = System.currentTimeMillis()
                 view.timerBtn.text = if (timer == null) {
                     getString(R.string.timer_start)
                 } else {
-                    getString(R.string.timer_stop) + " · " + HabitTimer.formatElapsed(timer.elapsedMillis(System.currentTimeMillis()))
+                    val shown = if (timer.isCountdown) timer.remainingMillis(now) else timer.elapsedMillis(now)
+                    getString(R.string.timer_stop) + " · " + HabitTimer.formatElapsed(shown)
                 }
                 view.timerBtn.postDelayed(this, 1000)
             }

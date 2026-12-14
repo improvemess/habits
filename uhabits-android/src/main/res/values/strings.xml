@@ -104,6 +104,11 @@
     <string name="timer_start">Start timer</string>
     <string name="timer_stop">Stop timer</string>
     <string name="timer_stop_short">Stop</string>
+    <string name="timer_countdown">Countdown…</string>
+    <string name="timer_countdown_minutes">Minutes</string>
+    <string name="timer_countdown_start">Start</string>
+    <string name="timer_finished">Time is up</string>
+    <string name="timer_alarm_channel">Timer alarms</string>
     <string name="timer_channel">Timers</string>
     <string name="timer_running">Timer running</string>
     <string name="save">Save</string>

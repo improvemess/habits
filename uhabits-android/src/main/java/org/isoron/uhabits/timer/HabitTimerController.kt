@@ -18,12 +18,14 @@
  */
 package org.isoron.uhabits.timer
 
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.isoron.platform.time.computeToday
@@ -45,18 +47,21 @@ class HabitTimerController(context: Context) {
 
     fun runningTimer(habitId: Long): HabitTimer? = prefs.getRunningTimer(habitId)
 
-    fun start(habitId: Long) {
+    /** Starts a stopwatch, or a countdown of [durationMillis] (see #416) that rings when it is over. */
+    fun start(habitId: Long, durationMillis: Long = 0) {
         val habit = habitList.getById(habitId) ?: return
         if (!habit.supportsTimer) return
-        val timer = HabitTimer(habitId, System.currentTimeMillis(), computeToday(prefs.midnightDelayHours, 0))
+        val timer = HabitTimer(habitId, System.currentTimeMillis(), computeToday(prefs.midnightDelayHours, 0), durationMillis)
         prefs.startTimer(timer)
         showNotification(habit.name, timer)
+        if (timer.isCountdown) scheduleAlarm(timer)
     }
 
     /** Stops the timer and adds the elapsed time to the day it was started on. */
     fun stop(habitId: Long) {
         val timer = prefs.stopTimer(habitId) ?: return
         NotificationManagerCompat.from(context).cancel(notificationId(habitId))
+        cancelAlarm(habitId)
         val habit = habitList.getById(habitId) ?: return
         val added = timer.elapsedValue(System.currentTimeMillis())
         if (added <= 0) return
@@ -89,7 +94,8 @@ class HabitTimerController(context: Context) {
             .setContentText(context.getString(R.string.timer_running))
             .setContentIntent(component.pendingIntentFactory.showHabit(habitList.getById(timer.habitId)!!))
             .setUsesChronometer(true)
-            .setWhen(timer.startMillis)
+            .setChronometerCountDown(timer.isCountdown)
+            .setWhen(if (timer.isCountdown) timer.endMillis else timer.startMillis)
             .setShowWhen(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -102,10 +108,83 @@ class HabitTimerController(context: Context) {
         }
     }
 
+    private fun alarmIntent(habitId: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (habitId % Int.MAX_VALUE).toInt(),
+        Intent(context, TimerReceiver::class.java).apply {
+            action = TimerReceiver.ACTION_FINISHED
+            data = Uri.parse("timer://finished/$habitId")
+            putExtra(TimerReceiver.EXTRA_HABIT, habitId)
+        },
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /**
+     * Rings when the countdown is over, also when the app is closed. An exact alarm is used when the
+     * system allows it (the manifest already declares the permission for reminders); otherwise the
+     * alarm may be a little late.
+     */
+    private fun scheduleAlarm(timer: HabitTimer) {
+        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = alarmIntent(timer.habitId)
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+        if (exact) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timer.endMillis, intent)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timer.endMillis, intent)
+        }
+    }
+
+    private fun cancelAlarm(habitId: Long) {
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(habitId))
+    }
+
+    /** Sets the alarms of running countdowns again, e.g. after the app was updated or restarted. */
+    fun rescheduleAlarms() {
+        val now = System.currentTimeMillis()
+        for (timer in prefs.getRunningTimers()) {
+            if (!timer.isCountdown) continue
+            if (timer.endMillis <= now) finish(timer.habitId) else scheduleAlarm(timer)
+        }
+    }
+
+    /**
+     * The countdown is over: stops the timer, which records the full duration, and signals it with
+     * sound and vibration in a notification. Does nothing if the timer was stopped before.
+     */
+    fun finish(habitId: Long) {
+        val timer = runningTimer(habitId) ?: return
+        if (!timer.isCountdown) return
+        stop(habitId)
+        val habit = habitList.getById(habitId) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(ALARM_CHANNEL_ID, context.getString(R.string.timer_alarm_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true)
+            }
+        )
+        val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(habit.name)
+            .setContentText(context.getString(R.string.timer_finished))
+            .setContentIntent(component.pendingIntentFactory.showHabit(habit))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId(habitId), notification)
+        } catch (e: SecurityException) {
+            // Notifications are not allowed; the countdown was still recorded
+        }
+    }
+
     private fun notificationId(habitId: Long) = NOTIFICATION_ID_BASE + (habitId % 1_000_000).toInt()
 
     companion object {
         private const val CHANNEL_ID = "TIMERS"
+        private const val ALARM_CHANNEL_ID = "TIMER_ALARM"
         private const val NOTIFICATION_ID_BASE = 2_000_000
     }
 }

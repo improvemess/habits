@@ -27,11 +27,12 @@ import org.isoron.uhabits.timer.HabitTimerController
 /** Stops a habit timer from its notification (see #24). Not exported: only the app sends this. */
 class TimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_STOP) return
+        if (intent.action != ACTION_STOP && intent.action != ACTION_FINISHED) return
         val habitId = intent.getLongExtra(EXTRA_HABIT, -1)
         if (habitId < 0) return
         try {
-            HabitTimerController(context).stop(habitId)
+            val controller = HabitTimerController(context)
+            if (intent.action == ACTION_FINISHED) controller.finish(habitId) else controller.stop(habitId)
         } catch (e: RuntimeException) {
             Log.e("TimerReceiver", "could not stop timer", e)
         }
@@ -39,6 +40,7 @@ class TimerReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_STOP = "org.isoron.uhabits.ACTION_STOP_TIMER"
+        const val ACTION_FINISHED = "org.isoron.uhabits.ACTION_TIMER_FINISHED"
         const val EXTRA_HABIT = "org.isoron.uhabits.EXTRA_HABIT"
     }
 }
