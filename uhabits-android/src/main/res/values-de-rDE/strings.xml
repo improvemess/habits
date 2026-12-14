@@ -133,7 +133,7 @@
     <string name="timer_channel">Timer</string>
     <string name="timer_running">Timer läuft</string>
     <string name="timer_stop_short">Stopp</string>
-    <string name="timer_countdown">Countdown…</string>
+    <string name="timer_countdown">Countdown starten</string>
     <string name="timer_countdown_minutes">Minuten</string>
     <string name="timer_countdown_start">Start</string>
     <string name="timer_finished">Die Zeit ist um</string>

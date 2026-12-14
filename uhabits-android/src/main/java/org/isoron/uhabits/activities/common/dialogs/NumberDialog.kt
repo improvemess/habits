@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AppCompatDialogFragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Amount
@@ -185,6 +186,10 @@ class NumberDialog : AppCompatDialogFragment() {
         if (habitId < 0 || !usesDurationPicker) return
         val controller = HabitTimerController(requireContext())
         view.timerBtn.visibility = View.VISIBLE
+        // Both timer actions read as actions in the habit color; wrapped labels get the room they need
+        arrayOf(view.timerBtn, view.countdownBtn).forEach {
+            it.setTextColor(requireArguments().getInt("color"))
+        }
         view.timerBtn.setOnClickListener {
             if (controller.runningTimer(habitId) != null) controller.stop(habitId) else controller.start(habitId)
             dismissedViaSaveAction = true
@@ -196,7 +201,7 @@ class NumberDialog : AppCompatDialogFragment() {
                 hint = getString(R.string.timer_countdown_minutes)
                 tintUnderline(requireArguments().getInt("color"))
             }
-            android.app.AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.timer_countdown)
                 .setView(input)
                 .setPositiveButton(R.string.timer_countdown_start) { _, _ ->
