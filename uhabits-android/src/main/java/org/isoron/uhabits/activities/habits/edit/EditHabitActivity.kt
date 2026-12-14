@@ -239,6 +239,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.unitInput.setText(habit.unit.singleLine())
             binding.stepInput.setText(habit.stepSize.toString())
             binding.progressionSwitch.isChecked = habit.trackProgression
+            binding.privateBlurSwitch.isChecked = habit.privateBlur
             targetText = habit.targetValue.toString()
             targetChosen = true
             if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
@@ -585,6 +586,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
         habit.type = habitType
         habit.trackProgression = habitType == HabitType.NUMERICAL && binding.progressionSwitch.isChecked
+        habit.privateBlur = binding.privateBlurSwitch.isChecked
         habit.negativeSince = if (isNegative) negativeSince ?: initialNegativeSince(original) else null
         if (habitId < 0) {
             habit.createdOn = getToday()

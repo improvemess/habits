@@ -53,7 +53,7 @@ class HabitTimerController(context: Context) {
         if (!habit.supportsTimer) return
         val timer = HabitTimer(habitId, System.currentTimeMillis(), computeToday(prefs.midnightDelayHours, 0), durationMillis)
         prefs.startTimer(timer)
-        showNotification(habit.name, timer)
+        showNotification(habit.shownName(prefs.isPrivateMode), timer)
         if (timer.isCountdown) scheduleAlarm(timer)
     }
 
@@ -165,7 +165,7 @@ class HabitTimerController(context: Context) {
         )
         val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(habit.name)
+            .setContentTitle(habit.shownName(prefs.isPrivateMode))
             .setContentText(context.getString(R.string.timer_finished))
             .setContentIntent(component.pendingIntentFactory.showHabit(habit))
             .setCategory(NotificationCompat.CATEGORY_ALARM)

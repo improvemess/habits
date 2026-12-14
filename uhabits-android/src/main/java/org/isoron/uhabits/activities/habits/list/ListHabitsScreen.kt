@@ -186,7 +186,8 @@ class ListHabitsScreen(
                     emptySet()
                 },
                 cheatDayHistory = preferences.cheatDayHistory,
-                uncategorizedCollapsed = preferences.isUncategorizedCollapsed
+                uncategorizedCollapsed = preferences.isUncategorizedCollapsed,
+                privateMode = preferences.isPrivateMode
             )
         )
     }

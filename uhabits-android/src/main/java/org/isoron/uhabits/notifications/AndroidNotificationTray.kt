@@ -124,7 +124,7 @@ class AndroidNotificationTray(
 
         val builder = Builder(context, REMINDERS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(habit.name)
+            .setContentTitle(habit.shownName(preferences.isPrivateMode))
             .setContentIntent(pendingIntents.showHabit(habit))
             .setDeleteIntent(pendingIntents.dismissNotification(habit))
             .setSound(null)

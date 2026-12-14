@@ -337,6 +337,8 @@
     <string name="step_size">Step size</string>
     <string name="track_progression">Track progression</string>
     <string name="track_progression_hint">For values like body weight: proposes the last value</string>
+    <string name="private_blur">Blur in private mode</string>
+    <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="counter_now_at">Now at %1$s</string>
     <string name="undo">Undo</string>
@@ -562,6 +564,8 @@
     <string name="pref_midnight_delay_title">Extend day a few hours past midnight</string>
     <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Also applies to time-of-day habits: a time like 00:30 then counts for the previous day. Requires app restart.</string>
     <string name="pref_streak_flame_title">Show streak flame</string>
+    <string name="pref_private_mode_title">Private mode</string>
+    <string name="pref_private_mode_description">Blurs the name of every habit marked &quot;Blur in private mode&quot; in the habit list, and masks it in widgets, notifications and the title of the habit screen. Checkmarks stay visible.</string>
     <string name="pref_streak_flame_description">Show a flame with the number of days you completed the habit in a row instead of the score circle. Days off allowed by the habit frequency keep the streak alive without adding to the number.</string>
     <string name="share_with_friends">Share with friends</string>
     <string name="share_server">Server: %1$s</string>

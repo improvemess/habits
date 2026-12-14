@@ -22,6 +22,8 @@ package org.isoron.uhabits.activities.habits.list.views
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PointF
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -50,6 +52,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.RingView
 import org.isoron.uhabits.activities.common.views.StreakFlameView
 import org.isoron.uhabits.activities.common.views.shortRes
+import org.isoron.uhabits.core.models.PRIVATE_HABIT_NAME
 import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.inject.ActivityContext
@@ -123,9 +126,21 @@ class HabitCardView(
         val r = newState.record
         val c = getActiveColor(r)
         label.apply {
-            text = r.name
+            // Private mode (see #241): a real blur from Android 12, masked dots before
+            val blurred = r.blurred
+            text = if (blurred && SDK_INT < Build.VERSION_CODES.S) PRIVATE_HABIT_NAME else r.name
             setTextColor(c)
             typeface = Typeface.DEFAULT
+            if (SDK_INT >= Build.VERSION_CODES.S) {
+                setRenderEffect(
+                    if (blurred) {
+                        val radius = dp(6f)
+                        RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                    } else {
+                        null
+                    }
+                )
+            }
         }
         sharedIcon.apply {
             setTextColor(c)

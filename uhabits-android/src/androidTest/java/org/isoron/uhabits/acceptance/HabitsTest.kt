@@ -115,7 +115,7 @@ class HabitsTest : BaseUserInterfaceTest() {
             .perform(ViewActions.replaceText("Line\nbreak"), ViewActions.closeSoftKeyboard())
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
-            .perform(ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("First\r\nSecond"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Line break")))
         Espresso.onView(ViewMatchers.withId(R.id.notesInput))
@@ -123,7 +123,7 @@ class HabitsTest : BaseUserInterfaceTest() {
 
         // Typing Enter does not insert a line break
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
-            .perform(ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
+            .perform(ViewActions.scrollTo(), ViewActions.clearText(), ViewActions.typeText("Typed\n"), ViewActions.closeSoftKeyboard())
         Espresso.onView(ViewMatchers.withId(R.id.nameInput))
             .check(ViewAssertions.matches(ViewMatchers.withText("Typed")))
     }
