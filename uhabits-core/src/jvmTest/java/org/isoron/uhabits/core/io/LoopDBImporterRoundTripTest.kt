@@ -32,7 +32,6 @@ import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
 import org.isoron.uhabits.core.models.CheatDayChange
 import org.isoron.uhabits.core.models.CheatDayOverrides
-import org.isoron.uhabits.core.models.CheatDayPeriod
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
@@ -71,9 +70,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
     private val pauseEnd = LocalDate(9004)
     private val cheatDayOverrides = CheatDayOverrides(
         listOf(
-            CheatDayChange(LocalDate(9100), CustomCheatDays(0, CheatDayPeriod.WEEK).id),
+            CheatDayChange(LocalDate(9100), CustomCheatDays(0, 7).id),
             CheatDayChange(LocalDate(9200), CheatDayOverrides.FOLLOW_GLOBAL_ID),
-            CheatDayChange(LocalDate(9300), CustomCheatDays(3, CheatDayPeriod.MONTH).id)
+            CheatDayChange(LocalDate(9300), CustomCheatDays(3, 14).id)
         )
     )
 
@@ -130,9 +129,9 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
 
         // The cheat day level of a habit comes back with its history, all other habits follow the global level (see #228)
         assertEquals(cheatDayOverrides, duration.cheatDayOverrides)
-        assertEquals(CustomCheatDays(0, CheatDayPeriod.WEEK), duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
+        assertEquals(CustomCheatDays(0, 7), duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
         assertNull(duration.cheatDayOverrides.overrideOn(LocalDate(9250)))
-        assertEquals(CustomCheatDays(3, CheatDayPeriod.MONTH), duration.cheatDayOverrides.current)
+        assertEquals(CustomCheatDays(3, 14), duration.cheatDayOverrides.current)
         assertEquals(CheatDayOverrides(), weekdays.cheatDayOverrides)
         assertEquals(CheatDayOverrides(), habitList.getByUUID("uuid-plain")!!.cheatDayOverrides)
 
@@ -216,7 +215,18 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertEquals(HealthConnectDataType.STEPS, duration.healthConnectDataType)
     }
 
-    private suspend fun writeBackup(): UserFile {
+    @Test
+    fun testOlderBackupWithPerWeekAndPerMonthCheatDaysStillImports() = runTest {
+        // Before #303 a habit stored "x per day/week/month" as 1000 + x * 10 + period (1, 2, 3), plus presets
+        val older = "9100:${1000 + 3 * 10 + 2},9200:${1000 + 2 * 10 + 3},9300:2"
+        importBackup(writeBackup(older))
+        val duration = habitList.getByUUID("uuid-duration")!!
+        assertEquals(CustomCheatDays(3, 7), duration.cheatDayOverrides.overrideOn(LocalDate(9150)))
+        assertEquals(CustomCheatDays(2, 30), duration.cheatDayOverrides.overrideOn(LocalDate(9250)))
+        assertEquals(CustomCheatDays(4, 30), duration.cheatDayOverrides.current)
+    }
+
+    private suspend fun writeBackup(storedCheatDays: String = cheatDayOverrides.encode()): UserFile {
         val userFile = copyResourceToTempFile("loop.db")
         val db = databaseOpener().open(userFile.pathString)
         db.migrateTo(DATABASE_VERSION) { TestDatabaseHelper.loadMigrationSQL(it) }
@@ -248,7 +258,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 reminderDays = 127,
                 position = 0,
                 healthConnectDataType = HealthConnectDataType.STEPS.id,
-                cheatDayLevels = cheatDayOverrides.encode()
+                cheatDayLevels = storedCheatDays
             )
         )
         entries.insert(EntryData(habitId = duration, timestamp = created.unixTime, value = 60000))

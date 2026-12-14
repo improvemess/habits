@@ -34,9 +34,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -66,7 +63,6 @@ import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.models.CheatDayLevel
 import org.isoron.uhabits.core.models.CheatDayOverrides
-import org.isoron.uhabits.core.models.CheatDayPeriod
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DurationFormat
@@ -136,8 +132,7 @@ class EditHabitActivity : AppCompatActivity() {
     var streakUnit: StreakUnit? = null
     var streakDisplay = StreakDisplay.DEFAULT
 
-    /** Cheat day level of this habit, null follows the global level (see #228). */
-    /** The cheat days of this habit as "x per period"; null follows the global setting (see #273). */
+    /** The cheat days of this habit as "x per y completed days"; null uses the global level until one is set (see #273, #303). */
     var cheatDays: CustomCheatDays? = null
     var fixedWeekdays = 0
 
@@ -858,94 +853,27 @@ class EditHabitActivity : AppCompatActivity() {
         StreakDisplay.NONE -> getString(R.string.show_streak_none)
     }
 
-    private fun followGlobalLabel(): String =
-        getString(R.string.cheat_days_follow_global, getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes))
-
-    private fun populateCheatDays() {
-        binding.cheatDaysPicker.text = cheatDays?.let { cheatDaysLabel(it) } ?: followGlobalLabel()
+    /** What the picker shows: the rule of the habit, or the name of the global level while it has none of its own. */
+    private fun cheatDaysLabel(): String {
+        val rule = cheatDays
+        if (rule != null) return getString(R.string.cheat_days_per_completed, rule.count, rule.perDays)
+        return getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes)
     }
 
-    private fun cheatDaysLabel(rule: CustomCheatDays): String = getString(
-        when (rule.period) {
-            CheatDayPeriod.DAY -> R.string.cheat_days_per_day
-            CheatDayPeriod.WEEK -> R.string.cheat_days_per_week
-            CheatDayPeriod.MONTH -> R.string.cheat_days_per_month
-        },
-        rule.count
-    )
-
-    /** The periods that make sense for the streak unit: not shorter than a unit, so a daily streak may use all of them. */
-    private fun cheatDayPeriods(): List<CheatDayPeriod> {
-        val unit = streakUnit ?: defaultStreakUnit()
-        val offered = CheatDayPeriod.entries.filter { it.days >= unit.days || it == CheatDayPeriod.MONTH }
-        return (offered + listOfNotNull(cheatDays?.period)).distinct().sortedBy { it.id }
+    private fun populateCheatDays() {
+        binding.cheatDaysPicker.text = cheatDaysLabel()
     }
 
     /**
-     * "x cheat days per day, week or month" for this habit. Saving takes the entered rate, "Reset to default"
-     * (only while one is set) goes back to the global setting, and dismissing changes nothing (see #273).
+     * "x cheat days per y completed days" for this habit, in a sheet like the frequency sheet (see #273, #303).
+     * Applying takes the entered rate, cancelling changes nothing.
      */
     private fun showCheatDaysDialog() {
-        val current = cheatDays
-        val periods = cheatDayPeriods()
-        val pad = InterfaceUtils.dpToPixels(this, 24f).toInt()
-        val info = TextView(this).apply { text = followGlobalLabel() }
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(InputFilter.LengthFilter(2))
-            setSingleLine(true)
-            setText((current?.count ?: CheatDayLevel.DEFAULT.asCustom().count).toString())
-            setSelection(text.length)
-        }
-        val group = RadioGroup(this)
-        val buttons = periods.map { period ->
-            RadioButton(this).apply {
-                id = View.generateViewId()
-                text = getString(
-                    when (period) {
-                        CheatDayPeriod.DAY -> R.string.cheat_days_period_day
-                        CheatDayPeriod.WEEK -> R.string.cheat_days_period_week
-                        CheatDayPeriod.MONTH -> R.string.cheat_days_period_month
-                    }
-                )
-                group.addView(this)
-            } to period
-        }
-        val initial = current?.period ?: CheatDayLevel.DEFAULT.asCustom().period
-        (buttons.firstOrNull { it.second == initial } ?: buttons.first()).first.isChecked = true
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            addView(info)
-            addView(input)
-            addView(group)
-        }
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.cheat_days_title)
-            .setView(content)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
-        if (current != null) {
-            builder.setNeutralButton(R.string.cheat_days_reset) { _, _ ->
-                cheatDays = null
-                populateCheatDays()
-            }
-        }
-        val dialog = builder.create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val period = buttons.first { it.first.id == group.checkedRadioButtonId }.second
-                val count = input.text.toString().toIntOrNull()
-                if (count == null || count < 0 || count > period.maxCount) {
-                    input.error = getString(R.string.cheat_days_invalid, period.maxCount)
-                } else {
-                    cheatDays = CustomCheatDays(count, period)
-                    populateCheatDays()
-                    dialog.dismiss()
-                }
-            }
-        }
-        dialog.dismissCurrentAndShow()
+        val start = cheatDays ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom()
+        CheatDaysSheet(this, start, androidColor) {
+            cheatDays = it
+            populateCheatDays()
+        }.show()
     }
 
     private fun populateStreakUnit() {

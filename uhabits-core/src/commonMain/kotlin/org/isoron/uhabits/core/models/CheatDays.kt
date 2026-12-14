@@ -40,47 +40,58 @@ interface CheatDayRule {
     fun pointsPerCheatDay(unit: StreakUnit): Int
 }
 
-/** The period of [CustomCheatDays]. [id] is part of the stored value. */
-enum class CheatDayPeriod(val id: Int, val days: Int, val maxCount: Int) {
-    DAY(1, 1, 1),
-    WEEK(2, 7, 7),
-    MONTH(3, 30, 31);
+/** The period of the pre-#303 "x per day, week or month" rule; only read to migrate stored values. */
+private enum class LegacyCheatDayPeriod(val id: Int, val days: Int) {
+    DAY(1, 1),
+    WEEK(2, 7),
+    MONTH(3, 30);
 
     companion object {
-        fun fromId(id: Int): CheatDayPeriod? = entries.firstOrNull { it.id == id }
+        fun fromId(id: Int): LegacyCheatDayPeriod? = entries.firstOrNull { it.id == id }
     }
 }
 
 /**
- * "[count] cheat days per [period]" for a single habit (see #273). A new streak starts with [count]; at most
- * [count] can be held (more if the streak unit is longer than the period), so unused cheat days carry
- * over up to that maximum. Every done unit earns its share of the rate: with 2 per month and a daily
- * streak, one cheat day every 15 done days.
+ * "[count] cheat days per [perDays] completed days" for a single habit (see #273, #303). A new streak starts
+ * with [count]; at most [count] can be held (more if the streak unit is longer than [perDays] days), so unused
+ * cheat days carry over up to that maximum. Every done unit earns its share of the rate: with 2 per 30 and a
+ * daily streak, one cheat day every 15 done days.
  */
-data class CustomCheatDays(val count: Int, val period: CheatDayPeriod) : CheatDayRule {
+data class CustomCheatDays(val count: Int, val perDays: Int) : CheatDayRule {
     override val startCheatDays: Int get() = count
     override val cap: Int get() = count
 
-    override fun capFor(unit: StreakUnit): Int = count * maxOf(1, unit.days / period.days)
+    override fun capFor(unit: StreakUnit): Int = count * maxOf(1, unit.days / perDays)
 
     override fun earnedPerDoneUnit(unit: StreakUnit): Int = count * unit.days
 
-    override fun pointsPerCheatDay(unit: StreakUnit): Int = if (count > 0) period.days else 0
+    override fun pointsPerCheatDay(unit: StreakUnit): Int = if (count > 0) perDays else 0
 
     /** The value stored in the history of a habit (see [CheatDayOverrides]). */
-    val id: Int get() = ID_BASE + count * 10 + period.id
+    val id: Int get() = ID_BASE + count * 1000 + perDays
 
-    /** Whether [count] is within the bound of the period. */
-    val isValid: Boolean get() = count in 0..period.maxCount
+    /** Whether [count] and [perDays] are within their bounds. */
+    val isValid: Boolean get() = count in 0..MAX_COUNT && perDays in 1..MAX_PER_DAYS
 
     companion object {
-        const val ID_BASE = 1000
+        /** Stored values from this base on are "count per perDays completed days". */
+        const val ID_BASE = 10000
+        const val MAX_COUNT = 99
+        const val MAX_PER_DAYS = 999
+
+        /** Base of the stored values of the older "x per day, week or month" rule (id = base + count * 10 + period). */
+        private const val LEGACY_ID_BASE = 1000
 
         fun fromId(id: Int): CustomCheatDays? {
-            if (id < ID_BASE) return null
-            val rest = id - ID_BASE
-            val period = CheatDayPeriod.fromId(rest % 10) ?: return null
-            return CustomCheatDays(rest / 10, period).takeIf { it.isValid }
+            if (id >= ID_BASE) {
+                val rest = id - ID_BASE
+                return CustomCheatDays(rest / 1000, rest % 1000).takeIf { it.isValid }
+            }
+            if (id < LEGACY_ID_BASE) return null
+            // Days, weeks and months are 1, 7 and 30 completed days: the same rate for a daily streak
+            val rest = id - LEGACY_ID_BASE
+            val period = LegacyCheatDayPeriod.fromId(rest % 10) ?: return null
+            return CustomCheatDays(rest / 10, period.days).takeIf { it.isValid }
         }
     }
 }
@@ -90,9 +101,9 @@ fun cheatDayRuleFromId(id: Int): CheatDayRule? = CustomCheatDays.fromId(id) ?: C
 
 /** [CustomCheatDays] that come closest to the preset [level], which is no longer offered per habit (see #273). */
 fun CheatDayLevel.asCustom(): CustomCheatDays = when (this) {
-    CheatDayLevel.STRICT -> CustomCheatDays(0, CheatDayPeriod.WEEK)
-    CheatDayLevel.BALANCED -> CustomCheatDays(2, CheatDayPeriod.MONTH)
-    CheatDayLevel.RELAXED -> CustomCheatDays(4, CheatDayPeriod.MONTH)
+    CheatDayLevel.STRICT -> CustomCheatDays(0, 7)
+    CheatDayLevel.BALANCED -> CustomCheatDays(2, 30)
+    CheatDayLevel.RELAXED -> CustomCheatDays(4, 30)
 }
 
 /**
@@ -223,8 +234,8 @@ data class CheatDayOverrides(val changes: List<CheatDayChange> = emptyList()) {
             else -> FOLLOW_GLOBAL_ID
         }
 
-        /** Presets are no longer offered per habit: an older preset becomes its closest custom rule (see #273). */
-        private fun migrated(id: Int): Int = CheatDayLevel.fromId(id)?.asCustom()?.id ?: id
+        /** Presets and the "per day, week or month" rules are no longer offered per habit: they become "x per y completed days" (see #273, #303). */
+        private fun migrated(id: Int): Int = CheatDayLevel.fromId(id)?.asCustom()?.id ?: CustomCheatDays.fromId(id)?.id ?: id
 
         fun decode(text: String?): CheatDayOverrides {
             if (text.isNullOrBlank()) return CheatDayOverrides()

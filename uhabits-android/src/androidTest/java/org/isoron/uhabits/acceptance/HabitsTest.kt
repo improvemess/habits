@@ -351,13 +351,18 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyShowsScreen(EDIT_HABIT)
         typeName("Take a walk")
         openCheatDaysPicker()
-        // Dismissing the dialog changes nothing, and there is no reset while the default applies (see #273)
+        // The sheet only offers "x cheat days per y completed days": no global setting, no per day/week/month (see #303)
+        verifyDisplaysText("cheat days per")
+        verifyDisplaysText("completed days")
         Espresso.onView(ViewMatchers.withText("Reset to default")).check(ViewAssertions.doesNotExist())
-        Espresso.pressBack()
+        Espresso.onView(ViewMatchers.withText(CoreMatchers.containsString("Follow global"))).check(ViewAssertions.doesNotExist())
+        Espresso.onView(ViewMatchers.withText("Cheat days per week")).check(ViewAssertions.doesNotExist())
+        // Cancelling changes nothing
+        clickText("Cancel")
         openCheatDaysPicker()
-        Espresso.onView(ViewMatchers.withClassName(CoreMatchers.endsWith("EditText"))).perform(ViewActions.replaceText("0"))
-        clickText("Cheat days per week")
-        clickText("OK")
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCount)).perform(ViewActions.replaceText("0"))
+        Espresso.onView(ViewMatchers.withId(R.id.cheatDaysPerDays)).perform(ViewActions.replaceText("7"), ViewActions.closeSoftKeyboard())
+        clickText("Apply")
         clickSave()
         // The card sits below the fold, so check its visibility state, not what is on screen
         Espresso.onView(ViewMatchers.withId(R.id.cheatDaysCard))
@@ -365,10 +370,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         // The choice is kept when the editor is opened again
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        verifyDisplaysText("0 per week")
-        openCheatDaysPicker()
-        clickText("Reset to default")
-        verifyDisplaysText("Follow global setting (Balanced)")
+        verifyDisplaysText("0 per 7 completed days")
     }
 
     @Test
