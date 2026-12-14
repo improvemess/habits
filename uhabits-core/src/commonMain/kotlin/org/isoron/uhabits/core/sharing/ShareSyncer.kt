@@ -97,6 +97,11 @@ class ShareSyncer(
                 sendMeta(server, token, share, habit)
                 store.markSent(item)
             }
+            // What is recorded after leaving a joint habit is nobody else's business
+            if (metadataSource.isFrozen(habit)) {
+                pending.filter { it.kind == OutboxItem.Kind.ENTRY }.forEach { store.markSent(it) }
+                return
+            }
             val entries = pending.filter { it.kind == OutboxItem.Kind.ENTRY && it.date!! >= share.historyStart }
             for (chunk in entries.chunked(SharingApi.MAX_ENTRIES_PER_REQUEST)) {
                 api.putEntries(server, token, share.shareId, chunk.map { upload(share, habit, it) })

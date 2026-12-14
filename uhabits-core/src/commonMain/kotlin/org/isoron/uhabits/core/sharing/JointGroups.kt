@@ -20,7 +20,9 @@ package org.isoron.uhabits.core.sharing
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.io.Logging
@@ -44,11 +46,24 @@ data class JointPerson(
     val missingFriendship: Boolean get() = !isMe && member.leftOn == null && friend == null
 }
 
+/** Why the user has to decide how to go on, see [JointGroups.pendingExit]. */
+enum class JointExit {
+    /** Somebody else removed the user. */
+    REMOVED,
+
+    /** Everybody else left. */
+    ALONE
+}
+
 /**
- * Creating, inviting into and joining joint habits, and connecting their
- * members: every member shares their habit with every other member who is a
- * pinned friend, and counts from the day all these connections are in place.
+ * Creating, inviting into, joining and leaving joint habits, and connecting
+ * their members: every member shares their habit with every other member who is
+ * a pinned friend, and counts from the day all these connections are in place.
  * [JointSync] keeps settings and member list the same on all devices.
+ *
+ * Who is gone loses access once they know that they are gone, and who left
+ * stops sharing once the others took their access away, so that both sides
+ * learn about it first. After [GRACE_DAYS] neither waits any longer.
  */
 class JointGroups(
     private val jointSync: JointSync,
@@ -61,6 +76,7 @@ class JointGroups(
     private val preferences: Preferences,
     private val sharing: SharingService,
     private val grants: GrantService,
+    private val access: ShareAccess,
     private val inbox: GrantInbox,
     /** Fingerprint of the own identity. */
     private val fingerprint: () -> String,
@@ -178,6 +194,68 @@ class JointGroups(
         return habit
     }
 
+    /** Whether the user has to choose how to go on with the joint habit of [habitUuid], and why. */
+    fun pendingExit(habitUuid: String): JointExit? {
+        val joint = store.findByHabit(habitUuid)?.takeIf { it.state != JointHabit.State.ENDED } ?: return null
+        val members = store.members(joint.jointId)
+        val own = members.own() ?: return null
+        if (own.leftOn != null) return JointExit.REMOVED
+        val others = members.filter { it.fingerprint != own.fingerprint }
+        return if (others.isNotEmpty() && others.all { it.leftOn != null }) JointExit.ALONE else null
+    }
+
+    /**
+     * Ends the own part in the joint habit of [habitUuid]: by the user's wish,
+     * or because of a [pendingExit]. The habit is archived and keeps what
+     * everybody did until today. With [continueAlone] a personal copy with the
+     * own history takes over, and is returned.
+     */
+    suspend fun leave(habitUuid: String, continueAlone: Boolean): Habit? {
+        var solo: Habit? = null
+        var left = false
+        // Not waiting for a running [connect]: leaving works at once, also without a connection
+        commandRunner.runExclusively {
+            val joint = store.findByHabit(habitUuid)?.takeIf { it.state != JointHabit.State.ENDED }
+                ?: return@runExclusively null
+            val habit = habitList.getByUUID(habitUuid) ?: return@runExclusively null
+            val own = store.members(joint.jointId).own() ?: return@runExclusively null
+            store.put(joint.copy(state = JointHabit.State.ENDED))
+            if (own.leftOn == null) {
+                jointSync.updateMember(own.copy(leftOn = getToday(), state = JointMember.State.LEFT))
+            }
+            left = true
+            if (!continueAlone) return@runExclusively null
+            val (command, copy) = createSoloCopy(habit)
+            solo = copy
+            command
+        }
+        if (!left) return null
+        commandRunner.runExclusively {
+            val habit = habitList.getByUUID(habitUuid) ?: return@runExclusively null
+            // Nothing fills the frozen habit any more; the copy took over
+            habit.healthConnectDataType = null
+            if (solo != null) habit.reminder = null
+            ArchiveHabitsCommand(habitList, listOf(habit)).also { it.run() }
+        }
+        return solo
+    }
+
+    /** A new personal habit with everything [habit] has: settings, entries, notes and pauses. */
+    private fun createSoloCopy(habit: Habit): Pair<CreateHabitCommand, Habit> {
+        val model = modelFactory.buildHabit()
+        val uuid = model.uuid
+        model.copyFrom(habit)
+        model.uuid = uuid
+        model.isArchived = false
+        val command = CreateHabitCommand(modelFactory, habitList, model).also { it.run() }
+        val copy = requireNotNull(habitList.getByUUID(uuid))
+        habit.originalEntries.getKnown().forEach { copy.originalEntries.add(it) }
+        habit.pauses.getAll().forEach { copy.pauses.add(it) }
+        copy.recompute()
+        habitList.resort()
+        return command to copy
+    }
+
     /** The members of the joint habit of [habitUuid], the user first. */
     fun people(habitUuid: String): List<JointPerson> {
         val joint = store.findByHabit(habitUuid) ?: return emptyList()
@@ -216,11 +294,14 @@ class JointGroups(
             if (inbox.sync().errors.values.any { it.isTemporary }) complete = false
         }
         for (joint in store.findAll()) {
-            if (joint.state == JointHabit.State.ENDED) continue
             val habit = habitList.getByUUID(joint.habitUuid) ?: continue
             val own = store.members(joint.jointId).own() ?: continue
-            if (own.leftOn != null) continue
             try {
+                if (own.leftOn != null) {
+                    endOwnShare(joint, habit, own)
+                    continue
+                }
+                if (joint.state == JointHabit.State.ENDED) continue
                 if (!connect(joint, habit, own)) complete = false
             } catch (e: SharingApiException) {
                 logger.info("Connecting the members of a joint habit failed: ${e.status}")
@@ -232,8 +313,8 @@ class JointGroups(
 
     private suspend fun connect(joint: JointHabit, habit: Habit, own: JointMember): Boolean {
         val share = ownShare(joint, habit, own) ?: return true
-        var complete = true
         publish()
+        var complete = revokeGone(share, joint.jointId, own)
         val server = own.serverUrl
         for (member in others(joint.jointId, own)) {
             if (member.granted) continue
@@ -255,6 +336,59 @@ class JointGroups(
         startMembership(joint.habitUuid, own.fingerprint)
         return complete
     }
+
+    /**
+     * Takes the access to the own [share] away from members who left or were
+     * removed, once they know about it. Returns false if it should be tried
+     * again later.
+     */
+    private suspend fun revokeGone(share: Share, jointId: String, own: JointMember): Boolean {
+        var complete = true
+        for (member in store.members(jointId)) {
+            val leftOn = member.leftOn ?: continue
+            if (member.fingerprint == own.fingerprint || !member.granted) continue
+            val theirs = followedShare(member)
+            val knows = theirs != null && (
+                theirs.isOver() ||
+                    theirs.metadata?.joint?.members?.any { it.fp == member.fingerprint && it.left != null } == true
+                )
+            if (!knows && !isGraceOver(leftOn)) continue
+            val friendshipId = friendOf(member)?.friendshipId ?: continue
+            try {
+                access.revokeFriend(share, friendshipId)
+            } catch (e: SharingApiException) {
+                logger.info("A former member of a joint habit still has access: ${e.status}")
+                if (e.isTemporary) complete = false
+                continue
+            }
+            updateStored(jointId, member.fingerprint) { it.copy(granted = false) }
+        }
+        return complete
+    }
+
+    /**
+     * Stops sharing the habit of a joint habit the user is out of, as soon as
+     * everybody who can read it has learned that: they answer by taking the
+     * user's access to their habits away.
+     */
+    private suspend fun endOwnShare(joint: JointHabit, habit: Habit, own: JointMember) {
+        val share = sharing.sharesOf(habit).firstOrNull { it.shareId == joint.ownShareId } ?: return
+        // The others learn that the user left from what is sent here
+        publish()
+        val waiting = others(joint.jointId, own).filter { it.granted }
+        val everybodyKnows = waiting.all { followedShare(it)?.isOver() == true }
+        if (!everybodyKnows && !isGraceOver(own.leftOn!!)) return
+        sharing.stopSharing(share)
+        publish()
+    }
+
+    private fun followedShare(member: JointMember): FriendShare? = friends.friendShares().firstOrNull {
+        it.shareId == member.friendShareId && canonical(it.serverUrl) == member.serverUrl
+    }
+
+    private fun FriendShare.isOver() = status == FriendShare.Status.ENDED || status == FriendShare.Status.REMOVED
+
+    private fun isGraceOver(leftOn: LocalDate) = !leftOn.plus(GRACE_DAYS).isNewerThan(getToday())
 
     /**
      * The share of the own habit, created on the first run. Null if the user
@@ -331,5 +465,6 @@ class JointGroups(
 
     companion object {
         const val MAX_MEMBERS = 8
+        const val GRACE_DAYS = 30
     }
 }

@@ -94,10 +94,17 @@ in the calendar) and does not add to the streak.
 - **Own share:** shared from the day of creating or joining. Somebody who stops sharing it is not
   shared again automatically.
 - **Leave:** choose "Continue alone" (preselected, a personal copy with your own history) or
-  "Just leave". The joint habit is archived and frozen in both cases. The others keep your past
-  data; you stop counting.
+  "Just leave". The joint habit is archived and frozen in both cases: its state is `ENDED`, nothing
+  of the others is merged any more, and the group result is evaluated as of the day of leaving.
+  The others keep your past data; you stop counting.
+- **The same choice** is offered to somebody who was removed, and to the last one when everybody
+  else left.
+- **Ending the access:** neither side cuts the other off before it is known there. The others
+  revoke the reader of somebody who is gone once that member's own published list says so (or their
+  share ended). The one who left stops sharing once everybody they granted took their access away.
+  After 30 days neither waits any longer.
 - **Remove:** only the creator (any member once the creator has left). Every device revokes its own
-  reader for the removed member.
+  reader for the removed member, as above.
 - **Dormant:** any member may set an inactive member dormant; until then they block the group.
 - **Friendship ends** between two members: the group is marked incomplete and asks who leaves.
 - Archiving or deleting a joint habit leaves the group, after asking.

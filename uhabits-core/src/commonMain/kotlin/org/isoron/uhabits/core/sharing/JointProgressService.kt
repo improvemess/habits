@@ -73,7 +73,8 @@ class JointProgressService(
             me = me.member.fingerprint,
             members = people.map { memberOf(it) },
             firstWeekday = weekday?.let { DayOfWeek.entries[it - 1] } ?: getFirstWeekday(),
-            asOf = getToday()
+            // What the group did stays as it was when the user left
+            asOf = me.member.leftOn ?: getToday()
         )
     }
 

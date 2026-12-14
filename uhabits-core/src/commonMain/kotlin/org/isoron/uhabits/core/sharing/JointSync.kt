@@ -79,6 +79,17 @@ class JointSync(
     fun settingsOf(habitUuid: String): JointSettings? =
         store.findByHabit(habitUuid)?.settings?.let { JointSettings.decode(it) }
 
+    override fun isFrozen(habit: Habit): Boolean {
+        val joint = habit.uuid?.let { store.findByHabit(it) } ?: return false
+        return joint.state == JointHabit.State.ENDED || hasLeft(joint)
+    }
+
+    /** Whether the own membership has ended, by leaving or being removed. */
+    private fun hasLeft(joint: JointHabit): Boolean {
+        val me = fingerprint()
+        return store.members(joint.jointId).any { it.fingerprint == me && it.leftOn != null }
+    }
+
     override fun metadataOf(habit: Habit, historyStart: LocalDate): SharedHabitMetadata {
         val plain = ShareMetadataSource.PLAIN.metadataOf(habit, historyStart)
         val joint = habit.uuid?.let { store.findByHabit(it) } ?: return plain
@@ -169,11 +180,12 @@ class JointSync(
 
     /**
      * Applies what the followed habits of the members say about the joint
-     * habits of this device. Safe to call at any time.
+     * habits of this device. Safe to call at any time. A joint habit the user
+     * left or was removed from stays as it is.
      */
     suspend fun sync() {
         for (joint in store.findAll()) {
-            if (joint.state == JointHabit.State.ENDED) continue
+            if (joint.state == JointHabit.State.ENDED || hasLeft(joint)) continue
             commandRunner.runExclusively { reconcile(joint.habitUuid, viewsOf(joint.jointId)) }
         }
     }
@@ -182,7 +194,7 @@ class JointSync(
         if (command !is EditHabitCommand) return
         val habit = habitList.getById(command.habitId) ?: return
         val joint = habit.uuid?.let { store.findByHabit(it) } ?: return
-        if (joint.state == JointHabit.State.ENDED) return
+        if (joint.state == JointHabit.State.ENDED || hasLeft(joint)) return
         val captured = withLocalChanges(joint, habit)
         if (captured == joint) return
         store.put(captured)

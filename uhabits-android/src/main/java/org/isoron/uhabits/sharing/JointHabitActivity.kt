@@ -25,12 +25,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.JointExit
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointMember
 import org.isoron.uhabits.core.sharing.JointPerson
@@ -82,6 +84,9 @@ class JointHabitActivity : FriendsScreenActivity() {
 
     private lateinit var habit: Habit
 
+    /** The choice was offered already; the banner offers it again. */
+    private var asked = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val found = intent.data?.let { component.habitList.getById(ContentUris.parseId(it)) }
@@ -98,6 +103,14 @@ class JointHabitActivity : FriendsScreenActivity() {
         if (!::habit.isInitialized) return
         render()
         refresh()
+        askAboutExit()
+    }
+
+    private fun askAboutExit() {
+        val uuid = habit.uuid ?: return
+        if (asked || component.jointGroups.pendingExit(uuid) == null) return
+        asked = true
+        choose()
     }
 
     private fun refresh() {
@@ -112,7 +125,11 @@ class JointHabitActivity : FriendsScreenActivity() {
             }
             component.connectJointHabits(applicationContext)
             ShareSyncWork.scheduleFriendsSync(applicationContext)
-            if (!isDestroyed) render()
+            if (!isDestroyed) {
+                render()
+                // Only now it may be known that the others are gone
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) askAboutExit()
+            }
         }
     }
 
@@ -125,7 +142,30 @@ class JointHabitActivity : FriendsScreenActivity() {
         body.add(pill)
         (pill.layoutParams as android.widget.LinearLayout.LayoutParams).bottomMargin = ui.dp(12)
 
-        val missing = people.filter { it.missingFriendship && me?.member?.leftOn == null }
+        val exit = component.jointGroups.pendingExit(uuid)
+        val endedOn = me?.member?.leftOn
+        val over = endedOn != null || exit != null
+        if (exit != null) {
+            val title = if (exit == JointExit.REMOVED) R.string.joint_removed_title else R.string.joint_alone_title
+            body.add(
+                ui.banner(
+                    Tone.WARN,
+                    getString(title, habit.shownName(component.preferences.isPrivateMode)),
+                    getString(R.string.joint_exit_text),
+                    getString(R.string.joint_exit_choose)
+                ) { choose() }
+            )
+        } else if (endedOn != null) {
+            body.add(
+                ui.banner(
+                    Tone.INFO,
+                    getString(R.string.joint_ended_on, friendDay(endedOn)),
+                    getString(R.string.joint_ended_note)
+                )
+            )
+        }
+
+        val missing = people.filter { it.missingFriendship && !over }
         if (missing.isNotEmpty()) {
             val names = joinNames(missing.map { memberName(it) })
             body.add(
@@ -137,7 +177,7 @@ class JointHabitActivity : FriendsScreenActivity() {
                 ) { startActivity(Intent(this, FriendConnectionsActivity::class.java)) }
             )
         }
-        if (me != null && me.member.countsSince == null && me.member.leftOn == null) {
+        if (me != null && me.member.countsSince == null && !over) {
             val waiting = people.filter {
                 !it.isMe && it.member.leftOn == null &&
                     (it.friend == null || !it.member.granted || it.member.countsSince != null && !it.followed)
@@ -151,8 +191,8 @@ class JointHabitActivity : FriendsScreenActivity() {
         }
 
         body.add(ui.section(getString(R.string.joint_members)))
-        body.add(ui.card(*people.map { row(it) }.toTypedArray()))
-        body.add(ui.note(getString(R.string.joint_note)))
+        body.add(ui.card(*people.map { row(it, over) }.toTypedArray()))
+        if (!over) body.add(ui.note(getString(R.string.joint_note)))
         // Nothing to show before the habit is shared.
         if (component.sharingService.sharesOf(habit).isNotEmpty()) {
             body.add(
@@ -169,10 +209,12 @@ class JointHabitActivity : FriendsScreenActivity() {
         if (invitable.isNotEmpty()) {
             footer.add(ui.button(getString(R.string.joint_invite), ButtonKind.SECONDARY) { invite(invitable) })
         }
+        // With a pending choice the banner offers it
+        if (!over) footer.add(ui.button(getString(R.string.joint_leave), ButtonKind.TEXT) { choose() })
         show(body = body, footerViews = footer, title = getString(R.string.joint_title))
     }
 
-    private fun row(person: JointPerson): View {
+    private fun row(person: JointPerson, over: Boolean): View {
         val member = person.member
         val name = memberName(person)
         val since = member.countsSince
@@ -187,7 +229,7 @@ class JointHabitActivity : FriendsScreenActivity() {
             person.followed -> getString(R.string.joint_not_counting)
             else -> getString(R.string.joint_invited)
         }
-        val again = if (invited && member.granted && !person.followed && member.state == JointMember.State.INVITED) {
+        val again = if (!over && invited && member.granted && !person.followed && member.state == JointMember.State.INVITED) {
             ui.rowButton(getString(R.string.joint_send_again), ButtonKind.TEXT) { resend(member.fingerprint) }.apply {
                 contentDescription = getString(R.string.joint_send_again_to, name)
             }
@@ -200,6 +242,77 @@ class JointHabitActivity : FriendsScreenActivity() {
             lead = ui.avatar(name, member.fingerprint),
             tail = again
         )
+    }
+
+    /** "Continue alone" (preselected) or "Just leave"; also when the user is out already. */
+    private fun choose() {
+        val uuid = habit.uuid ?: return
+        val exit = component.jointGroups.pendingExit(uuid)
+        val name = habit.shownName(component.preferences.isPrivateMode)
+        var continueAlone = true
+        val options = ui.column()
+        fun showOptions() {
+            options.removeAllViews()
+            options.addView(
+                ui.radioRow(
+                    getString(R.string.joint_continue_alone),
+                    getString(R.string.joint_continue_alone_note),
+                    continueAlone
+                ) {
+                    continueAlone = true
+                    showOptions()
+                }
+            )
+            options.addView(
+                ui.radioRow(
+                    getString(R.string.joint_just_leave),
+                    getString(R.string.joint_just_leave_note),
+                    !continueAlone
+                ) {
+                    continueAlone = false
+                    showOptions()
+                }
+            )
+        }
+        showOptions()
+        lateinit var dialog: com.google.android.material.bottomsheet.BottomSheetDialog
+        val button = ui.button(
+            getString(if (exit == null) R.string.joint_leave_confirm else android.R.string.ok)
+        ) {
+            dialog.dismiss()
+            leave(continueAlone)
+        }
+        val title = when (exit) {
+            null -> getString(R.string.joint_leave_title, name)
+            JointExit.REMOVED -> getString(R.string.joint_removed_title, name)
+            JointExit.ALONE -> getString(R.string.joint_alone_title, name)
+        }
+        val message = if (exit == null) R.string.joint_leave_message else R.string.joint_exit_message
+        dialog = sheet(title, ui.note(getString(message)), options, button)
+    }
+
+    private fun leave(continueAlone: Boolean) {
+        // Not the scope of the screen: leaving it must not stop half way.
+        background.launch {
+            val copy = try {
+                component.jointUpdates.leave(habit, continueAlone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("JointHabitActivity", "Leaving failed", e)
+                return@launch
+            }
+            if (!isDestroyed) {
+                if (copy != null) {
+                    startActivity(component.intentFactory.startShowHabitActivity(this@JointHabitActivity, copy.id!!))
+                }
+                finish()
+            }
+            // Tells the others
+            ShareSyncWork.scheduleSync(applicationContext)
+            ShareSyncWork.scheduleFriendsSync(applicationContext)
+            component.connectJointHabits(applicationContext)
+        }
     }
 
     private fun resend(fingerprint: String) {

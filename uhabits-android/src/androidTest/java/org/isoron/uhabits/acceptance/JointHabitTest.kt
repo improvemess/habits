@@ -27,10 +27,12 @@ import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import org.hamcrest.CoreMatchers.not
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.BaseUserInterfaceTest
@@ -45,6 +47,7 @@ import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.sharing.FriendPin
 import org.isoron.uhabits.core.sharing.FriendStore
+import org.isoron.uhabits.core.sharing.JointHabit
 import org.isoron.uhabits.core.sharing.JointMetadata
 import org.isoron.uhabits.core.sharing.JointMetadataMember
 import org.isoron.uhabits.core.sharing.Redemption
@@ -55,11 +58,12 @@ import org.isoron.uhabits.sharing.OfferActivity
 import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Creating and joining a joint habit (#443). The sharing server cannot be reached. */
+/** Creating, joining (#443) and leaving (#446) a joint habit. The sharing server cannot be reached. */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 class JointHabitTest : BaseUserInterfaceTest() {
@@ -128,6 +132,44 @@ class JointHabitTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Alice")
         val joint = component.jointHabitStore.findAll().single()
         assertEquals("Steps", component.habitList.getByUUID(joint.habitUuid)!!.name)
+    }
+
+    @Test
+    fun shouldLeaveAJointHabitAndContinueAlone() {
+        pinAlice()
+        context.startActivity(
+            OfferActivity.intent(context, invitation())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        clickText("Do it together")
+        verifyDisplaysText("Members")
+        val joint = component.jointHabitStore.findAll().single()
+        val habits = component.habitList.size()
+
+        clickText("Leave this habit")
+        verifyDisplaysText("Continue alone")
+        verifyDisplaysText("Just leave")
+        // "Continue alone" is preselected
+        clickText("Leave")
+
+        val frozen = component.habitList.getByUUID(joint.habitUuid)!!
+        waitFor { frozen.takeIf { it.isArchived } }
+        assertEquals(JointHabit.State.ENDED, component.jointHabitStore.findByHabit(joint.habitUuid)!!.state)
+        assertEquals(habits + 1, component.habitList.size())
+        val copy = component.habitList.single { it.name == "Steps" && it.uuid != joint.habitUuid }
+        assertFalse(component.jointGroups.isJoint(copy))
+
+        // The copy opens: a habit of its own, without the card of a joint habit
+        waitFor {
+            runCatching { onView(withId(R.id.togetherCard)).check(matches(not(isDisplayed()))) }.getOrNull()
+        }
+
+        // The archived habit still says who it was done with
+        context.startActivity(
+            component.intentFactory.startShowHabitActivity(context, frozen.id!!)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        onView(withId(R.id.togetherTitle)).check(matches(withText("Together with Alice")))
     }
 
     private fun <T : Any> waitFor(value: () -> T?): T {

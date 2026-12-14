@@ -19,14 +19,20 @@
 package org.isoron.uhabits.core.sharing
 
 import kotlinx.coroutines.test.runTest
+import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
+import org.isoron.platform.time.setToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.io.StandardLogging
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
+import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.sqlite.SQLModelFactory
 import org.isoron.uhabits.core.preferences.MemoryStorage
 import org.isoron.uhabits.core.preferences.Preferences
@@ -47,7 +53,10 @@ class JointGroupsTest : BaseUnitTest() {
     /** Shares, grants, inboxes and friendships of all devices. */
     private inner class Server {
         val sharing = FakeSharingApi()
-        private val readers = mutableMapOf<String, String>()
+
+        /** Reader token to the share it reads and the friendship it was granted through. */
+        private val readers = mutableMapOf<String, Pair<String, String>>()
+        private val ended = mutableSetOf<String>()
         private val inboxes = mutableMapOf<String, MutableList<InboxItem>>()
         private val devices = mutableListOf<Device>()
         private val friendships = mutableMapOf<String, Pair<Device, Device>>()
@@ -70,13 +79,25 @@ class JointGroupsTest : BaseUnitTest() {
 
         val api: SharingApi = object : SharingApi by sharing {
             override suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent {
-                if (readers[readerToken] != shareId) throw SharingApiException(401, "not a reader")
+                if (readers[readerToken]?.first != shareId) throw SharingApiException(401, "not a reader")
+                // The content of an ended share is gone
+                if (shareId in ended) return ShareContent("ended", null, emptyList(), since)
                 val entries = sharing.entries[shareId].orEmpty()
                     .mapIndexed { i, e -> ReadEntry(e.date, e.data, i + 1L) }
                     .filter { it.revision > since }
                 return ShareContent("active", sharing.metas[shareId], entries, sharing.entries[shareId].orEmpty().size.toLong())
             }
+
+            override suspend fun removeFriendAccess(serverUrl: String, deviceToken: String, shareId: String, friendshipId: String) {
+                readers.values.removeAll { it == shareId to friendshipId }
+            }
+
+            override suspend fun endShare(serverUrl: String, deviceToken: String, shareId: String) {
+                ended.add(shareId)
+            }
         }
+
+        fun isEnded(shareId: String) = shareId in ended
 
         fun friendshipsOf(me: Device): FriendshipsApi = object : FriendshipsApi by FakeFriendshipsApi() {
             override suspend fun getFriendship(serverUrl: String, sessionToken: String, friendshipId: String): FriendshipDetail {
@@ -145,7 +166,7 @@ class JointGroupsTest : BaseUnitTest() {
             ): GrantRedemption {
                 val item = inboxes.getValue(me.name).first { it.grantId == grantId }
                 inboxes.getValue(me.name).remove(item)
-                readers["rt-$grantId"] = item.shareId
+                readers["rt-$grantId"] = item.shareId to item.friendshipId
                 return GrantRedemption(item.shareId, "reader-$grantId", "rt-$grantId", item.keyRevision, "active")
             }
 
@@ -219,6 +240,8 @@ class JointGroupsTest : BaseUnitTest() {
             inbox = GrantInbox(identity, friendshipsApi, hub.inboxOf(this), pins, followed, friends, sync::jointIdsAwaiting) {
                 time++
             }
+            val grants = GrantService(identity, friendshipsApi, hub.grantsOf(this), sessions)
+            val access = ShareAccess(shares, hub.api, grants, pins, sessions, ShareWriterStore(db), { time++ }, sync) {}
             groups = JointGroups(
                 sync,
                 store,
@@ -229,7 +252,8 @@ class JointGroupsTest : BaseUnitTest() {
                 models,
                 preferences,
                 sharing,
-                GrantService(identity, friendshipsApi, hub.grantsOf(this), sessions),
+                grants,
+                access,
                 inbox,
                 { fp },
                 StandardLogging()
@@ -484,6 +508,197 @@ class JointGroupsTest : BaseUnitTest() {
         assertTrue(progress.attach())
         assertNull(habit.joint)
         assertSame(habit, habit.overall)
+    }
+
+    /** alice creates, the others join; all count. */
+    private suspend fun group(vararg names: String): List<Device> {
+        val all = devices(*names)
+        val alice = all.first()
+        for (a in all) for (b in all.dropWhile { it !== a }.drop(1)) hub.befriend(a, b)
+        alice.groups.create(alice.newHabit("Steps"), all.drop(1).map { alice.friend(it) }, server)
+        alice.groups.connect()
+        for (other in all.drop(1)) {
+            other.groups.join(accept(other, alice))
+            other.groups.connect()
+        }
+        run(*all.toTypedArray())
+        for (device in all) assertEquals(getToday(), device.countsSince, device.name)
+        return all
+    }
+
+    private fun Device.record(value: Int, date: LocalDate = getToday(), notes: String = "") {
+        habit.originalEntries.add(Entry(date, value, notes))
+        habit.recompute()
+        for (share in shares.findActiveByHabit(habit.uuid!!)) {
+            shares.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, date, time++))
+        }
+    }
+
+    /** What this device holds of the habit of [other]. */
+    private fun Device.followedOf(other: Device) =
+        friends.friendShares().single { it.shareId == member(other).friendShareId }
+
+    private fun Device.progress() = JointProgressService(
+        store,
+        sync,
+        groups,
+        followed,
+        habits,
+        dayOf = { getToday() },
+        nameOf = { it.name ?: "?" }
+    )
+
+    @Test
+    fun testLeaveAndContinueAlone() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        val yesterday = getToday().minus(1)
+        val own = bob.habit
+        own.reminder = Reminder(8, 30, WeekdayList.EVERY_DAY)
+        own.healthConnectDataType = HealthConnectDataType.STEPS
+        own.pauses.add(Pause(yesterday.minus(5), yesterday.minus(3)))
+        bob.habits.update(own)
+        bob.record(12_000_000, yesterday, "long walk")
+        bob.record(Entry.SKIP, yesterday.minus(1))
+        bob.record(11_000_000)
+        alice.record(10_000_000)
+        run(alice, bob)
+        val aliceShare = alice.joint.ownShareId!!
+        val bobShare = bob.joint.ownShareId!!
+        val jointUuid = own.uuid!!
+
+        val copy = bob.groups.leave(jointUuid, continueAlone = true)!!
+
+        assertEquals(2, bob.habits.size())
+        assertTrue(copy.uuid != jointUuid)
+        assertFalse(bob.groups.isJoint(copy))
+        assertFalse(copy.isArchived)
+        assertEquals(own.name, copy.name)
+        assertEquals(own.targetValue, copy.targetValue)
+        assertEquals(own.cheatDayOverrides, copy.cheatDayOverrides)
+        assertEquals(Reminder(8, 30, WeekdayList.EVERY_DAY), copy.reminder)
+        assertEquals(HealthConnectDataType.STEPS, copy.healthConnectDataType)
+        assertEquals(own.originalEntries.getKnown(), copy.originalEntries.getKnown())
+        assertEquals("long walk", copy.originalEntries.get(yesterday).notes)
+        assertEquals(own.pauses.getAll(), copy.pauses.getAll())
+        val frozen = bob.habits.getByUUID(jointUuid)!!
+        assertTrue(frozen.isArchived)
+        assertNull(frozen.reminder)
+        assertNull(frozen.healthConnectDataType)
+        assertEquals(JointHabit.State.ENDED, bob.joint.state)
+        assertEquals(getToday(), bob.member(bob).leftOn)
+        assertNull(bob.groups.pendingExit(jointUuid))
+
+        // The share stays until alice knows that bob left
+        bob.groups.connect()
+        assertFalse(hub.isEnded(bobShare))
+        run(alice, bob)
+        assertEquals(getToday(), alice.member(bob).leftOn)
+        assertFalse(alice.member(bob).granted)
+        assertEquals(JointExit.ALONE, alice.groups.pendingExit(alice.joint.habitUuid))
+        // Then bob stops sharing, alice stops letting him read
+        assertTrue(hub.isEnded(bobShare))
+        assertFalse(hub.isEnded(aliceShare))
+        assertEquals(FriendShare.Status.ENDED, alice.followedOf(bob).status)
+        assertEquals(FriendShare.Status.REMOVED, bob.followedOf(alice).status)
+
+        // Both keep what they have of each other
+        assertEquals(11_000_000, alice.followed.entries(alice.followedOf(bob).id)[getToday()])
+        assertEquals(10_000_000, bob.followed.entries(bob.followedOf(alice).id)[getToday()])
+    }
+
+    @Test
+    fun testGroupResultIsFrozenWhenLeaving() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        val today = getToday()
+        setToday(today.plus(3))
+        for (day in 0..2) {
+            alice.record(10_000_000, today.plus(day))
+            bob.record(10_000_000, today.plus(day))
+        }
+        run(alice, bob)
+        val uuid = bob.joint.habitUuid
+        bob.groups.leave(uuid, continueAlone = false)
+        assertEquals(1, bob.habits.size())
+        val progress = bob.progress()
+        progress.attach()
+        val frozen = bob.habits.getByUUID(uuid)!!
+        assertEquals(3, frozen.joint!!.result.count)
+        assertNull(frozen.joint!!.now)
+
+        setToday(today.plus(20))
+        alice.record(10_000_000, today.plus(10))
+        run(alice, bob)
+        progress.attach()
+        assertEquals(today.plus(3), frozen.team!!.asOf)
+        assertEquals(3, frozen.joint!!.result.count)
+    }
+
+    @Test
+    fun testTheLastOneCanLeaveToo() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        bob.groups.leave(bob.joint.habitUuid, continueAlone = false)
+        run(alice, bob)
+        val uuid = alice.joint.habitUuid
+        val share = alice.joint.ownShareId!!
+        assertEquals(JointExit.ALONE, alice.groups.pendingExit(uuid))
+
+        val copy = alice.groups.leave(uuid, continueAlone = true)!!
+        alice.groups.connect()
+
+        assertTrue(hub.isEnded(share))
+        assertTrue(alice.habits.getByUUID(uuid)!!.isArchived)
+        assertFalse(alice.groups.isJoint(copy))
+        assertNull(alice.groups.pendingExit(uuid))
+        assertNull(alice.groups.leave(uuid, continueAlone = true))
+        assertEquals(2, alice.habits.size())
+    }
+
+    @Test
+    fun testRemovedMemberLearnsItBeforeLosingAccess() = runTest {
+        val (alice, bob, carol) = group("alice", "bob", "carol")
+        val member = alice.member(bob)
+        alice.sync.updateMember(member.copy(leftOn = getToday(), state = JointMember.State.REMOVED))
+
+        // Bob has not heard of it: he keeps his access
+        alice.run()
+        assertTrue(alice.member(bob).granted)
+        carol.run()
+        assertTrue(carol.member(bob).granted)
+
+        bob.run()
+        val uuid = bob.joint.habitUuid
+        assertEquals(JointExit.REMOVED, bob.groups.pendingExit(uuid))
+        assertNull(alice.groups.pendingExit(alice.joint.habitUuid))
+        // What bob records before choosing is not shared any more
+        val bobShare = bob.joint.ownShareId!!
+        val sent = hub.sharing.entries[bobShare].orEmpty().size
+        bob.record(1000)
+        bob.run()
+        assertEquals(sent, hub.sharing.entries[bobShare].orEmpty().size)
+
+        run(alice, carol, bob)
+        assertFalse(alice.member(bob).granted)
+        assertFalse(carol.member(bob).granted)
+        assertTrue(hub.isEnded(bobShare))
+
+        val copy = bob.groups.leave(uuid, continueAlone = true)!!
+        assertEquals(1000, copy.originalEntries.get(getToday()).value)
+        assertEquals(JointHabit.State.ENDED, bob.joint.state)
+    }
+
+    @Test
+    fun testNobodyWaitsForeverForAnAnswer() = runTest {
+        val (alice, bob) = group("alice", "bob")
+        val uuid = bob.joint.habitUuid
+        val share = bob.joint.ownShareId!!
+        val today = getToday()
+        bob.groups.leave(uuid, continueAlone = false)
+        setToday(today.plus(JointGroups.GRACE_DAYS - 1))
+        bob.groups.connect()
+        assertFalse(hub.isEnded(share))
+        setToday(today.plus(JointGroups.GRACE_DAYS))
+        bob.groups.connect()
+        assertTrue(hub.isEnded(share))
     }
 
     @Test

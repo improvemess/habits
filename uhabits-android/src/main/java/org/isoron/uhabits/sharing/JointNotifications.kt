@@ -33,6 +33,7 @@ import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.FriendPinStore
 import org.isoron.uhabits.core.sharing.JointEvent
+import org.isoron.uhabits.core.sharing.JointExit
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointSettingsChange
 import org.isoron.uhabits.inject.AppContext
@@ -77,6 +78,25 @@ class JointNotifications(
         }
     }
 
+    /** Tells that the user has to choose how to go on; opens the habit's members, which ask. */
+    fun exit(habit: Habit, exit: JointExit) {
+        val uuid = habit.uuid ?: return
+        val title = if (exit == JointExit.REMOVED) R.string.joint_removed_title else R.string.joint_alone_title
+        context.post(
+            uuid,
+            EXIT_NOTIFICATION_ID,
+            context.getString(title, habit.shownName(preferences.isPrivateMode)),
+            context.getString(R.string.joint_exit_text),
+            context.openMembers(habit)
+        )
+    }
+
+    /** Takes back [exit], once the user chose. */
+    fun cancelExit(habit: Habit) {
+        val uuid = habit.uuid ?: return
+        NotificationManagerCompat.from(context).cancel(uuid, EXIT_NOTIFICATION_ID)
+    }
+
     private fun member(habit: Habit, fingerprint: String, title: Int, text: Int) {
         val uuid = habit.uuid ?: return
         val person = groups.people(uuid).firstOrNull { it.member.fingerprint == fingerprint } ?: return
@@ -101,6 +121,7 @@ class JointNotifications(
         private const val SETTINGS_NOTIFICATION_ID = 3_000_003
         private const val UNIT_NOTIFICATION_ID = 3_000_004
         private const val MEMBER_NOTIFICATION_ID = 3_000_005
+        private const val EXIT_NOTIFICATION_ID = 3_000_006
 
         /** A member changed the settings of a joint habit: say who; opens the habit's members. */
         fun settingsChanged(context: Context, pins: FriendPinStore, habits: HabitList, change: JointSettingsChange) {
