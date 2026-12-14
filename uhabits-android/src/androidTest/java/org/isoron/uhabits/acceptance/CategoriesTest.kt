@@ -89,7 +89,7 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyShowsScreen(LIST_HABITS)
 
         // The "+" at the right edge of the header opens the create flow with the category chosen
-        // (the list also has a "+" for the virtual "Uncategorized" header above it: take the lowest one)
+        // (the list also has a "+" for the virtual "Other" header above it: take the lowest one)
         val plus = Matchers.allOf(
             ViewMatchers.withContentDescription(R.string.add_habit_to_category),
             ViewMatchers.isDisplayed()
