@@ -20,5 +20,10 @@
     <item name="schedulePlanMonday" type="id" />
     <item name="scheduleApply" type="id" />
     <item name="scheduleCancel" type="id" />
+    <item name="cheatDaysCount" type="id" />
+    <item name="cheatDaysPerDays" type="id" />
+    <item name="cheatDaysError" type="id" />
+    <item name="cheatDaysApply" type="id" />
+    <item name="cheatDaysCancel" type="id" />
     <item name="friendsScroll" type="id" />
 </resources>
