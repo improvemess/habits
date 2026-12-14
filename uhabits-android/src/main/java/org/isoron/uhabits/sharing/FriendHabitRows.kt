@@ -111,6 +111,8 @@ class FriendHabitRows(
         FriendShare.Status.ENDED -> activity.getString(R.string.friends_status_ended)
         FriendShare.Status.REMOVED -> activity.getString(R.string.friends_status_removed)
         FriendShare.Status.STALE -> activity.getString(R.string.friends_status_stale)
+        // Never listed: it waits under "Waiting for you".
+        FriendShare.Status.HELD -> null
     }
 
     /** A status line inside a card. */

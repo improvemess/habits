@@ -54,7 +54,8 @@ object HabitEventFactory {
         )
     }
 
-    fun snapshot(habit: Habit): HabitSnapshot = HabitSnapshot(
+    /** [withPauses] false leaves the pauses unread, as an unsaved habit cannot load them. */
+    fun snapshot(habit: Habit, withPauses: Boolean = true): HabitSnapshot = HabitSnapshot(
         habitUuid = habit.uuid!!,
         name = habit.name,
         description = habit.description,
@@ -73,7 +74,7 @@ object HabitEventFactory {
         calendarPeriod = habit.calendarPeriod,
         countDays = habit.countDays,
         recordOnly = habit.recordOnly,
-        pauses = habit.pauses.getAll().map { PausePeriod(it.start, it.end) },
+        pauses = if (withPauses) habit.pauses.getAll().map { PausePeriod(it.start, it.end) } else emptyList(),
         kind = kindOf(habit)
     )
 

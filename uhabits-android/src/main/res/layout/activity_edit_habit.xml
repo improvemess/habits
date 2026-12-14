@@ -371,6 +371,28 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Joint habit: only for a new habit of somebody who has friends (#443) -->
+            <LinearLayout
+                android:id="@+id/togetherOuterBox"
+                style="@style/EditorCard"
+                android:visibility="gone">
+                <LinearLayout style="@style/EditorRow">
+                    <TextView
+                        style="@style/EditorLabel"
+                        android:text="@string/joint_together_with" />
+                    <TextView
+                        android:id="@+id/togetherPicker"
+                        style="@style/EditorValue"
+                        android:text="@string/joint_together_none" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/joint_together_hint"
+                        android:textColor="?attr/editorMuted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- More: notes, category and streak settings, collapsed by default (see #172) -->
             <LinearLayout style="@style/EditorCard">
                 <TextView

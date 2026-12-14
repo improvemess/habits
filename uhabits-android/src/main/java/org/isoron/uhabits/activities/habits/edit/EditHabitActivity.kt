@@ -47,9 +47,12 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import org.isoron.platform.gui.toInt
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.BuildConfig
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
@@ -59,6 +62,7 @@ import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.withNewCategoryRow
 import org.isoron.uhabits.activities.common.views.nameRes
 import org.isoron.uhabits.activities.settings.SettingsActivity
+import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
@@ -86,6 +90,9 @@ import org.isoron.uhabits.core.models.UnitKind
 import org.isoron.uhabits.core.models.WeekdayList
 import org.isoron.uhabits.core.models.asCustom
 import org.isoron.uhabits.core.models.timeOfDayForStorage
+import org.isoron.uhabits.core.sharing.FriendPin
+import org.isoron.uhabits.core.sharing.JointGroups
+import org.isoron.uhabits.core.sharing.SharingServers
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.databinding.ActivityEditHabitBinding
 import org.isoron.uhabits.healthconnect.HealthConnectAvailability
@@ -93,6 +100,11 @@ import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
 import org.isoron.uhabits.healthconnect.readPermission
+import org.isoron.uhabits.sharing.ShareSyncWork
+import org.isoron.uhabits.sharing.connectJointHabits
+import org.isoron.uhabits.sharing.friendName
+import org.isoron.uhabits.sharing.joinNames
+import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.applyBottomInset
 import org.isoron.uhabits.utils.applyRootViewInsets
@@ -146,6 +158,12 @@ class EditHabitActivity : AppCompatActivity() {
      * Categories that do not exist yet are only created when the habit is saved.
      */
     var categoryNames: List<String> = emptyList()
+
+    /** Friendship ids of the friends a new habit is done together with (#443). */
+    private var together = emptySet<String>()
+
+    /** The edited habit is a joint habit already. */
+    private var alreadyJoint = false
 
     var reminderHour = -1
     var reminderMin = -1
@@ -214,6 +232,7 @@ class EditHabitActivity : AppCompatActivity() {
             habitId = intent.getLongExtra("habitId", -1)
             val habit = component.habitList.getById(habitId)!!
             habitType = habit.type
+            alreadyJoint = component.jointGroups.isJoint(habit)
             color = habit.color
             freqNum = habit.frequency.numerator
             freqDen = habit.frequency.denominator
@@ -290,6 +309,7 @@ class EditHabitActivity : AppCompatActivity() {
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
             targetText = state.getString("targetText", targetText)
             targetChosen = state.getBoolean("targetChosen", targetChosen)
+            together = state.getStringArray("together").orEmpty().toSet()
         }
         populateCategories()
 
@@ -440,6 +460,8 @@ class EditHabitActivity : AppCompatActivity() {
                 .dismissCurrentAndShow()
         }
         binding.cheatDaysPicker.setOnClickListener { showCheatDaysDialog() }
+        binding.togetherPicker.setOnClickListener { showTogetherPicker() }
+        updateTogether()
         binding.streakUnitPicker.setOnClickListener {
             val names = StreakUnit.entries.map { streakUnitLabel(it) }
             AlertDialog.Builder(this)
@@ -523,7 +545,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         binding.buttonSave.setOnClickListener {
-            if (validate()) save()
+            if (validate()) confirmUncheckedThenSave()
         }
 
         for (fragment in supportFragmentManager.fragments) {
@@ -611,7 +633,12 @@ class EditHabitActivity : AppCompatActivity() {
                 habit
             )
         }
-        component.commandRunner.run(command)
+        val friends = chosenFriends()
+        if (friends.isEmpty() || habit.recordOnly) {
+            component.commandRunner.run(command)
+        } else {
+            createJointHabit(applicationContext as HabitsApplication, command, habit, friends)
+        }
         // Backfills right away instead of waiting for the next periodic run (see #235).
         if (habit.healthConnectDataType != null && habit.healthConnectDataType != original?.healthConnectDataType) {
             HealthConnectSyncWork.schedulePeriodicSync(this)
@@ -619,6 +646,78 @@ class EditHabitActivity : AppCompatActivity() {
         }
         setResult(RESULT_OK)
         finish()
+    }
+
+    /** The friends a new habit can be done with: on the sharing server of the settings. */
+    private fun togetherCandidates(): List<FriendPin> {
+        if (habitId >= 0 || recordOnly) return emptyList()
+        val component = (application as HabitsApplication).component
+        val server = SharingServers.normalize(component.preferences.sharingServerUrl, BuildConfig.DEBUG)
+            ?: return emptyList()
+        return component.jointGroups.candidates(server).sortedBy { friendName(it).lowercase() }
+    }
+
+    private fun chosenFriends(): List<FriendPin> = togetherCandidates().filter { it.friendshipId in together }
+
+    private fun isJoint() = alreadyJoint || chosenFriends().isNotEmpty()
+
+    private fun updateTogether() {
+        val candidates = togetherCandidates()
+        binding.togetherOuterBox.visibility = if (candidates.isEmpty()) View.GONE else View.VISIBLE
+        val names = chosenFriends().map { friendName(it) }
+        binding.togetherPicker.text = if (names.isEmpty()) getString(R.string.joint_together_none) else joinNames(names)
+        populateCheatDays()
+    }
+
+    private fun showTogetherPicker() {
+        val candidates = togetherCandidates()
+        val picked = chosenFriends().mapNotNull { it.friendshipId }.toMutableSet()
+        val checked = BooleanArray(candidates.size) { candidates[it].friendshipId in picked }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.joint_together_with)
+            .setMultiChoiceItems(candidates.map { friendName(it) }.toTypedArray(), checked) { dialog, which, isChecked ->
+                val id = candidates[which].friendshipId.orEmpty()
+                if (!isChecked) {
+                    picked.remove(id)
+                } else if (picked.size < JointGroups.MAX_MEMBERS - 1) {
+                    picked.add(id)
+                } else {
+                    checked[which] = false
+                    (dialog as AlertDialog).listView.setItemChecked(which, false)
+                    val message = getString(R.string.joint_max_members, JointGroups.MAX_MEMBERS)
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                together = picked
+                updateTogether()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /** Sharing with a friend who was not checked needs an explicit yes first (section 3.8 of the spec). */
+    private fun confirmUncheckedThenSave() {
+        val unchecked = chosenFriends().filter { !it.verified }.map { friendName(it) }
+        if (unchecked.isEmpty()) {
+            save()
+            return
+        }
+        val names = joinNames(unchecked)
+        AlertDialog.Builder(this)
+            .setTitle(
+                if (unchecked.size == 1) {
+                    getString(R.string.share_unchecked_title, names)
+                } else {
+                    getString(R.string.share_unchecked_many_title)
+                }
+            )
+            .setMessage(getString(R.string.share_unchecked_message, names))
+            .setPositiveButton(R.string.share_unchecked_confirm) { _, _ -> save() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .dismissCurrentAndShow()
     }
 
     /** Avoided habits count as done from the day of the oldest entry, or today if there is none. */
@@ -858,7 +957,9 @@ class EditHabitActivity : AppCompatActivity() {
 
     /** What the picker shows: the rule of the habit, or the name of the global level while it has none of its own. */
     private fun cheatDaysLabel(): String {
+        // A joint habit always has a rule of its own: it starts with the global one.
         val rule = cheatDays
+            ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom().takeIf { isJoint() }
         if (rule != null) return getString(R.string.cheat_days_per_completed, rule.count, rule.perDays)
         return getString((application as HabitsApplication).component.preferences.cheatDayLevel.nameRes)
     }
@@ -873,7 +974,8 @@ class EditHabitActivity : AppCompatActivity() {
      */
     private fun showCheatDaysDialog() {
         val start = cheatDays ?: (application as HabitsApplication).component.preferences.cheatDayLevel.asCustom()
-        val reset: (() -> Unit)? = if (cheatDays == null) {
+        // A joint habit cannot follow the global setting.
+        val reset: (() -> Unit)? = if (cheatDays == null || isJoint()) {
             null
         } else {
             {
@@ -985,6 +1087,7 @@ class EditHabitActivity : AppCompatActivity() {
         recordOnly = fields.recordOnly
         weeklyPlanValues = plan
         updateRecordOnlyVisibility()
+        updateTogether()
     }
 
     private fun populateFrequencyLabel() {
@@ -1237,7 +1340,24 @@ class EditHabitActivity : AppCompatActivity() {
             putBoolean("moreExpanded", moreExpanded)
             putString("targetText", targetText)
             putBoolean("targetChosen", targetChosen)
+            putStringArray("together", together.toTypedArray())
         }
+    }
+}
+
+/** Lives as long as the process: the editor closes before the invitations are sent. */
+private val jointScope = MainScope()
+
+/** Creates the habit with [command] as a joint habit with [friends] and sends the invitations. */
+private fun createJointHabit(app: HabitsApplication, command: Command, model: Habit, friends: List<FriendPin>) {
+    val component = app.component
+    jointScope.launch {
+        component.commandRunner.runExclusively { command.also { it.run() } }
+        val habit = component.habitList.getByUUID(model.uuid) ?: return@launch
+        component.jointGroups.create(habit, friends, friends.first().serverUrl)
+        val sent = component.connectJointHabits(app)
+        ShareSyncWork.scheduleFriendsSync(app)
+        if (!sent) Toast.makeText(app, R.string.joint_invitations_later, Toast.LENGTH_LONG).show()
     }
 }
 

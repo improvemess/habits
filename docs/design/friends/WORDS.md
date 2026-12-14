@@ -63,6 +63,8 @@ assistant tools. German addresses the user as "du".
 | Together with | Zusammen mit | |
 | Do it together | Gemeinsam machen | join |
 | Just follow | Nur folgen | |
+| Invite a friend | Freund einladen | add member |
+| Send again | Erneut senden | resend |
 | Waiting for {name} | Wartet auf {name} | |
 | Continue alone | Allein weiterführen | copy |
 | Just leave | Nur verlassen | |

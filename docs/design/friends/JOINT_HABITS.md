@@ -29,7 +29,7 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   "cheatDays": "...", "dueDays": "...", "weeklyPlan": "...", "streakUnit": 0, "firstWeekday": 1,
   "members": [
     { "fp": "<fingerprint>", "server": "<url>", "since": "2027-01-04",
-      "left": null, "dormantSince": null }
+      "left": null, "dormantSince": null, "name": "Anna" }
   ]
 }
 ```
@@ -39,6 +39,9 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   A membership is identified by its `since`, which only the member's own device sets, once; a later
   `since` replaces the older membership. Somebody who leaves or is removed while still joining gets
   `since` = `left`, so they never counted. `dormantSince` ends a membership like `left` does.
+- **Names:** `name` is what the member chose to show to friends (never a label somebody else gave
+  them), if the publisher knows it. It is only shown, never stored, and tells an invited person who
+  is missing. Everyone who can read the share sees it, also a reader who is not a member.
 - **Settings:** the whole set is taken from the newest `(rev, updatedAt, by)`. A local change uses
   `rev = max(known) + 1`. Encoded histories are copied as they are, so time zones cannot shift
   start days. A member whose change was replaced is told who changed the settings.
@@ -72,9 +75,18 @@ Reminders, "hide completed" and sorting stay personal: they look at your own ent
 
 ## Membership
 
-- **Invite:** every member may invite. The invited person chooses "Do it together" or "Just follow".
+- **Invite:** every member may invite. The invited person accepts the share as usual and then
+  chooses "Do it together" or "Just follow".
 - **Join:** the app creates the member's own habit from the metadata. Members who are pinned friends
-  grant each other without asking. A member counts once all connections are in place.
+  grant each other without asking. A member counts once all connections are in place: they are
+  friends with every current member (joined or only invited), have granted all of them and receive
+  the habit of everyone who counts.
+- **Accepting without asking:** a grant is only taken over silently from a pinned friend who is a
+  member of a joint habit the user created or joined, and only for their habit of that joint habit.
+  What a share is about is known after redeeming it, so a grant of such a member is redeemed at
+  once; if it turns out to be another habit, it is held until the user accepts or declines it.
+- **Own share:** shared from the day of creating or joining. Somebody who stops sharing it is not
+  shared again automatically.
 - **Leave:** choose "Continue alone" (preselected, a personal copy with your own history) or
   "Just leave". The joint habit is archived and frozen in both cases. The others keep your past
   data; you stop counting.

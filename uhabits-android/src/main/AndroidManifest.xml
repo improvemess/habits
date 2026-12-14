@@ -257,6 +257,14 @@
         </activity>
 
         <activity
+            android:name=".sharing.JointHabitActivity"
+            android:label="@string/joint_title">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="org.isoron.uhabits.activities.habits.show.ShowHabitActivity" />
+        </activity>
+
+        <activity
             android:name=".activities.about.AboutActivity"
             android:label="@string/about">
             <meta-data
