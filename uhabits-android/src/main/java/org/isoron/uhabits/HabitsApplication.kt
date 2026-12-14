@@ -117,6 +117,8 @@ class HabitsApplication : Application() {
         friendsEventPublisher.startListening()
         // Gives changed settings of joint habits a new revision.
         component.commandRunner.addListener(component.jointSync)
+        // Own entries of joint habits: see whether to look for the others.
+        component.commandRunner.addListener(component.jointUpdates)
         if (!isTestMode()) {
             ShareSyncWork.scheduleHeartbeat(this)
             if (component.shareStore.sharesWithPending().isNotEmpty()) ShareSyncWork.scheduleSync(this)
@@ -140,6 +142,13 @@ class HabitsApplication : Application() {
             }
             reminderScheduler.scheduleAll()
             widgetUpdater.updateWidgets()
+            if (!isTestMode()) {
+                try {
+                    component.jointUpdates.check()
+                } catch (e: RuntimeException) {
+                    android.util.Log.e("HabitsApplication", "could not check joint habits", e)
+                }
+            }
         }
     }
 
@@ -149,6 +158,7 @@ class HabitsApplication : Application() {
         notificationTray.stopListening()
         habitEventPublisher.stopListening()
         friendsEventPublisher.stopListening()
+        component.commandRunner.removeListener(component.jointUpdates)
         component.commandRunner.removeListener(component.jointSync)
         super.onTerminate()
     }

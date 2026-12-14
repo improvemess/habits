@@ -111,7 +111,20 @@ in the calendar) and does not add to the streak.
   days; invite, remove, leave; hint for a missing friendship.
 - **Notifications:** everyone is done (on); only you are missing (off); a member joined or left.
 
-While you are done and others are not, the app syncs every 15 minutes.
+While you are done and others are not, the app syncs every 15 minutes. It also syncs when the
+habit list opens and after an own entry.
+
+## Notifications
+
+- Each notification comes once: "everyone is done" and "only you are missing" once per habit and
+  unit (day, week, month or year).
+- About the past only what happened yesterday.
+- What your own entry completes is not notified, you see it anyway. What Health Connect, a friend
+  or another app records is.
+- "At most" and avoided habits count a missing entry as done, so "everyone is done" comes only
+  once the day is over and everyone's data was fetched after it; "only you are missing" is not
+  used for them.
+- "Joined" is told once the member counts, "left" only for somebody who counted before.
 
 ## Words
 

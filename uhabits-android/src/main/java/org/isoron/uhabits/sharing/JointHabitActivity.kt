@@ -47,21 +47,29 @@ fun Context.memberName(person: JointPerson): String = when {
 }
 
 /**
- * Connects the members of the joint habits, see [JointGroups.connect]; false
- * if it should be tried again later. Keeps looking while a membership has not
- * started.
+ * Connects the members of the joint habits, see [JointGroups.connect], and
+ * shows what arrived, see [JointUpdates]; false if it should be tried again
+ * later. Keeps looking while a membership has not started.
  */
-suspend fun HabitsApplicationComponent.connectJointHabits(context: Context): Boolean = try {
-    val complete = jointGroups.connect()
-    // What the members did may have changed: the widgets show it
-    if (jointProgress.attach() || jointHabitStore.findAll().isNotEmpty()) widgetUpdater.updateWidgets()
-    if (jointGroups.isJoining()) ShareSyncWork.scheduleFriendsWaiting(context)
-    complete
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    Log.w("JointHabits", "Connecting the members failed", e)
-    false
+suspend fun HabitsApplicationComponent.connectJointHabits(context: Context): Boolean {
+    val complete = try {
+        val complete = jointGroups.connect()
+        if (jointGroups.isJoining()) ShareSyncWork.scheduleFriendsWaiting(context)
+        complete
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("JointHabits", "Connecting the members failed", e)
+        false
+    }
+    // Also after a failure: what was fetched is shown and told
+    return try {
+        jointUpdates.onFetched()
+        complete
+    } catch (e: Exception) {
+        Log.w("JointHabits", "Showing what the members did failed", e)
+        false
+    }
 }
 
 /**
