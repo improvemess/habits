@@ -36,13 +36,12 @@ import org.isoron.platform.time.getFirstWeekday
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
-import org.isoron.uhabits.activities.common.dialogs.CategoryDialog
 import org.isoron.uhabits.activities.common.dialogs.CheckmarkDialog
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
 import org.isoron.uhabits.activities.common.dialogs.showCategoryChooserDialog
-import org.isoron.uhabits.activities.common.dialogs.showReorderCategoriesDialog
+import org.isoron.uhabits.activities.common.dialogs.showCategorySettingsDialog
 import org.isoron.uhabits.activities.habits.edit.HabitTypeDialog
 import org.isoron.uhabits.activities.habits.list.views.HabitCardListAdapter
 import org.isoron.uhabits.activities.habits.list.views.toShortString
@@ -367,18 +366,12 @@ class ListHabitsScreen(
         activity.restartWithFade(ListHabitsActivity::class.java)
     }
 
-    override fun showCategoryMenu(
-        name: String,
-        canMoveUp: Boolean,
-        canMoveDown: Boolean,
-        onAction: (CategoryAction) -> Unit
-    ) {
-        val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
-        if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
-        if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
-        if (canMoveUp || canMoveDown) entries.add(R.string.reorder_categories to CategoryAction.REORDER)
-        entries.add(R.string.category_show_streak to CategoryAction.STREAK_DISPLAY)
-        entries.add(R.string.delete to CategoryAction.DELETE)
+    override fun showCategoryMenu(name: String, onAction: (CategoryAction) -> Unit) {
+        val entries = listOf(
+            R.string.settings to CategoryAction.SETTINGS,
+            R.string.move_category to CategoryAction.MOVE,
+            R.string.delete to CategoryAction.DELETE
+        )
         AlertDialog.Builder(activity)
             .setTitle(name)
             .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
@@ -387,30 +380,24 @@ class ListHabitsScreen(
             .show()
     }
 
-    override fun showReorderCategories(names: List<String>, onConfirmed: (List<String>) -> Unit) =
-        showReorderCategoriesDialog(activity, names, onConfirmed)
+    override fun showCategorySettingsDialog(
+        name: String,
+        current: StreakDisplay,
+        takenNames: List<String>,
+        onSaved: (String, StreakDisplay) -> Unit
+    ) = showCategorySettingsDialog(activity, name, current, takenNames, onSaved)
 
-    override fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit) {
-        val options = listOf(StreakDisplay.STREAK, StreakDisplay.SCORE, StreakDisplay.NONE)
-        val labels = options.map {
-            activity.getString(
-                when (it) {
-                    StreakDisplay.SCORE -> R.string.show_streak_score
-                    StreakDisplay.NONE -> R.string.show_streak_none
-                    else -> R.string.show_streak_streak
-                }
-            )
-        }
-        // DEFAULT counts as the streak for a category
-        val checked = options.indexOf(if (current == StreakDisplay.DEFAULT) StreakDisplay.STREAK else current)
-        AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.show_streak) + ": " + name)
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-                onPicked(options[which])
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+    private var categoryMoveHint: Snackbar? = null
+
+    override fun startCategoryMove(name: String) {
+        adapter.onCategoryMoveEnded = { categoryMoveHint?.dismiss() }
+        adapter.startCategoryMove(name)
+        categoryMoveHint = Snackbar.make(
+            activity.findViewById(android.R.id.content),
+            R.string.move_category_hint,
+            Snackbar.LENGTH_INDEFINITE
+        ).setAction(R.string.move_category_done) { adapter.endCategoryMove() }
+        categoryMoveHint?.show()
     }
 
     override fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit) {
@@ -430,16 +417,6 @@ class ListHabitsScreen(
 
     override fun showCategoryChooser(all: List<String>, checked: List<String>, onConfirmed: (List<String>) -> Unit) =
         showCategoryChooserDialog(activity, all, checked, onConfirmed)
-
-    override fun showCategoryInput(current: String, onConfirmed: (String) -> Unit) {
-        val fm = (context as AppCompatActivity).supportFragmentManager
-        val dialog = CategoryDialog()
-        dialog.arguments = Bundle().apply {
-            putString("category", current)
-        }
-        dialog.onConfirmed = onConfirmed
-        dialog.dismissCurrentAndShow(fm, "categoryDialog")
-    }
 
     override fun showIncrementUndo(newValue: Double, unit: String, onUndo: () -> Unit) {
         val text = "${newValue.toShortString()} $unit".trim()

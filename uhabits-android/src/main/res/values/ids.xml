@@ -29,5 +29,5 @@
     <item name="friendsScroll" type="id" />
     <item name="tabList" type="id" />
     <item name="tabFriends" type="id" />
-    <item name="reorderCategoriesList" type="id" />
+    <item name="categoryNameInput" type="id" />
 </resources>
