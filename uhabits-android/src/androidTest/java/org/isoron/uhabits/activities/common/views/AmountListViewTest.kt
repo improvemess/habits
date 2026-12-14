@@ -65,20 +65,20 @@ class AmountListViewTest {
     }
 
     @Test
-    fun showsThreeRowsWithoutAnExpander() {
-        val rows = texts(create(3))
-        assertEquals(1 + 3, rows.size)
-        assertTrue(rows[1].contains("3 ml"))
+    fun showsASingleRowWithoutAnExpander() {
+        val rows = texts(create(1))
+        assertEquals(1 + 1, rows.size)
+        assertTrue(rows[1].contains("1 ml"))
     }
 
     @Test
-    fun foldsAfterThreeRowsAndUnfoldsInPlace() {
+    fun foldsAfterTheLatestRowAndUnfoldsInPlace() {
         val view = create(5)
-        // Newest first, two rows are behind the expander
+        // Only the newest row shows, four are behind the expander
         val folded = texts(view)
-        assertEquals(1 + 3 + 1, folded.size)
+        assertEquals(1 + 1 + 1, folded.size)
         assertTrue(folded[1].contains("5 ml"))
-        assertTrue(folded.last().contains("2"))
+        assertEquals("Show more", folded.last())
         assertFalse(view.expanded)
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync { view.setExpanded(true) }

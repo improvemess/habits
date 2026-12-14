@@ -27,10 +27,10 @@ class AmountRowsTest {
     private fun amounts(n: Int) = (1..n).map { Amount(it * 1000, 8 * 60 + it) }
 
     @Test
-    fun threeOrFewerRowsAreAllVisible() {
+    fun aSingleRowIsVisibleWithoutHiddenOnes() {
         assertEquals(AmountRows(emptyList(), emptyList()), AmountRows.of(emptyList()))
-        val rows = AmountRows.of(amounts(3))
-        assertEquals(3, rows.visible.size)
+        val rows = AmountRows.of(amounts(1))
+        assertEquals(1, rows.visible.size)
         assertTrue(rows.hidden.isEmpty())
     }
 
@@ -38,7 +38,7 @@ class AmountRowsTest {
     fun newestComeFirstAndTheRestIsHidden() {
         val all = amounts(5)
         val rows = AmountRows.of(all)
-        assertEquals(listOf(all[4], all[3], all[2]), rows.visible)
-        assertEquals(listOf(all[1], all[0]), rows.hidden)
+        assertEquals(listOf(all[4]), rows.visible)
+        assertEquals(listOf(all[3], all[2], all[1], all[0]), rows.hidden)
     }
 }
