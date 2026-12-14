@@ -21,6 +21,7 @@ package org.isoron.uhabits.timer
 import android.app.Activity
 import android.app.Application
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.TextUtils
@@ -30,6 +31,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.isoron.uhabits.HabitsApplication
@@ -127,12 +129,16 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
     private fun buildRow(activity: Activity, habitId: Long): LinearLayout {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
+        // The popup follows the color of its habit (see #492); text and button stay readable on it
+        val component = (app as HabitsApplication).component
+        val habitColor = HabitTimerController.habitColor(activity, habitId)
+        val onColor = if (ColorUtils.calculateLuminance(habitColor) > 0.5) Color.BLACK else Color.WHITE
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(4), dp(6), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E6263238"))
+                setColor(habitColor)
                 cornerRadius = dp(24).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -141,7 +147,7 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
             ).apply { topMargin = dp(4); gravity = Gravity.CENTER_HORIZONTAL }
         }
         val label = TextView(activity).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(onColor)
             textSize = 14f
             maxWidth = dp(220)
             maxLines = 1
@@ -154,7 +160,8 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         }
         val stop = TextView(activity).apply {
             text = activity.getString(R.string.timer_stop_short)
-            setTextColor(Color.parseColor("#FFAB91"))
+            setTextColor(onColor)
+            setTypeface(typeface, Typeface.BOLD)
             textSize = 14f
             setPadding(dp(12), dp(8), dp(8), dp(8))
             setOnClickListener {

@@ -214,6 +214,11 @@ class NumberDialog : AppCompatDialogFragment() {
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+                .also { d ->
+                    // The dialog buttons follow the habit color too (see #492)
+                    d.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(requireArguments().getInt("color"))
+                    d.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(requireArguments().getInt("color"))
+                }
         }
         tick = object : Runnable {
             override fun run() {
