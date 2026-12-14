@@ -50,6 +50,7 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.RingView
 import org.isoron.uhabits.activities.common.views.StreakFlameView
 import org.isoron.uhabits.activities.common.views.shortRes
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
 import org.isoron.uhabits.inject.ActivityContext
 import org.isoron.uhabits.utils.InterfaceUtils
@@ -84,7 +85,10 @@ data class HabitCardViewState(
 data class CategoryRowState(
     val collapsed: Boolean,
     val streak: Int,
-    val streakDone: Boolean
+    val streakDone: Boolean,
+    /** What the header shows (see #414): the streak flame, the score ring or nothing; [score] is 0 to 1. */
+    val display: StreakDisplay = StreakDisplay.STREAK,
+    val score: Double = 0.0
 )
 
 class HabitCardView(
@@ -216,7 +220,16 @@ class HabitCardView(
         // The header reads as a title of the card, not as one more habit (see #280)
         label.setTextColor(sres.getColor(R.attr.contrast100))
         label.typeface = Typeface.DEFAULT_BOLD
-        scoreRing.visibility = View.GONE
+        // Streak, score ring or nothing, as chosen for the category (see #414); DEFAULT counts as the streak
+        val showScore = category.display == StreakDisplay.SCORE
+        val showFlame = category.display != StreakDisplay.SCORE && category.display != StreakDisplay.NONE
+        scoreRing.apply {
+            setPercentage(category.score.toFloat())
+            setPrecision(1.0f / 16)
+            setColor(sres.getColor(R.attr.contrast60))
+            contentDescription = context.getString(R.string.category_score, (category.score * 100).toInt())
+            visibility = if (showScore) View.VISIBLE else View.GONE
+        }
         streakFlame.apply {
             color = sres.getColor(R.attr.contrast60)
             isArchived = false
@@ -225,7 +238,11 @@ class HabitCardView(
             isActive = category.streakDone
             contentDescription = context.getString(R.string.category_streak, category.streak)
             // The slot stays reserved, so the name does not move when the streak is 0 (see #280)
-            visibility = if (category.streak > 0) View.VISIBLE else View.INVISIBLE
+            visibility = when {
+                !showFlame -> View.GONE
+                category.streak > 0 -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
         }
         // The days of a category are derived, so there is never an amount to enter
         checkmarkPanel.visibility = View.VISIBLE

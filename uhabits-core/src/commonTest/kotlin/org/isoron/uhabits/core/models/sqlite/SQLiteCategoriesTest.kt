@@ -2,9 +2,11 @@ package org.isoron.uhabits.core.models.sqlite
 
 import kotlinx.coroutines.test.runTest
 import org.isoron.uhabits.core.BaseUnitTest
+import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.test.HabitFixtures
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +52,20 @@ class SQLiteCategoriesTest : BaseUnitTest() {
         assertEquals(listOf("Job"), names(list.getByUUID(a.uuid)!!))
         assertEquals(listOf("Job"), names(list.getByUUID(b.uuid)!!))
         assertEquals(listOf("Job"), list.categories.getAll().map { it.name })
+    }
+
+    @Test
+    fun testStreakDisplayDefaultsToStreakAndPersists() = runTest {
+        initDb()
+        fixtures.createEmptyHabit("A", categories = listOf("Work", "Home"))
+        assertEquals(StreakDisplay.STREAK, habitList.categories.getByName("Work")!!.streakDisplay)
+
+        ChangeCategoryStreakDisplayCommand(habitList, habitList.categories.getByName("Work")!!, StreakDisplay.SCORE).run()
+        ChangeCategoryStreakDisplayCommand(habitList, habitList.categories.getByName("Home")!!, StreakDisplay.NONE).run()
+
+        val list = reloaded()
+        assertEquals(StreakDisplay.SCORE, list.categories.getByName("Work")!!.streakDisplay)
+        assertEquals(StreakDisplay.NONE, list.categories.getByName("Home")!!.streakDisplay)
     }
 
     @Test

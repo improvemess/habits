@@ -178,6 +178,7 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         val categories = habitList.categories.getAll()
         assertEquals(listOf("Zeta", "Alpha"), categories.map { it.name })
         assertEquals(listOf(false, true), categories.map { it.collapsed })
+        assertEquals(listOf(StreakDisplay.STREAK, StreakDisplay.SCORE), categories.map { it.streakDisplay })
         assertEquals(
             listOf("Alpha", "Zeta"),
             habitList.getByUUID("uuid-duration")!!.categories.map { it.name }
@@ -362,8 +363,8 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
             )
         )
         // "Zeta" comes before "Alpha" on purpose: the order is the backup's, not alphabetical.
-        db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (1, 'Zeta', 0, 0)")
-        db.run("INSERT INTO categories(id, name, position, collapsed) VALUES (2, 'Alpha', 1, 1)")
+        db.run("INSERT INTO categories(id, name, position, collapsed, show_streak) VALUES (1, 'Zeta', 0, 0, 2)")
+        db.run("INSERT INTO categories(id, name, position, collapsed, show_streak) VALUES (2, 'Alpha', 1, 1, 3)")
         db.run("INSERT INTO habit_categories(habit, category, position) VALUES ($duration, 2, 0)")
         db.run("INSERT INTO habit_categories(habit, category, position) VALUES ($duration, 1, 1)")
         db.run("INSERT INTO habit_categories(habit, category, position) VALUES ($plain, 1, 0)")
