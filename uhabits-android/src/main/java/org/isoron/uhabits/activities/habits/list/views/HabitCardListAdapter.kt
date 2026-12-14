@@ -30,6 +30,7 @@ import org.isoron.uhabits.core.models.HabitList.Order
 import org.isoron.uhabits.core.models.HabitMatcher
 import org.isoron.uhabits.core.models.ModelObservable
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.screens.habits.list.CategoryHeader
 import org.isoron.uhabits.core.ui.screens.habits.list.HabitCardState
@@ -129,7 +130,7 @@ class HabitCardListAdapter(
         headers.forEach { header ->
             val members = habits.filter { header.id in it.categoryIds }
             if (members.isEmpty()) return@forEach
-            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress, historyCard(header.progress)))
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, header.name, header.collapsed, header.progress, historyCard(header.progress), header.streakDisplay, header.score))
             if (!header.collapsed) {
                 members.forEach { built.add(Row.Habit(it, header.id)) }
             }
@@ -251,7 +252,7 @@ class HabitCardListAdapter(
                 )
             }
             is Row.Category -> {
-                val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE)
+                val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE, row.streakDisplay, row.score)
                 listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
                     HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
@@ -416,7 +417,9 @@ sealed class Row {
         val title: String,
         val collapsed: Boolean,
         val progress: CategoryProgressResult,
-        val history: HabitCardState
+        val history: HabitCardState,
+        val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
+        val score: Double = 0.0
     ) : Row()
 }
 

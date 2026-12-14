@@ -105,9 +105,15 @@ object ListHabitsPresenter {
             perHabit[id] = CategoryProgress.habitDays(habit, today, cheatDayHistory, firstWeekday, days)
         }
         return categories.map { category ->
-            val members = habits.filter { h -> h.categories.any { it.id == category.id } }
-                .mapNotNull { perHabit[it.id] }
-            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days))
+            val memberHabits = habits.filter { h -> h.categories.any { it.id == category.id } }
+            val members = memberHabits.mapNotNull { perHabit[it.id] }
+            val display = category.streakDisplay
+            val score = if (display == StreakDisplay.SCORE) {
+                CategoryProgress.score(memberHabits, today)
+            } else {
+                0.0
+            }
+            CategoryHeader(category.id!!, category.name, category.collapsed, CategoryProgress.combine(members, days), display, score)
         }
     }
 
@@ -327,5 +333,9 @@ data class CategoryHeader(
     val id: Long,
     val name: String,
     val collapsed: Boolean,
-    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0)
+    val progress: CategoryProgressResult = CategoryProgressResult(emptyList(), 0),
+    /** What the header shows (see #414): the streak, the score ring or nothing. */
+    val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
+    /** The score of the category, 0 to 1; only computed when [streakDisplay] is [StreakDisplay.SCORE]. */
+    val score: Double = 0.0
 )

@@ -11,7 +11,9 @@ class Category(
     var id: Long? = null,
     var name: String,
     var position: Int = 0,
-    var collapsed: Boolean = false
+    var collapsed: Boolean = false,
+    /** What the header shows: the streak (default), the score ring or nothing (see #414). [StreakDisplay.DEFAULT] counts as the streak. */
+    var streakDisplay: StreakDisplay = StreakDisplay.STREAK
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

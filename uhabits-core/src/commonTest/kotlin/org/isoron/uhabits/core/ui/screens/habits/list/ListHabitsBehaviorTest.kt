@@ -36,6 +36,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.callbacks.NumberPickerCallback
 import kotlin.test.BeforeTest
@@ -315,6 +316,26 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         assertEquals(0, habitList.categories.getAll().size)
         assertEquals(emptyList(), habit1.categories)
         assertTrue(habitList.getById(habit1.id!!) != null)
+    }
+
+    @Test
+    fun testOnCategoryMenu_streakDisplayStoresTheChoice() {
+        val category = habitList.categories.getOrCreate("Sport")!!
+        var action: ((CategoryAction) -> Unit)? = null
+        var picked: ((StreakDisplay) -> Unit)? = null
+        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
+            action = args.arg<(CategoryAction) -> Unit>(3)
+            Unit
+        }
+        every { screen.showCategoryStreakDisplayDialog(any(), any(), any()) } calls { args ->
+            picked = args.arg<(StreakDisplay) -> Unit>(2)
+            Unit
+        }
+        behavior.onCategoryMenu("Sport")
+        action!!.invoke(CategoryAction.STREAK_DISPLAY)
+        assertEquals(StreakDisplay.STREAK, category.streakDisplay)
+        picked!!.invoke(StreakDisplay.NONE)
+        assertEquals(StreakDisplay.NONE, habitList.categories.getByName("Sport")!!.streakDisplay)
     }
 
     @Test

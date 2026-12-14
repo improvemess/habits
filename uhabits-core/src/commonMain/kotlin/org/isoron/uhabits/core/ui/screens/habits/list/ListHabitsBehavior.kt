@@ -23,6 +23,7 @@ import org.isoron.platform.io.UserFile
 import org.isoron.platform.time.LocalDate
 import org.isoron.platform.time.getTimeOfDay
 import org.isoron.platform.time.getToday
+import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
@@ -37,6 +38,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.timeOfDayForStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.tasks.ExportCSVTask
@@ -185,6 +187,9 @@ open class ListHabitsBehavior(
                 }
                 CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
                 CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
+                CategoryAction.STREAK_DISPLAY -> screen.showCategoryStreakDisplayDialog(existing.name, existing.streakDisplay) { display ->
+                    commandRunner.run(ChangeCategoryStreakDisplayCommand(habitList, existing, display))
+                }
             }
         }
     }
@@ -269,6 +274,10 @@ open class ListHabitsBehavior(
     interface Screen {
         fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
         fun showCategoryMenu(name: String, canMoveUp: Boolean, canMoveDown: Boolean, onAction: (CategoryAction) -> Unit)
+
+        /** Lets the user choose what the header of a category shows (see #414). */
+        fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit)
+
         fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
@@ -305,4 +314,4 @@ open class ListHabitsBehavior(
 }
 
 /** What the long-press menu of a category header offers (see #198). */
-enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN }
+enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN, STREAK_DISPLAY }

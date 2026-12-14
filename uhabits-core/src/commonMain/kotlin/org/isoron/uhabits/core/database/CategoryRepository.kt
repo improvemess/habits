@@ -5,18 +5,19 @@ import org.isoron.platform.io.StepResult
 import org.isoron.platform.io.queryLong
 import org.isoron.platform.io.run
 import org.isoron.uhabits.core.models.Category
+import org.isoron.uhabits.core.models.StreakDisplay
 
 class CategoryRepository(private val db: Database) {
     private val findAllStmt by lazy {
-        db.prepareStatement("SELECT id, name, position, collapsed FROM categories ORDER BY position, id")
+        db.prepareStatement("SELECT id, name, position, collapsed, show_streak FROM categories ORDER BY position, id")
     }
 
     private val insertStmt by lazy {
-        db.prepareStatement("INSERT INTO categories(name, position, collapsed) VALUES (?, ?, ?)")
+        db.prepareStatement("INSERT INTO categories(name, position, collapsed, show_streak) VALUES (?, ?, ?, ?)")
     }
 
     private val updateStmt by lazy {
-        db.prepareStatement("UPDATE categories SET name=?, position=?, collapsed=? WHERE id=?")
+        db.prepareStatement("UPDATE categories SET name=?, position=?, collapsed=?, show_streak=? WHERE id=?")
     }
 
     private val deleteStmt by lazy {
@@ -48,7 +49,8 @@ class CategoryRepository(private val db: Database) {
                     id = findAllStmt.getLong(0),
                     name = findAllStmt.getText(1),
                     position = findAllStmt.getInt(2),
-                    collapsed = findAllStmt.getInt(3) != 0
+                    collapsed = findAllStmt.getInt(3) != 0,
+                    streakDisplay = StreakDisplay.fromId(findAllStmt.getInt(4))
                 )
             )
         }
@@ -60,6 +62,7 @@ class CategoryRepository(private val db: Database) {
         insertStmt.bindText(1, category.name)
         insertStmt.bindInt(2, category.position)
         insertStmt.bindInt(3, if (category.collapsed) 1 else 0)
+        insertStmt.bindInt(4, category.streakDisplay.id)
         insertStmt.step()
         return db.queryLong("SELECT last_insert_rowid()")
     }
@@ -69,7 +72,8 @@ class CategoryRepository(private val db: Database) {
         updateStmt.bindText(1, category.name)
         updateStmt.bindInt(2, category.position)
         updateStmt.bindInt(3, if (category.collapsed) 1 else 0)
-        updateStmt.bindLong(4, category.id!!)
+        updateStmt.bindInt(4, category.streakDisplay.id)
+        updateStmt.bindLong(5, category.id!!)
         updateStmt.step()
     }
 

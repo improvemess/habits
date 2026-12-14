@@ -59,6 +59,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.PaletteColor
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.sharing.ShareStore
 import org.isoron.uhabits.core.tasks.TaskRunner
@@ -370,12 +371,36 @@ class ListHabitsScreen(
         val entries = mutableListOf(R.string.rename_category to CategoryAction.RENAME)
         if (canMoveUp) entries.add(R.string.move_category_up to CategoryAction.MOVE_UP)
         if (canMoveDown) entries.add(R.string.move_category_down to CategoryAction.MOVE_DOWN)
+        entries.add(R.string.category_show_streak to CategoryAction.STREAK_DISPLAY)
         entries.add(R.string.delete to CategoryAction.DELETE)
         AlertDialog.Builder(activity)
             .setTitle(name)
             .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
                 onAction(entries[which].second)
             }
+            .show()
+    }
+
+    override fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit) {
+        val options = listOf(StreakDisplay.STREAK, StreakDisplay.SCORE, StreakDisplay.NONE)
+        val labels = options.map {
+            activity.getString(
+                when (it) {
+                    StreakDisplay.SCORE -> R.string.show_streak_score
+                    StreakDisplay.NONE -> R.string.show_streak_none
+                    else -> R.string.show_streak_streak
+                }
+            )
+        }
+        // DEFAULT counts as the streak for a category
+        val checked = options.indexOf(if (current == StreakDisplay.DEFAULT) StreakDisplay.STREAK else current)
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.show_streak) + ": " + name)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                onPicked(options[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 

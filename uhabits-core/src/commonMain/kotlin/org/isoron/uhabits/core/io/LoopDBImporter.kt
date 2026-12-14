@@ -40,6 +40,7 @@ import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.Pause
+import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
 import org.isoron.uhabits.core.sharing.InboundWriteStore
@@ -177,15 +178,16 @@ class LoopDBImporter(
 
     /**
      * Creates the categories of the backup that do not exist yet, in the order of the backup, with
-     * their collapsed state. Categories that exist already (matched by name) keep their position
+     * their collapsed state and streak display (#414). Categories that exist already (matched by name) keep their position
      * and collapsed state, so importing into a used app never rearranges its list.
      */
     private fun importCategoryList(db: Database) {
-        db.query("SELECT name, collapsed FROM categories ORDER BY position, id") { stmt ->
+        db.query("SELECT name, collapsed, show_streak FROM categories ORDER BY position, id") { stmt ->
             val name = stmt.getText(0)
             if (habitList.categories.getByName(name) != null) return@query
             val category = habitList.categories.getOrCreate(name) ?: return@query
             category.collapsed = stmt.getInt(1) != 0
+            category.streakDisplay = StreakDisplay.fromId(stmt.getInt(2))
             habitList.categories.update(category)
         }
     }
