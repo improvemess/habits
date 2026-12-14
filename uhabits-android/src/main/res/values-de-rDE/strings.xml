@@ -973,4 +973,10 @@
     <string name="source_health_connect_sleep_duration">Health Connect – Schlafdauer</string>
     <string name="source_health_connect_steps">Health Connect – Schritte</string>
     <string name="source_manual">Manuell</string>
+    <string name="uncategorized">Keine Kategorie</string>
+    <string name="category_show_streak">Serie oder Wert anzeigen</string>
+    <string name="reorder_categories">Kategorien neu anordnen</string>
+    <string name="reorder_categories_hint">Eine Kategorie gedrückt halten und an die neue Stelle ziehen.</string>
+    <string name="category_score">Kategoriewert: %1$d%%</string>
+    <string name="tab_list">Liste</string>
 </resources>
