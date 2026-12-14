@@ -24,7 +24,6 @@ import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyOpensWebsite
-import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ABOUT
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.HELP
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.SETTINGS
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
@@ -40,7 +39,8 @@ class LinksTest : BaseUserInterfaceTest() {
     @Throws(Exception::class)
     fun shouldLinkToSourceCode() {
         launchApp()
-        clickMenu(ABOUT)
+        clickMenu(SETTINGS)
+        clickText("About")
         clickText("View source code at GitHub")
         verifyOpensWebsite("github.com")
     }
@@ -49,7 +49,8 @@ class LinksTest : BaseUserInterfaceTest() {
     @Throws(Exception::class)
     fun shouldLinkToTranslationWebsite() {
         launchApp()
-        clickMenu(ABOUT)
+        clickMenu(SETTINGS)
+        clickText("About")
         clickText("Help translate this app")
         verifyOpensWebsite("translate.loophabits.org")
     }
