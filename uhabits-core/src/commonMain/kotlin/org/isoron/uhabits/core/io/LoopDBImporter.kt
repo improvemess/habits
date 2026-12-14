@@ -337,7 +337,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -375,7 +375,8 @@ class LoopDBImporter(
                     showStreak = stmt.getIntOrNull(30) ?: 1,
                     targetValueUpper = stmt.getRealOrNull(31) ?: 0.0,
                     weeklyPlan = stmt.getTextOrNull(32) ?: "",
-                    cheatDayLevels = stmt.getTextOrNull(33) ?: ""
+                    cheatDayLevels = stmt.getTextOrNull(33) ?: "",
+                    privateBlur = stmt.getIntOrNull(34) ?: 0
                 )
             )
         }

@@ -24,6 +24,9 @@ import kotlin.math.max
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+/** Shown instead of the name of a private habit where blurring is not possible (see #241). */
+const val PRIVATE_HABIT_NAME = "\u2022\u2022\u2022\u2022\u2022\u2022"
+
 @OptIn(ExperimentalUuidApi::class)
 data class Habit(
     var categories: List<Category> = emptyList(),
@@ -79,6 +82,8 @@ data class Habit(
     var streakDisplay: StreakDisplay = StreakDisplay.DEFAULT,
     /** Cheat day level of this habit over time; no override means the global level applies (see #228). */
     var cheatDayOverrides: CheatDayOverrides = CheatDayOverrides(),
+    /** Name and description are blurred while the private mode is on (see #241). */
+    var privateBlur: Boolean = false,
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
@@ -97,6 +102,9 @@ data class Habit(
     /** First day that belongs to the habit: the start of an avoided habit, otherwise [createdOn]. */
     val creationDay: LocalDate?
         get() = negativeSince ?: createdOn
+
+    /** The name as shown where it cannot be blurred (title, widgets, notifications): masked in private mode (see #241). */
+    fun shownName(privateMode: Boolean): String = if (privateMode && privateBlur) PRIVATE_HABIT_NAME else name
 
     /** Whether the habit only records values and has no target (see #166). */
     val isRecordOnly: Boolean
@@ -541,6 +549,7 @@ data class Habit(
         this.trackProgression = other.trackProgression
         this.streakDisplay = other.streakDisplay
         this.cheatDayOverrides = other.cheatDayOverrides
+        this.privateBlur = other.privateBlur
     }
 
     override fun equals(other: Any?): Boolean {
@@ -578,6 +587,7 @@ data class Habit(
         if (trackProgression != other.trackProgression) return false
         if (streakDisplay != other.streakDisplay) return false
         if (cheatDayOverrides != other.cheatDayOverrides) return false
+        if (privateBlur != other.privateBlur) return false
 
         return true
     }
@@ -614,6 +624,7 @@ data class Habit(
         result = 31 * result + trackProgression.hashCode()
         result = 31 * result + streakDisplay.hashCode()
         result = 31 * result + cheatDayOverrides.hashCode()
+        result = 31 * result + privateBlur.hashCode()
         return result
     }
 }

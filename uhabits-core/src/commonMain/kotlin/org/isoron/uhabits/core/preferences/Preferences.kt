@@ -269,6 +269,13 @@ open class Preferences(private val storage: Storage) {
             storage.putBoolean("pref_shared_icon", enabled)
         }
 
+    /** Private mode: the names of habits marked "blur in private mode" are hidden (see #241). */
+    open var isPrivateMode: Boolean
+        get() = storage.getBoolean("pref_private_mode", false)
+        set(enabled) {
+            storage.putBoolean("pref_private_mode", enabled)
+        }
+
     /** Collapsed state of the virtual "Uncategorized" category of the habit list (see #411). */
     open var isUncategorizedCollapsed: Boolean
         get() = storage.getBoolean("pref_uncategorized_collapsed", false)

@@ -50,7 +50,9 @@ data class HabitData(
     /** [WeeklyPlan] history as text, empty for habits without a plan (see #157). */
     var weeklyPlan: String = "",
     /** [org.isoron.uhabits.core.models.CheatDayOverrides] as text, empty for habits that follow the global level (see #228). */
-    var cheatDayLevels: String = ""
+    var cheatDayLevels: String = "",
+    /** 1 if the name and description are blurred while the private mode is on (see #241). */
+    var privateBlur: Int = 0
 )
 
 class HabitRepository(private val db: Database) {
@@ -58,7 +60,7 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """SELECT id, name, description, freq_num, freq_den, color,
                position, reminder_hour, reminder_min, reminder_days, highlight,
-               archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels
+               archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur
                FROM Habits ORDER BY position"""
         )
     }
@@ -67,8 +69,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -76,8 +78,8 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(id, name, description, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -86,7 +88,7 @@ class HabitRepository(private val db: Database) {
             """UPDATE Habits SET name=?, description=?, freq_num=?,
                freq_den=?, color=?, position=?, reminder_hour=?, reminder_min=?,
                reminder_days=?, highlight=?, archived=?, type=?, target_value=?,
-               target_type=?, unit=?, uuid=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=?, unit_kind=?, freq_unit=?, interval_mode=?, health_connect_data_type=?, track_progression=?, show_streak=?, target_value_upper=?, weekly_plan=?, cheat_day_levels=? WHERE id=?"""
+               target_type=?, unit=?, uuid=?, step_size=?, negative_since=?, calendar_period=?, streak_unit=?, due_days=?, created_on=?, count_days=?, record_only=?, unit_kind=?, freq_unit=?, interval_mode=?, health_connect_data_type=?, track_progression=?, show_streak=?, target_value_upper=?, weekly_plan=?, cheat_day_levels=?, private_blur=? WHERE id=?"""
         )
     }
 
@@ -120,7 +122,7 @@ class HabitRepository(private val db: Database) {
     fun update(data: HabitData) {
         updateStmt.reset()
         bindForInsert(updateStmt, data)
-        updateStmt.bindLong(34, data.id!!)
+        updateStmt.bindLong(35, data.id!!)
         updateStmt.step()
     }
 
@@ -169,6 +171,7 @@ class HabitRepository(private val db: Database) {
         stmt.bindReal(31 + o, data.targetValueUpper)
         stmt.bindText(32 + o, data.weeklyPlan)
         stmt.bindText(33 + o, data.cheatDayLevels)
+        stmt.bindInt(34 + o, data.privateBlur)
     }
 
     private fun readRow(stmt: PreparedStatement): HabitData {
@@ -206,7 +209,8 @@ class HabitRepository(private val db: Database) {
             showStreak = stmt.getIntOrNull(30) ?: 1,
             targetValueUpper = stmt.getRealOrNull(31) ?: 0.0,
             weeklyPlan = stmt.getTextOrNull(32) ?: "",
-            cheatDayLevels = stmt.getTextOrNull(33) ?: ""
+            cheatDayLevels = stmt.getTextOrNull(33) ?: "",
+            privateBlur = stmt.getIntOrNull(34) ?: 0
         )
     }
 }

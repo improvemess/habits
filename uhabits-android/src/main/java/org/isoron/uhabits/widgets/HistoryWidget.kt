@@ -81,6 +81,6 @@ class HistoryWidget(
                 )
             }
         ).apply {
-            setTitle(habit.name)
+            setTitle(habit.shownName(prefs.isPrivateMode))
         }
 }

@@ -117,7 +117,7 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         val now = System.currentTimeMillis()
         for (i in shown.indices) {
             val label = (box.getChildAt(i) as LinearLayout).getChildAt(0) as TextView
-            label.text = habitList.getById(shown[i].habitId)!!.name + "  " +
+            label.text = habitList.getById(shown[i].habitId)!!.shownName(component.preferences.isPrivateMode) + "  " +
                 HabitTimer.formatElapsed(
                     if (shown[i].isCountdown) shown[i].remainingMillis(now) else shown[i].elapsedMillis(now)
                 )

@@ -325,6 +325,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 showStreak = habit.streakDisplay.id,
                 weeklyPlan = habit.weeklyPlan.encode(),
                 cheatDayLevels = habit.cheatDayOverrides.encode(),
+                privateBlur = if (habit.privateBlur) 1 else 0,
                 targetValueUpper = habit.targetValueUpper
             )
         }
@@ -358,6 +359,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.dueDays = DueDays.decode(data.dueDays)
             habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
             habit.cheatDayOverrides = CheatDayOverrides.decode(data.cheatDayLevels)
+            habit.privateBlur = data.privateBlur != 0
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
             if (data.reminderHour != null && data.reminderMin != null) {
                 habit.reminder = Reminder(

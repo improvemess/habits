@@ -64,7 +64,9 @@ object ListHabitsPresenter {
         /** Global cheat days level history (see #20). */
         cheatDayHistory: CheatDayHistory = CheatDayHistory(),
         /** Collapsed state of the virtual "Uncategorized" category (see #411). */
-        uncategorizedCollapsed: Boolean = false
+        uncategorizedCollapsed: Boolean = false,
+        /** Private mode is on: habits marked "blur in private mode" get a blurred name (see #241). */
+        privateMode: Boolean = false
     ): ListHabitsState {
         val view = allHabits.getFiltered(filter)
         view.primaryOrder = primaryOrder
@@ -73,7 +75,7 @@ object ListHabitsPresenter {
         val items = mutableListOf<HabitCardState>()
         for (habit in view) {
             val id = habit.id ?: continue
-            items.add(cardState(habit, id, checkmarkCount, isShared = habit.uuid in sharedHabits, cheatDayHistory = cheatDayHistory))
+            items.add(cardState(habit, id, checkmarkCount, isShared = habit.uuid in sharedHabits, cheatDayHistory = cheatDayHistory, privateMode = privateMode))
         }
         return ListHabitsState(
             items = items,
@@ -133,7 +135,8 @@ object ListHabitsPresenter {
         id: Long,
         checkmarkCount: Int,
         isShared: Boolean = false,
-        cheatDayHistory: CheatDayHistory = CheatDayHistory()
+        cheatDayHistory: CheatDayHistory = CheatDayHistory(),
+        privateMode: Boolean = false
     ): HabitCardState {
         val today = getToday()
         val dateFrom = today.minus(checkmarkCount - 1)
@@ -186,7 +189,8 @@ object ListHabitsPresenter {
             } else {
                 emptyList()
             },
-            isShared = isShared
+            isShared = isShared,
+            blurred = privateMode && habit.privateBlur
         )
     }
 }
@@ -226,7 +230,9 @@ data class HabitCardState(
     val streak: Int = 0,
     val streakUnit: StreakUnit = StreakUnit.DAYS,
     val streakDoneToday: Boolean = false,
-    val isShared: Boolean = false
+    val isShared: Boolean = false,
+    /** The name is blurred: private mode is on and the habit is marked (see #241). */
+    val blurred: Boolean = false
 )
 
 /**
