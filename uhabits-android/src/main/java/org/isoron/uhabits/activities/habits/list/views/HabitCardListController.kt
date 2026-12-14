@@ -47,6 +47,11 @@ class HabitCardListController(
     }
 
     override fun onItemClick(position: Int) {
+        if (adapter.categoryMoveMode) {
+            // a tap leaves the move mode without moving anything
+            adapter.endCategoryMove()
+            return
+        }
         val category = adapter.categoryAt(position)
         if (adapter.isUncategorizedAt(position)) {
             adapter.toggleUncategorized()
@@ -58,6 +63,7 @@ class HabitCardListController(
     }
 
     override fun onItemLongClick(position: Int) {
+        if (adapter.categoryMoveMode) return // the list view starts the drag
         val category = adapter.categoryAt(position)
         if (adapter.isUncategorizedAt(position)) {
             // not a real category: nothing to rename, delete or move
@@ -75,6 +81,12 @@ class HabitCardListController(
     }
 
     override fun commitReorder() {
+        if (adapter.categoryMoveMode) {
+            val names = adapter.onCategoryDragEnd()
+            if (names != null) behavior.onCategoriesReordered(names)
+            adapter.endCategoryMove()
+            return
+        }
         val result = adapter.onDragEnd()
         if (result != null) {
             cancelSelection()

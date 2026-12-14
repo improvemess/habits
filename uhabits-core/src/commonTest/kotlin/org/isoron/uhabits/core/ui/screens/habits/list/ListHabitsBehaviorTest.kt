@@ -256,22 +256,6 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
-    fun testOnRenameCategory() {
-        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Old"))
-        var callback: ((String) -> Unit)? = null
-        every {
-            screen.showCategoryInput(any(), any())
-        } calls { args ->
-            assertEquals("Old", args.arg<String>(0))
-            callback = args.arg<(String) -> Unit>(1)
-            Unit
-        }
-        behavior.onRenameCategory("Old")
-        callback!!.invoke("New")
-        assertEquals("New", habit1.primaryCategoryName)
-    }
-
-    @Test
     fun testOnToggleCategory_collapsesAndExpands() {
         val sport = habitList.categories.getOrCreate("Sport")!!
         behavior.onToggleCategory("Sport")
@@ -281,38 +265,37 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
-    fun testOnCategoryMenu_offersMovesOnlyWhereTheyApply() {
+    fun testOnCategoryMenu_offersSettingsMoveAndDelete() {
         habitList.categories.getOrCreate("A")
-        habitList.categories.getOrCreate("B")
-        var flags: Pair<Boolean, Boolean>? = null
-        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
-            flags = args.arg<Boolean>(1) to args.arg<Boolean>(2)
+        var action: ((CategoryAction) -> Unit)? = null
+        every { screen.showCategoryMenu(any(), any()) } calls { args ->
+            assertEquals("A", args.arg<String>(0))
+            action = args.arg<(CategoryAction) -> Unit>(1)
             Unit
         }
+        every { screen.startCategoryMove(any()) } calls { Unit }
         behavior.onCategoryMenu("A")
-        assertEquals(false to true, flags)
-        behavior.onCategoryMenu("B")
-        assertEquals(true to false, flags)
+        action!!.invoke(CategoryAction.MOVE)
+        verify { screen.startCategoryMove("A") }
     }
 
     @Test
-    fun testOnCategoryMenu_reorderAppliesTheOrderFromTheDialog() {
+    fun testOnCategoriesReordered_appliesTheDraggedOrder() {
         habitList.categories.getOrCreate("A")
         habitList.categories.getOrCreate("B")
         habitList.categories.getOrCreate("C")
-        var action: ((CategoryAction) -> Unit)? = null
-        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
-            action = args.arg<(CategoryAction) -> Unit>(3)
-            Unit
-        }
-        every { screen.showReorderCategories(any(), any()) } calls { args ->
-            assertEquals(listOf("A", "B", "C"), args.arg<List<String>>(0))
-            args.arg<(List<String>) -> Unit>(1)(listOf("C", "A", "B"))
-            Unit
-        }
-        behavior.onCategoryMenu("B")
-        action!!.invoke(CategoryAction.REORDER)
+        behavior.onCategoriesReordered(listOf("C", "A", "B"))
         assertEquals(listOf("C", "A", "B"), habitList.categories.getAll().map { it.name })
+    }
+
+    @Test
+    fun testOnCategoriesReordered_categoriesWithoutRowKeepTheirPlace() {
+        habitList.categories.getOrCreate("A")
+        habitList.categories.getOrCreate("Empty")
+        habitList.categories.getOrCreate("C")
+        // only A and C are shown; C is dragged above A
+        behavior.onCategoriesReordered(listOf("C", "A"))
+        assertEquals(listOf("C", "Empty", "A"), habitList.categories.getAll().map { it.name })
     }
 
     @Test
@@ -321,8 +304,8 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
         habitList.update(listOf(habit1))
         var action: ((CategoryAction) -> Unit)? = null
         var confirm: (() -> Unit)? = null
-        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
-            action = args.arg<(CategoryAction) -> Unit>(3)
+        every { screen.showCategoryMenu(any(), any()) } calls { args ->
+            action = args.arg<(CategoryAction) -> Unit>(1)
             Unit
         }
         every { screen.showDeleteCategoryConfirmation(any(), any()) } calls { args ->
@@ -339,23 +322,50 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
-    fun testOnCategoryMenu_streakDisplayStoresTheChoice() {
-        val category = habitList.categories.getOrCreate("Sport")!!
-        var action: ((CategoryAction) -> Unit)? = null
-        var picked: ((StreakDisplay) -> Unit)? = null
-        every { screen.showCategoryMenu(any(), any(), any(), any()) } calls { args ->
-            action = args.arg<(CategoryAction) -> Unit>(3)
+    fun testOnCategorySettings_savesNameAndStreakDisplayTogether() {
+        habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Old"))
+        habitList.categories.getOrCreate("Other")
+        habitList.update(listOf(habit1))
+        var saved: ((String, StreakDisplay) -> Unit)? = null
+        every { screen.showCategorySettingsDialog(any(), any(), any(), any()) } calls { args ->
+            assertEquals("Old", args.arg<String>(0))
+            assertEquals(listOf("Other"), args.arg<List<String>>(2))
+            saved = args.arg<(String, StreakDisplay) -> Unit>(3)
             Unit
         }
-        every { screen.showCategoryStreakDisplayDialog(any(), any(), any()) } calls { args ->
-            picked = args.arg<(StreakDisplay) -> Unit>(2)
+        behavior.onCategorySettings("Old")
+        saved!!.invoke("New", StreakDisplay.NONE)
+        assertEquals("New", habit1.primaryCategoryName)
+        assertEquals(StreakDisplay.NONE, habitList.categories.getByName("New")!!.streakDisplay)
+    }
+
+    @Test
+    fun testOnCategorySettings_changesOnlyWhatWasEdited() {
+        val sport = habitList.categories.getOrCreate("Sport")!!
+        var saved: ((String, StreakDisplay) -> Unit)? = null
+        every { screen.showCategorySettingsDialog(any(), any(), any(), any()) } calls { args ->
+            saved = args.arg<(String, StreakDisplay) -> Unit>(3)
             Unit
         }
-        behavior.onCategoryMenu("Sport")
-        action!!.invoke(CategoryAction.STREAK_DISPLAY)
-        assertEquals(StreakDisplay.STREAK, category.streakDisplay)
-        picked!!.invoke(StreakDisplay.NONE)
-        assertEquals(StreakDisplay.NONE, habitList.categories.getByName("Sport")!!.streakDisplay)
+        behavior.onCategorySettings("Sport")
+        saved!!.invoke("Sport", StreakDisplay.SCORE)
+        assertEquals(StreakDisplay.SCORE, sport.streakDisplay)
+        assertEquals(listOf("Sport"), habitList.categories.getAll().map { it.name })
+    }
+
+    @Test
+    fun testOnCategorySettings_ignoresEmptyAndTakenNames() {
+        habitList.categories.getOrCreate("Sport")
+        habitList.categories.getOrCreate("Work")
+        var saved: ((String, StreakDisplay) -> Unit)? = null
+        every { screen.showCategorySettingsDialog(any(), any(), any(), any()) } calls { args ->
+            saved = args.arg<(String, StreakDisplay) -> Unit>(3)
+            Unit
+        }
+        behavior.onCategorySettings("Sport")
+        saved!!.invoke("  ", StreakDisplay.STREAK)
+        saved!!.invoke("work", StreakDisplay.STREAK)
+        assertEquals(listOf("Sport", "Work"), habitList.categories.getAll().map { it.name })
     }
 
     @Test

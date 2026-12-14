@@ -271,9 +271,9 @@
     <string name="more">Mehr anzeigen</string>
     <string name="category_new">Neue Kategorie</string>
     <string name="add_habit_to_category">Gewohnheit zu dieser Kategorie hinzufügen</string>
-    <string name="rename_category">Umbenennen</string>
-    <string name="move_category_up">Nach oben</string>
-    <string name="move_category_down">Nach unten</string>
+    <string name="category_name_taken">Eine Kategorie mit diesem Namen gibt es schon</string>
+    <string name="move_category">Verschieben</string>
+    <string name="move_category_done">Fertig</string>
     <string name="delete_category_title">Kategorie &quot;%s&quot; löschen?</string>
     <string name="delete_category_message">Nur die Kategorie wird entfernt. Ihre Gewohnheiten bleiben in der Liste.</string>
     <string name="expand_category">Kategorie auf- oder zuklappen</string>
@@ -980,8 +980,7 @@
     <string name="source_manual">Manuelle Eingabe</string>
     <string name="uncategorized">Keine Kategorie</string>
     <string name="category_show_streak">Serie oder Wert anzeigen</string>
-    <string name="reorder_categories">Kategorien neu anordnen</string>
-    <string name="reorder_categories_hint">Eine Kategorie gedrückt halten und an die neue Stelle ziehen.</string>
+    <string name="move_category_hint">Eine Kategorie gedrückt halten und an die neue Stelle ziehen.</string>
     <string name="category_score">Kategoriewert: %1$d%%</string>
     <string name="tab_list">Liste</string>
 </resources>

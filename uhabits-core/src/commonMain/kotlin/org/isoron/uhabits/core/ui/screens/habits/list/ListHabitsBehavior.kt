@@ -27,7 +27,6 @@ import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
-import org.isoron.uhabits.core.commands.MoveCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderCategoriesCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
@@ -174,35 +173,47 @@ open class ListHabitsBehavior(
         commandRunner.run(ToggleCategoryCollapsedCommand(habitList, existing))
     }
 
-    /** Long press on a category header: offers rename, delete and move (see #198). */
+    /** Long press on a header: offers the category settings, moving and deleting (see #198, #489). */
     open fun onCategoryMenu(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
-        val all = habitList.categories.getAll()
-        val index = all.indexOf(existing)
-        screen.showCategoryMenu(existing.name, canMoveUp = index > 0, canMoveDown = index in 0 until all.lastIndex) { action ->
+        screen.showCategoryMenu(existing.name) { action ->
             when (action) {
-                CategoryAction.RENAME -> onRenameCategory(existing.name)
+                CategoryAction.SETTINGS -> onCategorySettings(existing.name)
+                CategoryAction.MOVE -> screen.startCategoryMove(existing.name)
                 CategoryAction.DELETE -> screen.showDeleteCategoryConfirmation(existing.name) {
                     // only the category goes, its habits stay (they just lose this category)
                     commandRunner.run(DeleteCategoryCommand(habitList, existing))
-                }
-                CategoryAction.MOVE_UP -> commandRunner.run(MoveCategoryCommand(habitList, existing, -1))
-                CategoryAction.MOVE_DOWN -> commandRunner.run(MoveCategoryCommand(habitList, existing, 1))
-                CategoryAction.REORDER -> screen.showReorderCategories(all.map { it.name }) { names ->
-                    commandRunner.run(ReorderCategoriesCommand(habitList, names.mapNotNull { habitList.categories.getByName(it) }))
-                }
-                CategoryAction.STREAK_DISPLAY -> screen.showCategoryStreakDisplayDialog(existing.name, existing.streakDisplay) { display ->
-                    commandRunner.run(ChangeCategoryStreakDisplayCommand(habitList, existing, display))
                 }
             }
         }
     }
 
-    open fun onRenameCategory(category: String) {
+    /** One dialog for everything that belongs to the category itself: name and streak display (see #489). */
+    open fun onCategorySettings(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
-        screen.showCategoryInput(existing.name) { newCategory ->
-            commandRunner.run(RenameCategoryCommand(habitList, existing, newCategory))
+        val taken = habitList.categories.getAll().map { it.name }.filter { !it.equals(existing.name, ignoreCase = true) }
+        screen.showCategorySettingsDialog(existing.name, existing.streakDisplay, taken) { name, display ->
+            if (display != existing.streakDisplay) {
+                commandRunner.run(ChangeCategoryStreakDisplayCommand(habitList, existing, display))
+            }
+            val newName = name.trim()
+            // an empty name would delete the category, a taken one would merge it: the dialog does not allow either
+            if (newName.isNotEmpty() && newName != existing.name && taken.none { it.equals(newName, ignoreCase = true) }) {
+                commandRunner.run(RenameCategoryCommand(habitList, existing, newName))
+            }
         }
+    }
+
+    /**
+     * The user dropped a category somewhere else (see #489). [names] are the categories that are
+     * shown in the list, in their new order. Categories without a habit have no row, so they keep
+     * their place: the shown ones just swap among the places they occupied.
+     */
+    open fun onCategoriesReordered(names: List<String>) {
+        val shown = names.mapNotNull { habitList.categories.getByName(it) }
+        val remaining = shown.iterator()
+        val order = habitList.categories.getAll().map { if (it in shown) remaining.next() else it }
+        commandRunner.run(ReorderCategoriesCommand(habitList, order))
     }
 
     /**
@@ -276,14 +287,22 @@ open class ListHabitsBehavior(
     }
 
     interface Screen {
-        fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
-        fun showCategoryMenu(name: String, canMoveUp: Boolean, canMoveDown: Boolean, onAction: (CategoryAction) -> Unit)
+        fun showCategoryMenu(name: String, onAction: (CategoryAction) -> Unit)
 
-        /** Lets the user choose what the header of a category shows (see #414). */
-        fun showCategoryStreakDisplayDialog(name: String, current: StreakDisplay, onPicked: (StreakDisplay) -> Unit)
+        /**
+         * One dialog for the name and the streak display of a category (see #489). [takenNames] are
+         * the names of the other categories, which the name must not match. [onSaved] gets the name
+         * and what the header shows.
+         */
+        fun showCategorySettingsDialog(
+            name: String,
+            current: StreakDisplay,
+            takenNames: List<String>,
+            onSaved: (String, StreakDisplay) -> Unit
+        )
 
-        /** A list of all category names to reorder by dragging; [onConfirmed] gets them in the new order (see #412). */
-        fun showReorderCategories(names: List<String>, onConfirmed: (List<String>) -> Unit)
+        /** Lets the user drag the category to its new place; the result goes to [onCategoriesReordered] (see #489). */
+        fun startCategoryMove(name: String)
         fun showDeleteCategoryConfirmation(name: String, onConfirmed: () -> Unit)
         fun showCreateHabitInCategory(category: String)
         fun showDeleteAllDataIntro(onContinue: () -> Unit)
@@ -321,4 +340,4 @@ open class ListHabitsBehavior(
 }
 
 /** What the long-press menu of a category header offers (see #198). */
-enum class CategoryAction { RENAME, DELETE, MOVE_UP, MOVE_DOWN, REORDER, STREAK_DISPLAY }
+enum class CategoryAction { SETTINGS, MOVE, DELETE }

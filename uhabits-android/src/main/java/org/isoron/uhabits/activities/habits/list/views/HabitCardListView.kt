@@ -210,7 +210,7 @@ class HabitCardListView(
 
     /**
      * The row of a category (see #261): the days are derived and read-only. A tap collapses or
-     * expands it, a long press opens its menu; it cannot be dragged.
+     * expands it, a long press opens its menu. Only in the move mode (see #489) it is dragged.
      */
     fun bindCategoryView(holder: HabitCardViewHolder, state: HabitCardViewState) {
         val cardView = holder.itemView as HabitCardView
@@ -224,7 +224,15 @@ class HabitCardListView(
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onLongPress(e: MotionEvent) {
                     val position = holder.adapterPosition
-                    if (position != RecyclerView.NO_POSITION) controller.value.onItemLongClick(position)
+                    if (position == RecyclerView.NO_POSITION) return
+                    if (adapter.categoryMoveMode) {
+                        if (adapter.isMovableCategoryAt(position)) {
+                            adapter.onDragStart(position)
+                            touchHelper.startDrag(holder)
+                        }
+                        return
+                    }
+                    controller.value.onItemLongClick(position)
                 }
 
                 override fun onSingleTapUp(e: MotionEvent): Boolean {
@@ -302,6 +310,10 @@ class HabitCardListView(
             recyclerView: RecyclerView,
             viewHolder: ViewHolder
         ): Int {
+            if (adapter.categoryMoveMode) {
+                if (viewHolder !is HabitCardViewHolder || viewHolder.itemViewType != HabitCardListAdapter.VIEW_TYPE_CATEGORY) return 0
+                return makeMovementFlags(UP or DOWN, 0)
+            }
             if (!adapter.isSortable) return 0
             if (viewHolder !is HabitCardViewHolder) return 0
             // Not by position: it is unset (NO_POSITION) right after the selection rebuilt the list, which would make the drag fail to start
@@ -314,7 +326,7 @@ class HabitCardListView(
             from: ViewHolder,
             to: ViewHolder
         ): Boolean {
-            if (!adapter.isSortable) return false
+            if (!adapter.categoryMoveMode && !adapter.isSortable) return false
             val fromPos = from.adapterPosition
             val toPos = to.adapterPosition
             if (fromPos < 0 || toPos < 0) return false

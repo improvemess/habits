@@ -96,6 +96,61 @@ class HabitCardListAdapter(
 
     private var pendingState: ListHabitsState? = null
 
+    /**
+     * Category move mode (see #489): only the category headers are shown, collapsed, and a header
+     * is moved by pressing and holding it, then dragging it. The mode ends with the drop.
+     */
+    var categoryMoveMode = false
+        private set
+
+    private var movingCategory: String? = null
+
+    private var draggedCategory: Row.Category? = null
+
+    /** Called when the move mode ends, whatever the reason. */
+    var onCategoryMoveEnded: () -> Unit = {}
+
+    fun startCategoryMove(name: String) {
+        categoryMoveMode = true
+        movingCategory = name
+        selected.clear()
+        observable.notifyListeners()
+        rebuildRows()
+    }
+
+    fun endCategoryMove() {
+        if (!categoryMoveMode) return
+        categoryMoveMode = false
+        movingCategory = null
+        draggedCategory = null
+        isDragging = false
+        dragMoved = false
+        val pending = pendingState
+        pendingState = null
+        if (pending != null) setState(pending) else rebuildRows()
+        onCategoryMoveEnded()
+    }
+
+    private fun rebuildRows() {
+        val current = state ?: return
+        rows = buildRows(items, current.categories).toMutableList()
+        notifyDataSetChanged()
+    }
+
+    /** Whether the row is a real category that can be dragged: not the virtual "Uncategorized" one. */
+    fun isMovableCategoryAt(position: Int): Boolean =
+        categoryMoveMode && (rows.getOrNull(position) as? Row.Category)?.uncategorized == false
+
+    /** The new order of the shown categories after a drag, or null if it did not move. */
+    fun onCategoryDragEnd(): List<String>? {
+        val moved = dragMoved
+        isDragging = false
+        draggedCategory = null
+        dragMoved = false
+        if (!moved) return null
+        return rows.filterIsInstance<Row.Category>().filter { !it.uncategorized }.map { it.title }
+    }
+
     override fun clearSelection() {
         if (selected.isEmpty()) return
         selected.clear()
@@ -145,8 +200,8 @@ class HabitCardListAdapter(
             }
             if (members.isEmpty()) return@forEach
             val title = if (header.isUncategorized) uncategorizedTitle() else header.name
-            built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized))
-            if (!header.collapsed) {
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed || categoryMoveMode, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized))
+            if (!header.collapsed && !categoryMoveMode) {
                 members.forEach { built.add(Row.Habit(it, header.id)) }
             }
         }
@@ -289,7 +344,7 @@ class HabitCardListAdapter(
                 val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE, row.streakDisplay, row.score)
                 listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.history.copy(name = row.title), false, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
+                    HabitCardViewState(row.history.copy(name = row.title), categoryMoveMode && row.title == movingCategory, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
                 )
             }
         }
@@ -384,7 +439,9 @@ class HabitCardListAdapter(
 
     fun onDragStart(position: Int) {
         isDragging = true
-        draggedRow = rows.getOrNull(position) as? Row.Habit
+        val row = rows.getOrNull(position)
+        draggedRow = row as? Row.Habit
+        draggedCategory = row as? Row.Category
         dragMoved = false
     }
 

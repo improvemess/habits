@@ -165,31 +165,36 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
     }
 
-    /** The drag list itself is exercised by hand; here the dialog opens with the categories and confirms (see #412). */
+    /**
+     * "Move" in the long-press menu shows only the headers, ready to be dragged (see #489). The
+     * drag itself is exercised by hand; here a tap on a header leaves the mode again.
+     */
     @Test
-    fun shouldOfferTheReorderListInTheLongPressMenu() {
+    fun shouldShowOnlyTheHeadersWhileMovingACategory() {
         launchApp()
         createHabitInCategory("Run", "Health", create = true)
         createHabitInCategory("Read", "Books", create = true)
 
         Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
-        Espresso.onView(ViewMatchers.withText(R.string.reorder_categories)).perform(ViewActions.click())
-        Espresso.onView(ViewMatchers.withId(R.id.reorderCategoriesList))
-            .inRoot(RootMatchers.isDialog())
-            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
-        Espresso.onView(ViewMatchers.withText(android.R.string.ok)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.move_category)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
         verifyDisplaysText("Health")
         verifyDisplaysText("Books")
+        verifyDoesNotDisplayText("Run")
+        verifyDoesNotDisplayText("Read")
+
+        Espresso.onView(ViewMatchers.withText("Books")).perform(ViewActions.click())
+        verifyDisplaysText("Run")
+        verifyDisplaysText("Read")
     }
 
-    /** Long press on a header: rename, then delete; deleting only removes the category (see #198). */
+    /** Long press on a header: change the name in the settings, then delete; deleting only removes the category (see #198, #489). */
     @Test
-    fun shouldRenameAndDeleteACategoryFromTheLongPressMenu() {
+    fun shouldChangeTheSettingsAndDeleteACategoryFromTheLongPressMenu() {
         launchApp()
         createHabitInCategory("Run", "Health", create = true)
 
         Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.longClick())
-        Espresso.onView(ViewMatchers.withText(R.string.rename_category)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.settings)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
             .inRoot(RootMatchers.isDialog())
             .perform(ViewActions.replaceText("Fitness"), ViewActions.closeSoftKeyboard())
