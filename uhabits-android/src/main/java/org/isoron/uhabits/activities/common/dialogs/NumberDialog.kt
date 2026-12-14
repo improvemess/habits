@@ -14,7 +14,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AppCompatDialogFragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.models.Amount
@@ -27,7 +26,6 @@ import org.isoron.uhabits.utils.InterfaceUtils
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.getCenter
 import org.isoron.uhabits.utils.sres
-import org.isoron.uhabits.utils.tintUnderline
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -196,30 +194,33 @@ class NumberDialog : AppCompatDialogFragment() {
             dismissAllowingStateLoss()
         }
         view.countdownBtn.setOnClickListener {
-            val input = android.widget.EditText(requireContext()).apply {
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                hint = getString(R.string.timer_countdown_minutes)
-                tintUnderline(requireArguments().getInt("color"))
+            // Hours, minutes and seconds like the Android Clock timer (see #490)
+            CountdownPickerDialog.show(requireContext(), requireArguments().getInt("color")) { millis ->
+                if (isAdded) {
+                    controller.start(habitId, millis)
+                    dismissedViaSaveAction = true
+                    dismissAllowingStateLoss()
+                }
             }
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.timer_countdown)
-                .setView(input)
-                .setPositiveButton(R.string.timer_countdown_start) { _, _ ->
-                    val minutes = input.text.toString().toLongOrNull() ?: 0
-                    if (minutes > 0 && isAdded) {
-                        controller.start(habitId, minutes * 60_000)
-                        dismissedViaSaveAction = true
-                        dismissAllowingStateLoss()
-                    }
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-                .also { d ->
-                    // The dialog buttons follow the habit color too (see #492)
-                    d.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(requireArguments().getInt("color"))
-                    d.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(requireArguments().getInt("color"))
-                }
         }
+        arrayOf(view.timerPauseBtn, view.timerPlusBtn, view.timerResetBtn).forEach {
+            it.setTextColor(requireArguments().getInt("color"))
+        }
+        view.timerTime.setTextColor(requireArguments().getInt("color"))
+        fun control(action: () -> Unit) = View.OnClickListener {
+            action()
+            // Show the new state right away instead of at the next second
+            view.timerBtn.removeCallbacks(tick)
+            tick.run()
+        }
+        view.timerPauseBtn.setOnClickListener(
+            control {
+                val timer = controller.runningTimer(habitId)
+                if (timer?.isPaused == true) controller.resume(habitId) else controller.pause(habitId)
+            }
+        )
+        view.timerPlusBtn.setOnClickListener(control { controller.addMinute(habitId) })
+        view.timerResetBtn.setOnClickListener(control { controller.reset(habitId) })
         tick = object : Runnable {
             override fun run() {
                 // removeCallbacks does not reach a view that is already detached, so the tick can still
@@ -228,11 +229,15 @@ class NumberDialog : AppCompatDialogFragment() {
                 val timer = controller.runningTimer(habitId)
                 view.countdownBtn.visibility = if (timer == null) View.VISIBLE else View.GONE
                 val now = System.currentTimeMillis()
-                view.timerBtn.text = if (timer == null) {
-                    getString(R.string.timer_start)
-                } else {
-                    val shown = if (timer.isCountdown) timer.remainingMillis(now) else timer.elapsedMillis(now)
-                    getString(R.string.timer_stop) + " · " + HabitTimer.formatElapsed(shown)
+                view.timerBtn.text = getString(if (timer == null) R.string.timer_start else R.string.timer_stop)
+                // The running time is large, with the countdown controls below it
+                view.timerTime.visibility = if (timer == null) View.GONE else View.VISIBLE
+                view.timerControls.visibility = if (timer?.isCountdown == true) View.VISIBLE else View.GONE
+                if (timer != null) {
+                    view.timerTime.text = HabitTimer.formatElapsed(
+                        if (timer.isCountdown) timer.remainingMillis(now) else timer.elapsedMillis(now)
+                    )
+                    view.timerPauseBtn.text = getString(if (timer.isPaused) R.string.timer_resume else R.string.timer_pause)
                 }
                 view.timerBtn.postDelayed(this, 1000)
             }

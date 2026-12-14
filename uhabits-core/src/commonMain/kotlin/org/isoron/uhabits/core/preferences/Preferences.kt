@@ -180,6 +180,16 @@ open class Preferences(private val storage: Storage) {
         storage.putString("running_timers", HabitTimer.serialize(timers + timer))
     }
 
+    /** Replaces the running timer of the habit, e.g. after a pause or +1 min (see #490). */
+    open fun updateTimer(timer: HabitTimer) {
+        val timers = getRunningTimers()
+        if (timers.none { it.habitId == timer.habitId }) return
+        storage.putString(
+            "running_timers",
+            HabitTimer.serialize(timers.map { if (it.habitId == timer.habitId) timer else it })
+        )
+    }
+
     /** Removes the running timer of the habit and returns it, or null if none was running. */
     open fun stopTimer(habitId: Long): HabitTimer? {
         val timers = getRunningTimers()

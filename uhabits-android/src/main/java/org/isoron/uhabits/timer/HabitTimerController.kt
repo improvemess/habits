@@ -19,14 +19,18 @@
 package org.isoron.uhabits.timer
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.isoron.platform.gui.toInt
@@ -79,34 +83,100 @@ class HabitTimerController(context: Context) {
         )
     }
 
+    /** Pauses a running countdown; its alarm is cancelled until it continues (see #490). */
+    fun pause(habitId: Long) {
+        val timer = runningTimer(habitId) ?: return
+        if (!timer.isCountdown || timer.isPaused) return
+        update(timer.paused(System.currentTimeMillis()))
+        cancelAlarm(habitId)
+    }
+
+    fun resume(habitId: Long) {
+        val timer = runningTimer(habitId) ?: return
+        if (!timer.isCountdown || !timer.isPaused) return
+        val resumed = timer.resumed(System.currentTimeMillis())
+        update(resumed)
+        scheduleAlarm(resumed)
+    }
+
+    /** Adds a minute to the countdown, like the +1 min of the Android Clock timer. */
+    fun addMinute(habitId: Long) {
+        val timer = runningTimer(habitId) ?: return
+        if (!timer.isCountdown) return
+        val extended = timer.extended(60_000)
+        update(extended)
+        if (!extended.isPaused) scheduleAlarm(extended)
+    }
+
+    /**
+     * Resets the countdown to its full length, paused: what has elapsed is recorded like when
+     * stopping, and the countdown starts over.
+     */
+    fun reset(habitId: Long) {
+        val timer = runningTimer(habitId) ?: return
+        if (!timer.isCountdown) return
+        stop(habitId)
+        val now = System.currentTimeMillis()
+        val fresh = HabitTimer(habitId, now, timer.date, timer.durationMillis, now)
+        prefs.startTimer(fresh)
+        showNotification(habitList.getById(habitId)?.shownName(prefs.isPrivateMode) ?: return, fresh)
+    }
+
+    private fun update(timer: HabitTimer) {
+        prefs.updateTimer(timer)
+        val habit = habitList.getById(timer.habitId) ?: return
+        showNotification(habit.shownName(prefs.isPrivateMode), timer)
+    }
+
+    /** Stops the ringing alarm of a finished countdown. */
+    fun dismissAlarm(habitId: Long) {
+        NotificationManagerCompat.from(context).cancel(notificationId(habitId))
+    }
+
+    private fun controlIntent(habitId: Long, action: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (habitId % Int.MAX_VALUE).toInt(),
+        Intent(context, TimerReceiver::class.java).apply {
+            this.action = action
+            data = Uri.parse("timer://$action/$habitId")
+            putExtra(TimerReceiver.EXTRA_HABIT, habitId)
+        },
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
     private fun showNotification(habitName: String, timer: HabitTimer) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.timer_channel), NotificationManager.IMPORTANCE_LOW)
         )
-        val stop = PendingIntent.getBroadcast(
-            context,
-            (timer.habitId % Int.MAX_VALUE).toInt(),
-            Intent(context, TimerReceiver::class.java).apply {
-                action = TimerReceiver.ACTION_STOP
-                data = Uri.parse("timer://${timer.habitId}")
-                putExtra(TimerReceiver.EXTRA_HABIT, timer.habitId)
-            },
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(habitName)
-            .setContentText(context.getString(R.string.timer_running))
             .setContentIntent(component.pendingIntentFactory.showHabit(habitList.getById(timer.habitId)!!))
             .setColor(habitColor(context, timer.habitId))
-            .setUsesChronometer(true)
-            .setChronometerCountDown(timer.isCountdown)
-            .setWhen(if (timer.isCountdown) timer.endMillis else timer.startMillis)
             .setShowWhen(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(R.drawable.ic_action_cancel, context.getString(R.string.timer_stop), stop)
+        if (timer.isPaused) {
+            // A paused countdown shows its remaining time as text, the chronometer would keep running
+            builder.setContentText(
+                context.getString(R.string.timer_paused) + " · " + HabitTimer.formatElapsed(timer.remainingMillis(System.currentTimeMillis()))
+            ).setShowWhen(false)
+        } else {
+            builder.setContentText(context.getString(R.string.timer_running))
+                .setUsesChronometer(true)
+                .setChronometerCountDown(timer.isCountdown)
+                .setWhen(if (timer.isCountdown) timer.endMillis else timer.startMillis)
+        }
+        if (timer.isCountdown) {
+            builder.addAction(
+                0,
+                context.getString(if (timer.isPaused) R.string.timer_resume else R.string.timer_pause),
+                controlIntent(timer.habitId, if (timer.isPaused) TimerReceiver.ACTION_RESUME else TimerReceiver.ACTION_PAUSE)
+            ).addAction(0, context.getString(R.string.timer_plus_minute), controlIntent(timer.habitId, TimerReceiver.ACTION_PLUS_MINUTE))
+        }
+        val notification = builder
+            .addAction(R.drawable.ic_action_cancel, context.getString(R.string.timer_stop), controlIntent(timer.habitId, TimerReceiver.ACTION_STOP))
             .build()
         try {
             NotificationManagerCompat.from(context).notify(notificationId(timer.habitId), notification)
@@ -150,7 +220,7 @@ class HabitTimerController(context: Context) {
     fun rescheduleAlarms() {
         val now = System.currentTimeMillis()
         for (timer in prefs.getRunningTimers()) {
-            if (!timer.isCountdown) continue
+            if (!timer.isCountdown || timer.isPaused) continue
             if (timer.endMillis <= now) finish(timer.habitId) else scheduleAlarm(timer)
         }
     }
@@ -162,12 +232,23 @@ class HabitTimerController(context: Context) {
     fun finish(habitId: Long) {
         val timer = runningTimer(habitId) ?: return
         if (!timer.isCountdown) return
+        // A stale alarm of a countdown that was paused or extended since must not ring
+        if (timer.isPaused || timer.remainingMillis(System.currentTimeMillis()) > 2000) return
         stop(habitId)
         val habit = habitList.getById(habitId) ?: return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Rings like a timer alarm: the alarm sound, repeated until the notification is dismissed (see #490)
         manager.createNotificationChannel(
             NotificationChannel(ALARM_CHANNEL_ID, context.getString(R.string.timer_alarm_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 500, 800)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: Settings.System.DEFAULT_NOTIFICATION_URI,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
             }
         )
         val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
@@ -178,9 +259,11 @@ class HabitTimerController(context: Context) {
             .setColor(habitColor(context, habitId))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
+            .addAction(0, context.getString(R.string.timer_dismiss), controlIntent(habitId, TimerReceiver.ACTION_DISMISS))
             .build()
+        // Keeps ringing until the notification is dismissed or opened
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT
         try {
             NotificationManagerCompat.from(context).notify(notificationId(habitId), notification)
         } catch (e: SecurityException) {
@@ -205,7 +288,7 @@ class HabitTimerController(context: Context) {
         }
 
         private const val CHANNEL_ID = "TIMERS"
-        private const val ALARM_CHANNEL_ID = "TIMER_ALARM"
+        private const val ALARM_CHANNEL_ID = "TIMER_ALARM_RINGING"
         private const val NOTIFICATION_ID_BASE = 2_000_000
     }
 }

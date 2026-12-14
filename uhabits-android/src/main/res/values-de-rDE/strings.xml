@@ -137,6 +137,13 @@
     <string name="timer_countdown_minutes">Minuten</string>
     <string name="timer_countdown_start">Start</string>
     <string name="timer_finished">Die Zeit ist um</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Fortsetzen</string>
+    <string name="timer_plus_minute">+1 Min.</string>
+    <string name="timer_reset">Zurücksetzen</string>
+    <string name="timer_paused">Pausiert</string>
+    <string name="timer_dismiss">Beenden</string>
+    <string name="timer_seconds_hint">Sekunden</string>
     <string name="timer_alarm_channel">Timer-Alarme</string>
     <string name="amounts_logged">Erfasste Mengen</string>
     <string name="amount_without_time">ohne Uhrzeit</string>

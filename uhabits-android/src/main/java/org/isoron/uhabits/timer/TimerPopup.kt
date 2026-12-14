@@ -110,33 +110,38 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         }
         box.visibility = View.VISIBLE
         // Rebuild only when the set of timers changes; otherwise just update the texts
-        val ids = shown.map { it.habitId }
+        val ids = shown.map { it.habitId to it.isCountdown }
         if (box.tag != ids) {
             box.tag = ids
             box.removeAllViews()
-            for (timer in shown) box.addView(buildRow(activity, timer.habitId))
+            for (timer in shown) box.addView(buildRow(activity, timer.habitId, timer.isCountdown))
         }
         val now = System.currentTimeMillis()
         for (i in shown.indices) {
-            val label = (box.getChildAt(i) as LinearLayout).getChildAt(0) as TextView
+            val row = box.getChildAt(i) as LinearLayout
+            val label = row.getChildAt(0) as TextView
             label.text = habitList.getById(shown[i].habitId)!!.shownName(component.preferences.isPrivateMode) + "  " +
                 HabitTimer.formatElapsed(
                     if (shown[i].isCountdown) shown[i].remainingMillis(now) else shown[i].elapsedMillis(now)
                 )
+            if (shown[i].isCountdown) {
+                // The first action is Pause, or Resume while the countdown is paused (see #490)
+                val pause = (row.getChildAt(1) as LinearLayout).getChildAt(0) as TextView
+                pause.text = activity.getString(if (shown[i].isPaused) R.string.timer_resume else R.string.timer_pause)
+            }
         }
     }
 
-    private fun buildRow(activity: Activity, habitId: Long): LinearLayout {
+    private fun buildRow(activity: Activity, habitId: Long, isCountdown: Boolean): LinearLayout {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         // The popup follows the color of its habit (see #492); text and button stay readable on it
-        val component = (app as HabitsApplication).component
         val habitColor = HabitTimerController.habitColor(activity, habitId)
         val onColor = if (ColorUtils.calculateLuminance(habitColor) > 0.5) Color.BLACK else Color.WHITE
         val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(4), dp(6), dp(4))
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(14), dp(8), dp(14), dp(4))
             background = GradientDrawable().apply {
                 setColor(habitColor)
                 cornerRadius = dp(24).toFloat()
@@ -148,7 +153,7 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
         }
         val label = TextView(activity).apply {
             setTextColor(onColor)
-            textSize = 14f
+            textSize = 18f
             maxWidth = dp(220)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -158,19 +163,31 @@ class TimerPopup(private val app: Application) : Application.ActivityLifecycleCa
                 activity.startActivity(intent)
             }
         }
-        val stop = TextView(activity).apply {
-            text = activity.getString(R.string.timer_stop_short)
+        fun action(textRes: Int, onClick: (HabitTimerController) -> Unit) = TextView(activity).apply {
+            text = activity.getString(textRes)
             setTextColor(onColor)
             setTypeface(typeface, Typeface.BOLD)
             textSize = 14f
-            setPadding(dp(12), dp(8), dp(8), dp(8))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             setOnClickListener {
-                HabitTimerController(activity).stop(habitId)
+                onClick(HabitTimerController(activity))
                 refresh()
             }
         }
+        val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        if (isCountdown) {
+            // The same controls as the Android Clock timer: pause or resume, +1 min and reset
+            actions.addView(
+                action(R.string.timer_pause) {
+                    if (it.runningTimer(habitId)?.isPaused == true) it.resume(habitId) else it.pause(habitId)
+                }
+            )
+            actions.addView(action(R.string.timer_plus_minute) { it.addMinute(habitId) })
+            actions.addView(action(R.string.timer_reset) { it.reset(habitId) })
+        }
+        actions.addView(action(R.string.timer_stop_short) { it.stop(habitId) })
         row.addView(label)
-        row.addView(stop)
+        row.addView(actions)
         return row
     }
 
