@@ -29,6 +29,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import org.isoron.platform.gui.toInt
 import org.isoron.platform.time.computeToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
