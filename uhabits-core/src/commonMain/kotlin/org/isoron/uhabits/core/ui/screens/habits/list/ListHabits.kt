@@ -354,4 +354,3 @@ data class CategoryHeader(
         const val UNCATEGORIZED_ID = 0L
     }
 }
->>>>>>> 19c3283a (feat: show habits without a category under a virtual Uncategorized category)
