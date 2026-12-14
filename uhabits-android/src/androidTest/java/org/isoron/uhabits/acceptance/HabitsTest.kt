@@ -221,6 +221,40 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("1:30")
     }
 
+    /** The optional upper value of the target makes it a range, and survives saving and editing (#470). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldCreateAndEditRangeTarget() {
+        launchApp()
+        clickMenu(ADD)
+        clickText("Build")
+        clickText("Measurable")
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Running")
+        pickOwnUnit()
+        Espresso.onView(ViewMatchers.withId(R.id.unitInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("km"), ViewActions.closeSoftKeyboard())
+        typeTarget("5")
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        clickText("Running")
+        verifyShowsScreen(SHOW_HABIT)
+        verifyDisplaysText("5–8 km")
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.scrollTo())
+            .check(ViewAssertions.matches(ViewMatchers.withText("8.0")))
+        // Clearing the upper value turns it back into a plain target
+        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
+            .perform(ViewActions.replaceText(""), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyDisplaysText("5 km")
+    }
+
     /** A new measurable habit has no unit type preselected; saving waits for the choice (#266). */
     @Test
     @Throws(Exception::class)

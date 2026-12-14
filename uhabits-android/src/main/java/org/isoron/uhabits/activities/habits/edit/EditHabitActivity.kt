@@ -152,6 +152,9 @@ class EditHabitActivity : AppCompatActivity() {
     var reminderDays: WeekdayList = WeekdayList.EVERY_DAY
     var targetType = NumericalHabitType.AT_LEAST
 
+    /** A habit to build that was stored as "at most" keeps the target type picker, so it can still be switched (see #63). */
+    private var legacyAtMost = false
+
     /** Target of a measurable habit in its own unit; it is set in the target sheet, with the schedule (see #309). */
     var targetText = ""
 
@@ -170,7 +173,6 @@ class EditHabitActivity : AppCompatActivity() {
                 // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
                 if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
                     unitKind = UnitKind.DURATION
-                    if (targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                     populateTargetType()
                     updateUnitKind()
                     populateFrequency()
@@ -226,7 +228,9 @@ class EditHabitActivity : AppCompatActivity() {
             cheatDays = habit.cheatDayOverrides.current.let { it as? CustomCheatDays ?: (it as? CheatDayLevel)?.asCustom() }
             fixedWeekdays = habit.dueDays.current ?: 0
             weeklyPlanValues = habit.weeklyPlan.current
-            targetType = habit.targetType
+            // A range is an at-least target with an upper value, shown in its own field (see #470)
+            targetType = if (habit.targetType == NumericalHabitType.BETWEEN) NumericalHabitType.AT_LEAST else habit.targetType
+            legacyAtMost = habitType == HabitType.NUMERICAL && !habit.isNegative && habit.targetType == NumericalHabitType.AT_MOST
             negativeSince = habit.negativeSince
             isNegative = habit.isNegative
             healthConnectDataType = habit.healthConnectDataType
@@ -383,8 +387,6 @@ class EditHabitActivity : AppCompatActivity() {
             arrayAdapter.add(getString(R.string.unit_kind_duration))
             builder.setAdapter(arrayAdapter) { dialog, which ->
                 unitKind = UnitKind.fromId(which)
-                // A range is only offered for numbers; hours and minutes keep a one-sided target
-                if (unitKind == UnitKind.DURATION && targetType == NumericalHabitType.BETWEEN) targetType = NumericalHabitType.AT_LEAST
                 populateTargetType()
                 updateUnitKind()
                 populateFrequency()
@@ -457,17 +459,16 @@ class EditHabitActivity : AppCompatActivity() {
             val arrayAdapter = ArrayAdapter<String>(this, android.R.layout.select_dialog_item)
             val timeOfDay = habitType == HabitType.TIME_OF_DAY
             val options = mutableListOf(NumericalHabitType.AT_LEAST)
-            // "At most" stays for time-of-day habits and for habits that were stored that way; a range is not
-            // offered for durations (hours and minutes) or times
+            // "At most" stays for time-of-day habits and for habits that were stored that way. A range is no
+            // choice here: it is an optional upper value of the target (see #470).
             if (timeOfDay || targetType == NumericalHabitType.AT_MOST) options.add(NumericalHabitType.AT_MOST)
-            if (!timeOfDay && unitKind != UnitKind.DURATION) options.add(NumericalHabitType.BETWEEN)
             for (option in options) {
                 arrayAdapter.add(
                     getString(
                         when (option) {
                             NumericalHabitType.AT_LEAST -> if (timeOfDay) R.string.time_at_earliest else R.string.target_type_at_least
                             NumericalHabitType.AT_MOST -> if (timeOfDay) R.string.time_at_latest else R.string.target_type_at_most
-                            NumericalHabitType.BETWEEN -> R.string.target_type_between
+                            NumericalHabitType.BETWEEN -> R.string.target_type_at_least
                         }
                     )
                 )
@@ -578,8 +579,10 @@ class EditHabitActivity : AppCompatActivity() {
         } else if (habitType == HabitType.NUMERICAL) {
             habit.unitKind = unitKind ?: UnitKind.OWN
             if (!habit.recordOnly) habit.targetValue = if (unitKind == UnitKind.DURATION) durationTarget() else targetText.toDoubleOrNull() ?: weeklyPlanValues?.firstNotNullOfOrNull { it } ?: 0.0
-            if (!habit.recordOnly) habit.targetType = targetType
-            habit.targetValueUpper = if (targetType == NumericalHabitType.BETWEEN && !habit.recordOnly) binding.targetUpperInput.text.toString().toDouble() else 0.0
+            // A filled-in upper value makes the target a range; without one it stays one-sided (see #470)
+            val upper = rangeUpper()
+            if (!habit.recordOnly) habit.targetType = if (upper != null) NumericalHabitType.BETWEEN else targetType
+            habit.targetValueUpper = upper ?: 0.0
             habit.unit = if (unitKind == UnitKind.DURATION) "" else binding.unitInput.text.toString().singleLine()
             habit.stepSize = binding.stepInput.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
             habit.healthConnectDataType = healthConnectDataType
@@ -650,11 +653,9 @@ class EditHabitActivity : AppCompatActivity() {
         val hidden = recordOnly
         updateTargetBoxVisibility()
         updateStreakRows()
-        if (hidden) {
-            binding.targetTypeOuterBox.visibility = View.GONE
-        } else if (!isNegative) {
-            binding.targetTypeOuterBox.visibility = View.VISIBLE
-        }
+        // At least is the only choice for a habit to build (a range is an optional upper value, see #470);
+        // only a habit stored as "at most" keeps the picker
+        binding.targetTypeOuterBox.visibility = if (!hidden && !isNegative && legacyAtMost) View.VISIBLE else View.GONE
         updateTargetUpperVisibility()
     }
 
@@ -667,14 +668,11 @@ class EditHabitActivity : AppCompatActivity() {
     /** The rules of [validate], shared with the asterisks of the editor so the two cannot drift apart (see #270). */
     private fun isTargetRequired() = habitType != HabitType.YES_NO && !recordOnly
 
-    private fun isTargetUpperRequired() = habitType == HabitType.NUMERICAL && targetType == NumericalHabitType.BETWEEN && !recordOnly
-
     /** Marks the required fields with an asterisk; for a screen reader the label says "required" instead. */
     private fun updateRequiredMarks() {
         markRequired(binding.nameLabel, true)
         markRequired(binding.unitKindLabel, habitType == HabitType.NUMERICAL)
         markRequired(binding.targetLabel, isTargetRequired())
-        markRequired(binding.targetUpperLabel, isTargetUpperRequired())
     }
 
     private fun markRequired(label: TextView, required: Boolean) {
@@ -705,9 +703,10 @@ class EditHabitActivity : AppCompatActivity() {
                 isValid = false
             }
         }
-        if (isTargetUpperRequired()) {
+        // The upper value is optional; when it is filled in, it has to be a number that is not below the target
+        if (rangeAllowed() && binding.targetUpperInput.text.isNotBlank()) {
             val lower = targetText.toDoubleOrNull()
-            val upper = binding.targetUpperInput.text.toString().toDoubleOrNull()
+            val upper = rangeUpper()
             if (upper == null) {
                 binding.targetUpperInput.error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
@@ -960,7 +959,7 @@ class EditHabitActivity : AppCompatActivity() {
             accent = androidColor,
             // Duration and time-of-day targets keep their own fields in the editor
             target = targetText.takeIf { usesSheetTarget() },
-            targetLabel = if (targetType == NumericalHabitType.BETWEEN) R.string.target_from else if (isNegative) R.string.quit_target else R.string.target,
+            targetLabel = if (rangeUpper() != null) R.string.target_from else if (isNegative) R.string.quit_target else R.string.target,
             targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
@@ -1051,6 +1050,7 @@ class EditHabitActivity : AppCompatActivity() {
         if (unitKind != null) binding.unitKindPicker.error = null
         binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         updateTargetBoxVisibility()
+        updateTargetUpperVisibility()
         binding.targetDurationPicker.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
@@ -1135,19 +1135,22 @@ class EditHabitActivity : AppCompatActivity() {
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
-            NumericalHabitType.BETWEEN -> getString(R.string.target_type_between)
             else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
-        }
-        if (habitType == HabitType.NUMERICAL && !isNegative) {
-            binding.targetLabel.text = getString(if (targetType == NumericalHabitType.BETWEEN) R.string.target_from else R.string.target)
         }
         updateTargetUpperVisibility()
     }
 
-    /** The upper bound only exists for a range (see #224). */
+    /**
+     * An optional upper value turns the target into a range (see #224, #470). Not for durations, times,
+     * limits ("at most") or habits that only record values.
+     */
+    private fun rangeAllowed() = habitType == HabitType.NUMERICAL && !recordOnly && !isNegative && unitKind != UnitKind.DURATION && targetType == NumericalHabitType.AT_LEAST
+
+    /** The upper value of the range, or null while the target has none. */
+    private fun rangeUpper(): Double? = if (rangeAllowed()) binding.targetUpperInput.text.toString().toDoubleOrNull() else null
+
     private fun updateTargetUpperVisibility() {
-        val visible = targetType == NumericalHabitType.BETWEEN && habitType == HabitType.NUMERICAL && !recordOnly
-        binding.targetUpperOuterBox.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.targetUpperOuterBox.visibility = if (rangeAllowed()) View.VISIBLE else View.GONE
         updateRequiredMarks()
     }
 
