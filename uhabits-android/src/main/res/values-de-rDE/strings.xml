@@ -298,6 +298,7 @@
     <string name="unit">Einheit</string>
     <string name="unit_kind">Einheitenart</string>
     <string name="unit_kind_choose">Einheitenart wählen</string>
+    <string name="target_choose">Ziel wählen</string>
     <string name="unit_kind_own">Eigene Einheit</string>
     <string name="unit_kind_duration">Dauer (h:mm)</string>
     <string name="step_size_minutes">Schrittweite (Minuten)</string>

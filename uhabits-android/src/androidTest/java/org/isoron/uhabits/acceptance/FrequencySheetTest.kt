@@ -14,6 +14,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.applyFrequency
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openFrequencySheet
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeTarget
@@ -125,8 +126,35 @@ class FrequencySheetTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.scheduleTarget))
             .perform(ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
         applyFrequency()
-        Espresso.onView(ViewMatchers.withId(R.id.targetInput))
-            .check(ViewAssertions.matches(ViewMatchers.withText("8")))
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText(org.hamcrest.Matchers.startsWith("8"))))
+    }
+
+    @Test
+    fun shouldAskForTheTargetOfAMeasurableHabit() {
+        startMeasurable()
+        // No target is preselected, the row is required and has no separate field
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText(R.string.target_choose)))
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyLabel))
+            .check(ViewAssertions.matches(ViewMatchers.withText(org.hamcrest.Matchers.startsWith("Target"))))
+        Espresso.onView(ViewMatchers.withId(R.id.nameInput)).perform(ViewActions.replaceText("Pages"))
+        clickSave()
+        verifyShowsScreen(EDIT_HABIT)
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
+            .check { view, _ -> org.junit.Assert.assertEquals("Cannot be blank", (view as android.widget.TextView).error?.toString()) }
+    }
+
+    @Test
+    fun shouldPreselectDailyForAYesNoHabit() {
+        startYesNo()
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyLabel))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Target")))
+        Espresso.onView(ViewMatchers.withId(R.id.frequencyPicker))
+            .check(ViewAssertions.matches(org.hamcrest.Matchers.not(ViewMatchers.withText(R.string.target_choose))))
+        // A yes/no habit starts with a schedule (daily); the sheet offers it
+        openFrequencySheet()
+        exists(R.id.scheduleOptionDaily)
     }
 
     @Test

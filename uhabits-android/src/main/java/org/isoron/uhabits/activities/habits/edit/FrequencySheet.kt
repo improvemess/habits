@@ -33,6 +33,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import androidx.annotation.StringRes
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -69,6 +70,8 @@ class FrequencySheet(
     /** Target of a plain measurable habit as typed in the editor, or null where the sheet does not offer it (see #262). */
     target: String?,
     private val targetUnit: String,
+    /** Label of the target row: "Target", "Limit" or "From" for a range (see #309). */
+    @StringRes private val targetLabel: Int,
     private val onResult: (ScheduleChoice, List<Double?>?, String?) -> Unit
 ) {
     private val dp = activity.resources.displayMetrics.density
@@ -101,7 +104,14 @@ class FrequencySheet(
 
     fun show() {
         val title = TextView(activity).apply {
-            setText(if (quit && type != HabitType.YES_NO) R.string.quit_period else R.string.frequency)
+            setText(
+                when {
+                    offersTarget -> if (quit) R.string.quit_target else R.string.target
+                    type == HabitType.YES_NO -> R.string.target
+                    quit -> R.string.quit_period
+                    else -> R.string.frequency
+                }
+            )
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             setTextColor(textColor())
             setPadding(px(20), px(20), px(20), px(8))
@@ -249,11 +259,12 @@ class FrequencySheet(
     }
 
     private fun targetRow() = row(
-        label(R.string.target),
+        label(targetLabel),
         EditText(activity).apply {
             id = R.id.scheduleTarget
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(targetText)
+            setHint(if (quit) R.string.quit_target_example else R.string.example_target)
             gravity = Gravity.CENTER
             minEms = 4
             setSelectAllOnFocus(true)
@@ -379,7 +390,7 @@ class FrequencySheet(
             plan = values != null
         )
         dialog.dismiss()
-        onResult(choice, values, targetText.takeIf { offersTarget && it.isNotEmpty() })
+        onResult(choice, values, targetText.takeIf { offersTarget })
     }
 
     private fun optionLabel(candidate: ScheduleOption): Int = when (candidate) {
