@@ -35,6 +35,7 @@ import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.sharing.updateWriteInbox
+import org.isoron.uhabits.timer.TimerPopup
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
@@ -91,6 +92,9 @@ class HabitsApplication : Application() {
             startListening()
             scheduleStartDayWidgetUpdate()
         }
+
+        // Running habit timers float above every screen (see #415).
+        TimerPopup(this).register()
 
         reminderScheduler = component.reminderScheduler
         reminderScheduler.startListening()

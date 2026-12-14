@@ -103,6 +103,7 @@
     <string name="reminder">Reminder</string>
     <string name="timer_start">Start timer</string>
     <string name="timer_stop">Stop timer</string>
+    <string name="timer_stop_short">Stop</string>
     <string name="timer_channel">Timers</string>
     <string name="timer_running">Timer running</string>
     <string name="save">Save</string>

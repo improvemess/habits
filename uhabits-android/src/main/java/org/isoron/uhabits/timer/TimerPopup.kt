@@ -1,0 +1,173 @@
+/*
+ * Copyright (C) 2016-2021 Álinson Santos Xavier <git@axavier.org>
+ *
+ * This file is part of Loop Habit Tracker.
+ *
+ * Loop Habit Tracker is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation, either version 3 of the License, or (at your
+ * option) any later version.
+ *
+ * Loop Habit Tracker is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.isoron.uhabits.timer
+
+import android.app.Activity
+import android.app.Application
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import org.isoron.uhabits.HabitsApplication
+import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.HabitTimer
+
+/**
+ * Shows every running habit timer as a small floating popup on top of whatever screen of the app
+ * is in the foreground (see #415). The timers themselves live in the preferences, so the popup
+ * survives navigation and the activity being recreated: it is rebuilt whenever an activity resumes
+ * and refreshes itself every second while it is visible. Tapping the time opens the habit, the
+ * button stops the timer.
+ */
+class TimerPopup(private val app: Application) : Application.ActivityLifecycleCallbacks {
+    private var current: Activity? = null
+    private var container: LinearLayout? = null
+    private val tick = object : Runnable {
+        override fun run() {
+            refresh()
+            container?.postDelayed(this, 1000)
+        }
+    }
+
+    fun register() = app.registerActivityLifecycleCallbacks(this)
+
+    override fun onActivityResumed(activity: Activity) {
+        detach()
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) as? FrameLayout ?: return
+        val density = activity.resources.displayMetrics.density
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            elevation = 12 * density
+        }
+        val params = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        )
+        content.addView(box, params)
+        val margin = (8 * density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(box) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            (v.layoutParams as FrameLayout.LayoutParams).setMargins(margin, bars.top + margin, bars.right + margin, margin)
+            v.requestLayout()
+            insets
+        }
+        ViewCompat.requestApplyInsets(box)
+        current = activity
+        container = box
+        tick.run()
+    }
+
+    override fun onActivityPaused(activity: Activity) {
+        if (current === activity) detach()
+    }
+
+    private fun detach() {
+        container?.removeCallbacks(tick)
+        (container?.parent as? ViewGroup)?.removeView(container)
+        container = null
+        current = null
+    }
+
+    private fun refresh() {
+        val box = container ?: return
+        val activity = current ?: return
+        val component = (app as HabitsApplication).component
+        val habitList = component.habitList
+        val shown = component.preferences.getRunningTimers().filter { habitList.getById(it.habitId) != null }
+        if (shown.isEmpty()) {
+            box.removeAllViews()
+            box.tag = null
+            box.visibility = View.GONE
+            return
+        }
+        box.visibility = View.VISIBLE
+        // Rebuild only when the set of timers changes; otherwise just update the texts
+        val ids = shown.map { it.habitId }
+        if (box.tag != ids) {
+            box.tag = ids
+            box.removeAllViews()
+            for (timer in shown) box.addView(buildRow(activity, timer.habitId))
+        }
+        val now = System.currentTimeMillis()
+        for (i in shown.indices) {
+            val label = (box.getChildAt(i) as LinearLayout).getChildAt(0) as TextView
+            label.text = habitList.getById(shown[i].habitId)!!.name + "  " +
+                HabitTimer.formatElapsed(shown[i].elapsedMillis(now))
+        }
+    }
+
+    private fun buildRow(activity: Activity, habitId: Long): LinearLayout {
+        val density = activity.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(4), dp(6), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#E6263238"))
+                cornerRadius = dp(24).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4); gravity = Gravity.END }
+        }
+        val label = TextView(activity).apply {
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            maxWidth = dp(220)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener {
+                val intent = (app as HabitsApplication).component.intentFactory
+                    .startShowHabitActivity(activity, habitId)
+                activity.startActivity(intent)
+            }
+        }
+        val stop = TextView(activity).apply {
+            text = activity.getString(R.string.timer_stop_short)
+            setTextColor(Color.parseColor("#FFAB91"))
+            textSize = 14f
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+            setOnClickListener {
+                HabitTimerController(activity).stop(habitId)
+                refresh()
+            }
+        }
+        row.addView(label)
+        row.addView(stop)
+        return row
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    override fun onActivityStarted(activity: Activity) {}
+    override fun onActivityStopped(activity: Activity) {}
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+    override fun onActivityDestroyed(activity: Activity) {}
+}
