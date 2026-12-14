@@ -19,8 +19,8 @@
 package org.isoron.uhabits.core.ui.screens.habits.list
 
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.commands.AddHabitCategoriesCommand
 import org.isoron.uhabits.core.commands.ArchiveHabitsCommand
-import org.isoron.uhabits.core.commands.ChangeHabitCategoryCommand
 import org.isoron.uhabits.core.commands.ChangeHabitColorCommand
 import org.isoron.uhabits.core.commands.ChangeHabitListCommand
 import org.isoron.uhabits.core.commands.CommandRunner
@@ -61,9 +61,12 @@ class ListHabitsSelectionMenuBehavior(
 
     fun onChangeCategory() {
         val selected = adapter.getSelected()
-        val current = selected.firstOrNull { it.categories.isNotEmpty() }?.primaryCategoryName ?: ""
-        screen.showCategoryInput(current) { name ->
-            commandRunner.run(ChangeHabitCategoryCommand(habitList, selected, listOfNotNull(habitList.categories.getOrCreate(name))))
+        // Checked: the categories all selected habits are in. Checking more adds the habits to them,
+        // unchecking one takes them out of it; categories only some habits have are left alone (see #418).
+        val common = habitList.categories.getAll().filter { c -> selected.isNotEmpty() && selected.all { c in it.categories } }
+        screen.showCategoryChooser(habitList.categories.getAll().map { it.name }, common.map { it.name }) { names ->
+            val picked = names.mapNotNull { habitList.categories.getOrCreate(it) }.distinct()
+            commandRunner.run(AddHabitCategoriesCommand(habitList, selected, picked, common.filter { it !in picked }))
             adapter.clearSelection()
         }
     }
@@ -131,7 +134,11 @@ class ListHabitsSelectionMenuBehavior(
 
         fun showEditHabitsScreen(selected: List<Habit>)
 
-        fun showCategoryInput(current: String, onConfirmed: (String) -> Unit)
+        /**
+         * Multi-select of the existing category names ([checked] are pre-checked) with a "New category"
+         * entry; [onConfirmed] gets the checked names, including newly typed ones (see #418).
+         */
+        fun showCategoryChooser(all: List<String>, checked: List<String>, onConfirmed: (List<String>) -> Unit)
 
         /** Lets the user pick one of [lists] or name a new one; [current] is the list all selected habits are in, if any. */
         fun showMoveToListDialog(
