@@ -115,6 +115,7 @@ class CheatDaysSheet(
         val cancel = MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             id = R.id.cheatDaysCancel
             setText(android.R.string.cancel)
+            setTextColor(textColor())
             setOnClickListener { dialog.dismiss() }
         }
         val buttons = LinearLayout(activity).apply {
