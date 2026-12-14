@@ -61,6 +61,7 @@ import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointHabitExit
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.JointProgressService
+import org.isoron.uhabits.core.sharing.JointPublisher
 import org.isoron.uhabits.core.sharing.JointSync
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
@@ -156,6 +157,7 @@ abstract class HabitsApplicationComponent(
     abstract val jointSync: JointSync
     abstract val jointGroups: JointGroups
     abstract val jointProgress: JointProgressService
+    abstract val jointPublisher: JointPublisher
     abstract val jointUpdates: JointUpdates
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
@@ -315,6 +317,23 @@ abstract class HabitsApplicationComponent(
         },
         nameOf = { appContext.memberName(it) }
     )
+
+    @AppScope
+    @Provides
+    open fun jointPublisher(
+        store: JointHabitStore,
+        shareStore: ShareStore,
+        progress: JointProgressService,
+        habitList: HabitList,
+        jointSync: JointSync
+    ): JointPublisher = JointPublisher(
+        store,
+        shareStore,
+        progress,
+        habitList,
+        jointSync,
+        { System.currentTimeMillis() }
+    ) { ShareSyncWork.scheduleSync(appContext) }
 
     @AppScope
     @Provides

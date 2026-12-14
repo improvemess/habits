@@ -112,7 +112,7 @@ fun interface ShareMetadataSource {
  * shared: friends compute automatic check marks, streaks and scores from these
  * and the frequency themselves. Notes are never shared.
  */
-data class SharedEntry(val state: State, val value: Double? = null) {
+data class SharedEntry(val state: State, val value: Double? = null, val joint: JointDay? = null) {
     enum class State {
         YES,
         NO,
@@ -152,6 +152,20 @@ data class SharedEntry(val state: State, val value: Double? = null) {
     }
 }
 
+/**
+ * What all members of a joint habit did in one unit, sent with an entry of the
+ * publisher (see `docs/design/friends/JOINT_HABITS.md`). Members who are
+ * excused from the unit are not counted.
+ */
+data class JointDay(
+    val done: Boolean,
+    val doneCount: Int,
+    val memberCount: Int,
+    /** First and last day of a week, month or year unit; both null for the unit of one day. */
+    val from: LocalDate? = null,
+    val to: LocalDate? = null
+)
+
 class SharePayloadException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
@@ -175,6 +189,8 @@ class SharePayloadException(message: String, cause: Throwable? = null) : Excepti
  * see [JointMetadata].
  *
  * Entry, e.g. `{"v":1,"state":"YES"}` or `{"v":1,"state":"VALUE","value":2.5}`.
+ * Entries of joint habits may carry the joint result, see [JointDay]:
+ * `{"v":1,"state":"UNKNOWN","joint":{"done":false,"doneCount":1,"memberCount":2}}`.
  */
 object SharePayloads {
     const val VERSION = 1
@@ -314,15 +330,41 @@ object SharePayloads {
         )
     }
 
-    fun encodeEntry(entry: SharedEntry): String =
-        json.encodeToString(EntryV1.serializer(), EntryV1(state = entry.state.name, value = entry.value))
+    fun encodeEntry(entry: SharedEntry): String = json.encodeToString(
+        EntryV1.serializer(),
+        EntryV1(state = entry.state.name, value = entry.value, joint = entry.joint?.let { jointDayV1(it) })
+    )
 
     /** @throws SharePayloadException if [encoded] is not a valid entry of [VERSION]. */
     fun decodeEntry(encoded: String): SharedEntry = decoding {
         val e = json.decodeFromString(EntryV1.serializer(), encoded)
         checkVersion(e.v)
-        SharedEntry(SharedEntry.State.valueOf(e.state), e.value)
+        SharedEntry(SharedEntry.State.valueOf(e.state), e.value, e.joint?.let { jointDay(it) })
     }
+
+    /** The `joint` object of an entry on its own, as [ShareStore] keeps it. */
+    fun encodeJointDay(day: JointDay): String = json.encodeToString(JointDayV1.serializer(), jointDayV1(day))
+
+    /** @throws SharePayloadException */
+    fun decodeJointDay(encoded: String): JointDay = decoding {
+        jointDay(json.decodeFromString(JointDayV1.serializer(), encoded))
+    }
+
+    private fun jointDayV1(day: JointDay) = JointDayV1(
+        day.done,
+        day.doneCount,
+        day.memberCount,
+        day.from?.toCSVString(),
+        day.to?.toCSVString()
+    )
+
+    private fun jointDay(j: JointDayV1) = JointDay(
+        j.done,
+        j.doneCount,
+        j.memberCount,
+        j.from?.let { parseDate(it) },
+        j.to?.let { parseDate(it) }
+    )
 
     suspend fun sealMetadata(key: ShareKey, shareId: String, metadata: SharedHabitMetadata): String =
         ShareCipher.sealText(key, encodeMetadata(metadata), ShareContext.metadata(shareId))
@@ -430,6 +472,16 @@ object SharePayloads {
     private data class EntryV1(
         val v: Int = VERSION,
         val state: String,
-        val value: Double? = null
+        val value: Double? = null,
+        val joint: JointDayV1? = null
+    )
+
+    @Serializable
+    private data class JointDayV1(
+        val done: Boolean,
+        val doneCount: Int,
+        val memberCount: Int,
+        val from: String? = null,
+        val to: String? = null
     )
 }

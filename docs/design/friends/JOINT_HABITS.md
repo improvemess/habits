@@ -56,6 +56,79 @@ The encrypted share metadata gets an optional `joint` block. It is additive, the
   `rev = max(known) + 1`. Encoded histories are copied as they are, so time zones cannot shift
   start days. A member whose change was replaced is told who changed the settings.
 
+## Joint result per day
+
+The entries of a joint habit carry what the **group** did, so that a reader of one share does not
+have to apply the rules below. It is part of the encrypted entry payload (the plaintext of an
+entry's `data`, bound to share id and date as before). It is additive: `v` stays 1, readers ignore
+what they do not know.
+
+```json
+{"v":1,"state":"VALUE","value":11242.0,"joint":{"done":false,"doneCount":1,"memberCount":3}}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `done` | boolean | Every counting member did it. |
+| `doneCount` | integer | Counting members who did it. |
+| `memberCount` | integer, at least 1 | Counting members, **without** the excused ones (skip or pause). |
+| `from`, `to` | `YYYY-MM-DD`, optional | First and last day of a week, month or year unit, both inclusive. Both are absent for the unit of one day, the day of the entry. |
+
+- `state` and `value` still say what the **publisher** entered, `joint` what the group did. They are
+  independent: `state` can be `YES` while `done` is false (others are missing), and `done` can be
+  true while `state` is `SKIP` (the publisher is excused and the others did it).
+- A day without an own entry has `"state":"UNKNOWN"` (no `value`), which already means "no entry".
+  Such a day must not be counted as a check-in of the publisher:
+
+```json
+{"v":1,"state":"UNKNOWN","joint":{"done":false,"doneCount":2,"memberCount":3}}
+```
+
+- **No `joint` means there is no result for that day**, not that the group missed it: the day
+  belongs to no unit of the publisher (not counting yet, not due, everybody excused) or the
+  publisher's app is older. A later version of an entry without `joint` withdraws the earlier one.
+- `done` is false when a member missed the unit but used a cheat day; streaks and cheat days are not
+  published. `memberCount - doneCount` is the number of members who did not (yet) do it. That
+  includes members whose data has not arrived on the publisher's device.
+- The result is what the publisher's device knows. A running unit can change in both directions;
+  for "at most" targets today's `done` is provisional. Every member publishes their own view, and
+  views can differ until all devices have synced.
+- After the publisher left the joint habit nothing is sent any more; the old values stay.
+
+### Longer units
+
+For week, month and year units there is one entry per unit with `joint`, carrying `from` and `to`.
+To find the result for day X, take the `joint` with `from <= X <= to`; if several match, the one of
+the latest entry date. A reader must not rely on which day in the range the entry has.
+
+Calendar periods (the writer uses the first day of the period, or the first shared day if that is
+later), here the week from Monday 4 January:
+
+```json
+{"date": "2027-01-04", "data": {"v":1,"state":"UNKNOWN",
+  "joint":{"done":true,"doneCount":2,"memberCount":2,"from":"2027-01-04","to":"2027-01-10"}}}
+```
+
+`date` is the unencrypted date of the entry, `data` the decrypted payload.
+
+Rolling periods (not per calendar week or month) move every day. The entry date is `to`, and only
+the window ending on the publisher's today is kept up to date; earlier ones show what was known
+while they were current:
+
+```json
+{"date": "2027-01-13", "data": {"v":1,"state":"YES",
+  "joint":{"done":false,"doneCount":1,"memberCount":2,"from":"2027-01-07","to":"2027-01-13"}}}
+```
+
+A week is 7, a month 30 and a year 365 days here.
+
+### When it is sent
+
+An entry is sent again when its `joint` changes: after entries of members arrived, and after a
+change of the membership (join, leave, remove, dormant), the settings or pauses. An unchanged result
+sends nothing. The app remembers per share what it sent (`ShareJointDays`); after a key rotation
+these days are sent again with the other entries. Days before `historyStart` are never sent.
+
 ## Shared and personal settings
 
 | Shared by all members | Personal |
