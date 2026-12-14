@@ -339,6 +339,7 @@
     <string name="track_progression_hint">Suggests the last entered value to map a progression (e.g. body weight)</string>
     <string name="private_blur">Blur in private mode</string>
     <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
+    <string name="reveal_name">Show name for a moment</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="step_size_hint">How much each tap on the habit in the list adds to the value, e.g. 250 for a glass of 250 ml</string>
     <string name="counter_now_at">Now at %1$s</string>
