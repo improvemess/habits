@@ -24,6 +24,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -31,8 +32,12 @@ import androidx.core.app.NotificationManagerCompat
 import org.isoron.platform.time.computeToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
+import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.models.HabitTimer
+import org.isoron.uhabits.core.ui.views.DarkTheme
+import org.isoron.uhabits.core.ui.views.LightTheme
+import org.isoron.uhabits.core.ui.views.PureBlackTheme
 import org.isoron.uhabits.receivers.TimerReceiver
 
 /**
@@ -93,6 +98,7 @@ class HabitTimerController(context: Context) {
             .setContentTitle(habitName)
             .setContentText(context.getString(R.string.timer_running))
             .setContentIntent(component.pendingIntentFactory.showHabit(habitList.getById(timer.habitId)!!))
+            .setColor(habitColor(context, timer.habitId))
             .setUsesChronometer(true)
             .setChronometerCountDown(timer.isCountdown)
             .setWhen(if (timer.isCountdown) timer.endMillis else timer.startMillis)
@@ -168,6 +174,7 @@ class HabitTimerController(context: Context) {
             .setContentTitle(habit.shownName(prefs.isPrivateMode))
             .setContentText(context.getString(R.string.timer_finished))
             .setContentIntent(component.pendingIntentFactory.showHabit(habit))
+            .setColor(habitColor(context, habitId))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -183,6 +190,19 @@ class HabitTimerController(context: Context) {
     private fun notificationId(habitId: Long) = NOTIFICATION_ID_BASE + (habitId % 1_000_000).toInt()
 
     companion object {
+        /** The color of the habit in the current theme, for everything the timer shows (see #492). */
+        fun habitColor(context: Context, habitId: Long): Int {
+            val component = (context.applicationContext as HabitsApplication).component
+            val habit = component.habitList.getById(habitId) ?: return Color.GRAY
+            val prefs = component.preferences
+            val theme = when {
+                !AndroidThemeSwitcher(context, prefs).isNightMode -> LightTheme()
+                prefs.isPureBlackEnabled -> PureBlackTheme()
+                else -> DarkTheme()
+            }
+            return theme.color(habit.color).toInt()
+        }
+
         private const val CHANNEL_ID = "TIMERS"
         private const val ALARM_CHANNEL_ID = "TIMER_ALARM"
         private const val NOTIFICATION_ID_BASE = 2_000_000
