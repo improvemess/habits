@@ -1065,4 +1065,23 @@
     <string name="joint_settings_changed_title">%1$s changed the settings of “%2$s”</string>
     <string name="joint_settings_changed_text">They apply to everyone.</string>
     <string name="joint_settings_replaced_text">Your own change was replaced. The settings apply to everyone.</string>
+    <string name="joint_counter">%1$d/%2$d · %3$s</string>
+    <string name="joint_counter_description">%1$d of %2$d done. Still missing: %3$s</string>
+    <string name="joint_today">Today</string>
+    <string name="joint_this_week">This week</string>
+    <string name="joint_this_month">This month</string>
+    <string name="joint_this_year">This year</string>
+    <string name="joint_state_done">Done</string>
+    <string name="joint_state_not_yet">Not yet</string>
+    <string name="joint_state_excused">Excused</string>
+    <string name="joint_state_no_data">No data yet</string>
+    <string name="joint_state_cheat_day">Cheat day</string>
+    <string name="joint_state_missed">Missed</string>
+    <string name="joint_updated">Updated %1$s</string>
+    <string name="joint_never_updated">Nothing received yet</string>
+    <string name="joint_friend_habit">Part of your joint habit “%1$s”</string>
+    <plurals name="joint_cheat_days_left">
+        <item quantity="one">%d cheat day left</item>
+        <item quantity="other">%d cheat days left</item>
+    </plurals>
 </resources>

@@ -26,7 +26,8 @@ import org.isoron.platform.time.LocalDate
  * One member of a joint habit (see #440). [habit] holds the member's own entries, already recomputed,
  * with the shared settings; it is null while the member's data has not arrived. [history] is only used
  * if the habit has no cheat day rule of its own. The member counts from [countsSince] on, until the
- * day before they left ([leftOn]) or became dormant ([dormantSince]).
+ * day before they left ([leftOn]) or became dormant ([dormantSince]). [knownUntil] is the day the data
+ * was fetched last: nothing from that day on can count as missed yet. Null if the data is complete.
  */
 data class JointMember(
     val id: String,
@@ -34,7 +35,8 @@ data class JointMember(
     val countsSince: LocalDate,
     val leftOn: LocalDate? = null,
     val dormantSince: LocalDate? = null,
-    val history: CheatDayHistory = CheatDayHistory()
+    val history: CheatDayHistory = CheatDayHistory(),
+    val knownUntil: LocalDate? = null
 ) {
     private val countsUntil: LocalDate? =
         listOfNotNull(leftOn, dormantSince).reduceOrNull { a, b -> if (a.isOlderThan(b)) a else b }
@@ -42,6 +44,12 @@ data class JointMember(
     /** Whether the member takes part in the unit [start]..[end]; only in units they belong to completely. */
     fun countsIn(start: LocalDate, end: LocalDate): Boolean =
         !start.isOlderThan(countsSince) && (countsUntil == null || end.isOlderThan(countsUntil))
+
+    /** Whether a unit ending on [date] that is not done may only look so because data is missing. */
+    fun isStale(date: LocalDate, today: LocalDate): Boolean {
+        val known = knownUntil ?: return false
+        return if (date.isOlderThan(today)) !known.isNewerThan(date) else known.isOlderThan(today)
+    }
 }
 
 enum class JointState {
@@ -75,8 +83,16 @@ data class JointUnit(
     val pending: List<String> = emptyList()
 )
 
-/** The joint streak [count], whether it is still [alive], and every unit, oldest first. */
-data class JointResult(val count: Int, val alive: Boolean, val units: List<JointUnit>)
+/**
+ * The joint streak [count], whether it is still [alive], every unit (oldest first) and the own cheat
+ * days of every member.
+ */
+data class JointResult(
+    val count: Int,
+    val alive: Boolean,
+    val units: List<JointUnit>,
+    val cheatDays: Map<String, CheatDayResult> = emptyMap()
+)
 
 /**
  * Combines the units of several members: a unit is done only if every counting member did it. Each
@@ -87,14 +103,17 @@ object JointEvaluator {
     private class Half(
         val member: JointMember,
         val outcomes: Map<LocalDate, UnitOutcome>,
-        val bridged: Set<LocalDate>
+        val bridged: Set<LocalDate>,
+        val cheatDays: CheatDayResult?
     )
 
+    /** With [perspective] only the units in which that member counts are looked at. */
     fun evaluate(
         members: List<JointMember>,
         unit: StreakUnit,
         today: LocalDate,
-        firstWeekday: DayOfWeek
+        firstWeekday: DayOfWeek,
+        perspective: String? = null
     ): JointResult {
         val halves = members.map { halfOf(it, unit, today, firstWeekday) }
         val starts = mutableMapOf<LocalDate, LocalDate>()
@@ -112,7 +131,11 @@ object JointEvaluator {
         var count = 0
         var alive = false
         val units = starts.keys.sortedBy { it.daysSince2000 }.mapNotNull { date ->
-            val result = unitAt(halves, unit, date, starts.getValue(date), today) ?: return@mapNotNull null
+            val start = starts.getValue(date)
+            if (perspective != null && members.none { it.id == perspective && it.countsIn(start, date) }) {
+                return@mapNotNull null
+            }
+            val result = unitAt(halves, unit, date, start, today) ?: return@mapNotNull null
             when (result.state) {
                 JointState.DONE -> {
                     alive = true
@@ -126,19 +149,21 @@ object JointEvaluator {
             }
             result
         }
-        return JointResult(count, alive, units)
+        val cheatDays = halves.mapNotNull { half -> half.cheatDays?.let { half.member.id to it } }.toMap()
+        return JointResult(count, alive, units, cheatDays)
     }
 
     private fun halfOf(member: JointMember, unit: StreakUnit, today: LocalDate, firstWeekday: DayOfWeek): Half {
-        val habit = member.habit ?: return Half(member, emptyMap(), emptySet())
+        val habit = member.habit ?: return Half(member, emptyMap(), emptySet(), null)
+        // A unit that is not done because data is missing is not missed and costs no cheat day
         val outcomes = CheatDayEvaluator.unitsOf(habit, unit, today, firstWeekday)
-            .filter { member.countsIn(it.start, it.date) }
+            .filter { member.countsIn(it.start, it.date) && (it.done || !member.isStale(it.date, today)) }
         // Own cheat days only: the stock starts when the member joins
         val start = member.countsSince.takeIf { !it.isNewerThan(today) }
         val result = CheatDayEvaluator.evaluate(outcomes, unit, start) {
             habit.cheatDayOverrides.levelOn(it, member.history)
         }
-        return Half(member, outcomes.associateBy { it.date }, result.bridged.map { it.end }.toSet())
+        return Half(member, outcomes.associateBy { it.date }, result.bridged.map { it.end }.toSet(), result)
     }
 
     private fun unitAt(
@@ -163,6 +188,7 @@ object JointEvaluator {
             val list = when {
                 member.habit == null -> pending
                 outcome?.done == true -> done
+                member.isStale(date, today) -> pending
                 outcome != null -> if (date in half.bridged) bridged else missed
                 !running -> excused
                 unit == StreakUnit.DAYS && member.habit.computedEntries.get(date).value == Entry.SKIP -> excused

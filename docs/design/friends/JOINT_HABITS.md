@@ -71,7 +71,13 @@ record-only.
 - "At most" targets: a missing entry counts as fulfilled and is shown as provisional today.
 - Dates are each member's local dates; nothing is converted. The week starts as for the creator.
 
-Reminders, "hide completed" and sorting stay personal: they look at your own entries only.
+Reminders, "hide completed" and sorting stay personal: they look at your own entries only. So do
+the CSV export and the events for Home Assistant.
+
+In the app the joint result is a view of the own habit (`Habit.overall`), computed from stored data
+only. A unit that a member has not done counts as pending, not as missed, while their data was last
+fetched on a day of that unit or before it. A past pending day keeps your own check mark (shown dimmed
+in the calendar) and does not add to the streak.
 
 ## Membership
 

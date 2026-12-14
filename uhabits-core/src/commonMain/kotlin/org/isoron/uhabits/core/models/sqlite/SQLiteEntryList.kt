@@ -19,6 +19,7 @@
 
 package org.isoron.uhabits.core.models.sqlite
 
+import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.database.EntryData
 import org.isoron.uhabits.core.database.EntryRepository
@@ -79,7 +80,8 @@ class SQLiteEntryList(val repository: EntryRepository) : EntryList() {
         frequency: Frequency,
         isNumerical: Boolean,
         calendarPeriod: Boolean,
-        anchor: LocalDate?
+        anchor: LocalDate?,
+        firstWeekday: DayOfWeek
     ) {
         throw UnsupportedOperationException()
     }

@@ -387,6 +387,8 @@ object CheatDayEvaluator {
      * and with the level Strict no bridged unit is reported, not even an older one.
      */
     fun forHabit(habit: Habit, history: CheatDayHistory, today: LocalDate, firstWeekday: DayOfWeek): CheatDayResult {
+        // A view of a joint habit carries the result of all members, see [Habit.overall]
+        habit.jointCheatDays?.let { return it }
         val unit = habit.streakUnit ?: StreakUnit.defaultFor(habit.effectiveFrequency)
         val units = unitsOf(habit, unit, today, firstWeekday)
         val start = streakStartOf(habit, today)

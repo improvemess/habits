@@ -53,6 +53,8 @@ fun Context.memberName(person: JointPerson): String = when {
  */
 suspend fun HabitsApplicationComponent.connectJointHabits(context: Context): Boolean = try {
     val complete = jointGroups.connect()
+    // What the members did may have changed: the widgets show it
+    if (jointProgress.attach() || jointHabitStore.findAll().isNotEmpty()) widgetUpdater.updateWidgets()
     if (jointGroups.isJoining()) ShareSyncWork.scheduleFriendsWaiting(context)
     complete
 } catch (e: CancellationException) {

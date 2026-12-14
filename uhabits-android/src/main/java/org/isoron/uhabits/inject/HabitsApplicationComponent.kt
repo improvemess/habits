@@ -25,6 +25,7 @@ import me.tatarka.inject.annotations.Provides
 import org.isoron.platform.io.AndroidFileOpener
 import org.isoron.platform.io.DatabaseOpener
 import org.isoron.platform.io.FileOpener
+import org.isoron.platform.time.LocalDate
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.ExternalEntryWriter
@@ -58,6 +59,7 @@ import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.InboxApi
 import org.isoron.uhabits.core.sharing.JointGroups
 import org.isoron.uhabits.core.sharing.JointHabitStore
+import org.isoron.uhabits.core.sharing.JointProgressService
 import org.isoron.uhabits.core.sharing.JointSync
 import org.isoron.uhabits.core.sharing.OutboundWriteStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
@@ -98,12 +100,16 @@ import org.isoron.uhabits.sharing.SharedPreferencesFriendPins
 import org.isoron.uhabits.sharing.SharedPreferencesIdentityRegistrations
 import org.isoron.uhabits.sharing.SharedPreferencesSasStore
 import org.isoron.uhabits.sharing.WriteNotifications
+import org.isoron.uhabits.sharing.memberName
 import org.isoron.uhabits.sharing.scheduleFriendsSync
 import org.isoron.uhabits.sharing.scheduleFriendsWaiting
 import org.isoron.uhabits.sharing.schedulePeriodicWriteInbox
 import org.isoron.uhabits.utils.DatabaseUtils
 import org.isoron.uhabits.widgets.WidgetUpdater
 import java.io.File
+import java.util.TimeZone
+
+private const val MILLIS_PER_HOUR = 3_600_000L
 
 @AppScope
 @Component
@@ -147,6 +153,7 @@ abstract class HabitsApplicationComponent(
     abstract val jointHabitStore: JointHabitStore
     abstract val jointSync: JointSync
     abstract val jointGroups: JointGroups
+    abstract val jointProgress: JointProgressService
     abstract val outboundWriteStore: OutboundWriteStore
     abstract val writeSender: WriteSender
     abstract val writeInbox: WriteInbox
@@ -277,6 +284,28 @@ abstract class HabitsApplicationComponent(
         identity::fingerprint,
         logging
     ) { shareSyncer.sync() }
+
+    @AppScope
+    @Provides
+    open fun jointProgress(
+        store: JointHabitStore,
+        jointSync: JointSync,
+        groups: JointGroups,
+        friendStore: FriendStore,
+        habitList: HabitList,
+        preferences: Preferences
+    ): JointProgressService = JointProgressService(
+        store,
+        jointSync,
+        groups,
+        friendStore,
+        habitList,
+        dayOf = { millis ->
+            val local = millis + TimeZone.getDefault().getOffset(millis)
+            LocalDate.fromUnixTime(local - preferences.midnightDelayHours * MILLIS_PER_HOUR)
+        },
+        nameOf = { appContext.memberName(it) }
+    )
 
     @AppScope
     @Provides

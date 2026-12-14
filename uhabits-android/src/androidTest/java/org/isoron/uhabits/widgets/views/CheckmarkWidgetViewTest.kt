@@ -23,6 +23,7 @@ import androidx.test.filters.MediumTest
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.BaseViewTest
 import org.isoron.uhabits.R
+import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.utils.PaletteUtils.getAndroidTestColor
 import org.junit.Before
 import org.junit.Ignore
@@ -68,6 +69,17 @@ class CheckmarkWidgetViewTest : BaseViewTest() {
     fun testRender_largeSize() {
         measureView(view, dpToPixels(300), dpToPixels(300))
         assertRenders(view, PATH + "large_size.png")
+    }
+
+    /** Joint habit that only the user has done today (see #444). */
+    @Test
+    @Throws(IOException::class)
+    fun testRender_waiting() {
+        view.entryState = Entry.YES_MANUAL
+        view.waiting = "2/4"
+        view.refresh()
+        measureView(view, dpToPixels(300), dpToPixels(300))
+        assertRenders(view, PATH + "waiting.png")
     }
 
     companion object {

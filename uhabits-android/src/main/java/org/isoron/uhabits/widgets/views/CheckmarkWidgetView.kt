@@ -59,6 +59,9 @@ class CheckmarkWidgetView : HabitWidgetView {
     var isTimeOfDay = false
     var zz = ZzState.NONE
 
+    /** "2/4": the user did their part of a joint habit, the others have not yet (see #444). */
+    var waiting: String? = null
+
     private val isZz: Boolean
         get() = !isNumerical && zz != ZzState.NONE && (entryState == SKIP || entryState == YES_AUTO)
     var isNegative = false
@@ -78,7 +81,11 @@ class CheckmarkWidgetView : HabitWidgetView {
         val bgColor: Int
         val fgColor: Int
         setShadowAlpha(0x4f)
-        if (isZz) {
+        if (waiting != null) {
+            // Not filled: it is not done yet, only the own value shows
+            bgColor = res.getColor(R.attr.cardBgColor)
+            fgColor = activeColor
+        } else if (isZz) {
             // A day that does not affect the streak: "zz", in the habit color only within a streak
             bgColor = res.getColor(R.attr.cardBgColor)
             fgColor = if (zz == ZzState.STREAK) activeColor else res.getColor(R.attr.contrast60)
@@ -106,7 +113,7 @@ class CheckmarkWidgetView : HabitWidgetView {
         ring.setText(text)
         ring.setIsZz(isZz)
         ring.setIsStrokedTextEnabled(strokedTextEnabled)
-        label.text = name
+        label.text = waiting?.let { "$it · $name" } ?: name
         label.setTextColor(fgColor)
         requestLayout()
         postInvalidate()

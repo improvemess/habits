@@ -108,6 +108,7 @@ class HabitCardView(
     private var sharedIcon: TextView
     private var scoreRing: RingView
     private var streakFlame: StreakFlameView
+    private var together: TextView
     private var nameColumn: LinearLayout
     private var columnsDivider: View
     private lateinit var arrow: ImageView
@@ -207,6 +208,17 @@ class HabitCardView(
                 else -> View.VISIBLE
             }
         }
+        together.apply {
+            // Joint habit: done by the user, others are missing (see #444)
+            val state = r.together
+            visibility = if (state == null) View.GONE else View.VISIBLE
+            if (state != null) {
+                val names = state.missing.joinToString(", ")
+                text = context.getString(R.string.joint_counter, state.done, state.total, names)
+                contentDescription = context.getString(R.string.joint_counter_description, state.done, state.total, names)
+                setTextColor(c)
+            }
+        }
         checkmarkPanel.visibility = when (r.isNumerical) {
             true -> View.GONE
             false -> View.VISIBLE
@@ -247,7 +259,8 @@ class HabitCardView(
      * or score ring) the name may use two lines. The score ring takes the place of the streak.
      */
     private fun applyNameColumn(isCategory: Boolean) {
-        label.maxLines = if (streakFlame.visibility == View.GONE && scoreRing.visibility == View.GONE) 2 else 1
+        val secondLine = streakFlame.visibility != View.GONE || scoreRing.visibility != View.GONE
+        label.maxLines = if (secondLine || together.visibility == View.VISIBLE) 1 else 2
         // The arrow of a category brings its own space; otherwise the name needs some of its own
         val start = if (isCategory) dp(4f) else dp(14f)
         (nameColumn.layoutParams as LinearLayout.LayoutParams).marginStart = start.toInt()
@@ -340,6 +353,14 @@ class HabitCardView(
             visibility = GONE
         }
 
+        together = TextView(context).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            textSize = 11f
+            visibility = GONE
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        }
+
         label = TextView(context).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -356,6 +377,7 @@ class HabitCardView(
             addView(label)
             addView(scoreRing)
             addView(streakFlame)
+            addView(together)
         }
 
         arrow = ImageView(context).apply {

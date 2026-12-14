@@ -98,6 +98,15 @@ class JointHabitTest : BaseUserInterfaceTest() {
         val joint = waitFor { component.jointHabitStore.findAll().singleOrNull() }
         assertNotNull(component.habitList.getByUUID(joint.habitUuid))
         waitFor { component.jointHabitStore.members(joint.jointId).takeIf { it.size == 2 } }
+
+        // The habit screen says how the members are doing
+        context.startActivity(
+            component.intentFactory.startShowHabitActivity(context, component.habitList.getByUUID(joint.habitUuid)!!.id!!)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        verifyDisplaysText("Together with Alice")
+        verifyDisplaysText("Today")
+        verifyDisplaysText("Not counting yet")
     }
 
     @Test

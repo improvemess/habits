@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.io.StandardLogging
+import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
@@ -34,6 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Creating, inviting and joining joint habits between several devices and one server. */
@@ -69,7 +71,10 @@ class JointGroupsTest : BaseUnitTest() {
         val api: SharingApi = object : SharingApi by sharing {
             override suspend fun readShare(serverUrl: String, readerToken: String, shareId: String, since: Long): ShareContent {
                 if (readers[readerToken] != shareId) throw SharingApiException(401, "not a reader")
-                return ShareContent("active", sharing.metas[shareId], emptyList(), 1)
+                val entries = sharing.entries[shareId].orEmpty()
+                    .mapIndexed { i, e -> ReadEntry(e.date, e.data, i + 1L) }
+                    .filter { it.revision > since }
+                return ShareContent("active", sharing.metas[shareId], entries, sharing.entries[shareId].orEmpty().size.toLong())
             }
         }
 
@@ -420,6 +425,65 @@ class JointGroupsTest : BaseUnitTest() {
         run(carol, alice, bob)
         assertEquals(getToday(), carol.countsSince)
         assertEquals(getToday(), alice.member(carol).countsSince)
+    }
+
+    @Test
+    fun testJointProgressFollowsTheOtherMember() = runTest {
+        val (alice, bob) = devices("alice", "bob")
+        hub.befriend(alice, bob)
+        alice.groups.create(alice.newHabit("Steps"), listOf(alice.friend(bob)), server)
+        alice.groups.connect()
+        bob.groups.join(accept(bob, alice))
+        run(bob, alice)
+        val progress = JointProgressService(
+            alice.store,
+            alice.sync,
+            alice.groups,
+            alice.followed,
+            alice.habits,
+            dayOf = { getToday() },
+            nameOf = { it.name ?: "?" }
+        )
+
+        // A habit of the SQLite model, whose views are only held in memory
+        alice.habit.originalEntries.add(Entry(getToday(), 12_000_000))
+        alice.habit.recompute()
+        assertTrue(progress.attach())
+        assertFalse(progress.attach())
+
+        var now = alice.habit.joint!!.now!!
+        assertTrue(now.waitingForOthers)
+        assertEquals(1 to 2, now.done to now.total)
+        assertEquals(listOf("bob"), now.missing.map { alice.habit.team!!.nameOf(it) })
+        // Reminders and filters stay personal, the joint view is not done
+        assertTrue(alice.habit.isCompletedToday())
+        assertFalse(alice.habit.overall.isCompletedToday())
+        assertEquals(0, alice.habit.joint!!.result.count)
+
+        bob.habit.originalEntries.add(Entry(getToday(), 10_000_000))
+        bob.habit.recompute()
+        for (share in bob.shares.findActiveByHabit(bob.habit.uuid!!)) {
+            bob.shares.enqueue(OutboxItem(share.id, OutboxItem.Kind.ENTRY, getToday(), time++))
+        }
+        run(bob, alice)
+        assertTrue(progress.attach())
+
+        now = alice.habit.joint!!.now!!
+        assertEquals(2 to 2, now.done to now.total)
+        assertTrue(alice.habit.overall.isCompletedToday())
+        assertEquals(1, alice.habit.joint!!.result.count)
+
+        // Recorded again on the own device: the result follows without attaching
+        alice.habit.originalEntries.add(Entry(getToday(), 500_000))
+        alice.habit.recompute()
+        assertFalse(alice.habit.overall.isCompletedToday())
+        assertFalse(alice.habit.joint!!.now!!.iAmDone)
+
+        val habit = alice.habit
+        alice.store.delete(habit.uuid!!)
+        assertTrue(progress.attach())
+        assertNull(habit.joint)
+        assertSame(habit, habit.overall)
     }
 
     @Test

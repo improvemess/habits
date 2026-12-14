@@ -18,7 +18,9 @@
  */
 package org.isoron.uhabits.core.models
 
+import org.isoron.platform.time.DayOfWeek
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getFirstWeekday
 import org.isoron.platform.time.getToday
 import kotlin.math.max
 import kotlin.uuid.ExperimentalUuidApi
@@ -95,6 +97,35 @@ data class Habit(
     }
 
     var observable = ModelObservable()
+
+    /** The members of a joint habit (see #444), null for other habits and while the user does not count yet. */
+    var team: JointTeam? = null
+
+    /** What the members did together; kept up to date by [recompute]. */
+    var joint: JointProgress? = null
+        private set
+
+    /**
+     * The habit as far as done together: the own values, but completion, score, streak and cheat days
+     * of all members. For anything that is not joint, the habit itself. Reminders, "hide completed"
+     * and sorting stay personal and use the habit.
+     */
+    val overall: Habit
+        get() = joint?.view ?: this
+
+    /** Set on [overall] views of joint habits: the result of all members, see [CheatDayEvaluator.forHabit]. */
+    var jointCheatDays: CheatDayResult? = null
+        private set
+
+    /** Days of [overall] that are done as far as known, but wait for the data of another member. */
+    var jointPendingDays: Set<LocalDate> = emptySet()
+        private set
+
+    /** First weekday if it is not the one of this device: a joint habit counts weeks as its creator does. */
+    var weekStart: DayOfWeek? = null
+
+    private val firstWeekdayOfHabit: DayOfWeek
+        get() = team?.firstWeekday ?: weekStart ?: getFirstWeekday()
 
     val isNegative: Boolean
         get() = negativeSince != null
@@ -254,10 +285,15 @@ data class Habit(
         get() = if (countsDays) 1 else effectiveFrequency.denominator
 
     fun recompute() {
+        recomputeOwn()
+        joint = team?.let { JointProgress.of(this, it) }
+    }
+
+    private fun recomputeOwn() {
         val base = entriesWithAutoChecks(entriesWithIntervalRestDays(entriesWithRestDays(entriesWithPauses())))
         if (isRecordOnly) {
             // Values only: no completion, score or streak
-            computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod, periodAnchor)
+            computedEntries.recomputeFrom(base, effectiveFrequency, true, calendarPeriod, periodAnchor, firstWeekdayOfHabit)
             recomputeScoresAndStreaks(EntryList(), true)
             return
         }
@@ -269,13 +305,14 @@ data class Habit(
             frequency = effectiveFrequency,
             isNumerical = isNumerical,
             calendarPeriod = calendarPeriod,
-            anchor = periodAnchor
+            anchor = periodAnchor,
+            firstWeekday = firstWeekdayOfHabit
         )
 
         if (countsDays) {
             val days = EntryList()
-            days.recomputeFrom(computeDayEntries(base), effectiveFrequency, false, calendarPeriod, periodAnchor)
-            days.recomputeCompletion(effectiveFrequency, false, targetType, targetValue, calendarPeriod, periodAnchor, targetValueUpper)
+            days.recomputeFrom(computeDayEntries(base), effectiveFrequency, false, calendarPeriod, periodAnchor, firstWeekdayOfHabit)
+            days.recomputeCompletion(effectiveFrequency, false, targetType, targetValue, calendarPeriod, periodAnchor, targetValueUpper, firstWeekdayOfHabit)
             for (entry in computedEntries.getKnown()) {
                 val completed = days.get(entry.date).completed
                 if (entry.completed != completed) computedEntries.add(entry.copy(completed = completed))
@@ -301,11 +338,41 @@ data class Habit(
             targetValue = targetValue,
             targetValueUpper = targetValueUpper,
             calendarPeriod = calendarPeriod,
-            anchor = periodAnchor
+            anchor = periodAnchor,
+            firstWeekday = firstWeekdayOfHabit
         )
 
         clearCompletionBeforeCreation()
         recomputeScoresAndStreaks(computedEntries, isNumerical)
+    }
+
+    /**
+     * Fills this view of the joint habit [source]: the own values, where the days in [undone] are not
+     * done because not every member did their part. Score and streaks follow that.
+     */
+    internal fun showJointly(source: Habit, undone: Set<LocalDate>, pending: Set<LocalDate>, cheatDays: CheatDayResult) {
+        jointCheatDays = cheatDays
+        jointPendingDays = pending
+        computedEntries.clear()
+        for (entry in source.computedEntries.getKnown()) {
+            val missing = entry.date in undone && entry.value != Entry.SKIP
+            computedEntries.add(if (missing) entry.copy(completed = false) else entry)
+        }
+        val numerical = isNumerical && !countsDays
+        val input = EntryList()
+        for (entry in (if (countsDays) computeDayEntries(computedEntries) else computedEntries).getKnown()) {
+            val value = when {
+                entry.date !in undone || entry.value == Entry.SKIP -> entry.value
+                !numerical -> if (entry.value == Entry.YES_MANUAL) Entry.NO else entry.value
+                // Any value over twice the limit scores nothing
+                targetType == NumericalHabitType.AT_MOST -> ((2 * targetValue + 1) * 1000).toInt()
+                else -> 0
+            }
+            input.add(entry.copy(value = value))
+        }
+        val (from, to) = scoreRange(computedEntries)
+        recomputeScores(input, numerical, from, to)
+        streaks.recompute(computedEntries, from, to, numerical, targetValue, targetType)
     }
 
     /** Turns every value of [source] into a yes or no for the daily threshold; skips and unknowns stay. */
@@ -362,11 +429,27 @@ data class Habit(
     }
 
     private fun recomputeScoresAndStreaks(entries: EntryList, numerical: Boolean) {
+        val (from, to) = scoreRange(entries)
+        recomputeScores(entries, numerical, from, to)
+        streaks.recompute(
+            entries,
+            from,
+            to,
+            numerical,
+            targetValue,
+            targetType
+        )
+    }
+
+    private fun scoreRange(entries: EntryList): Pair<LocalDate, LocalDate> {
         val today = getToday()
         val to = today.plus(30)
         var from = entries.getKnown().lastOrNull()?.date ?: today
         if (from.isNewerThan(to)) from = to
+        return from to to
+    }
 
+    private fun recomputeScores(entries: EntryList, numerical: Boolean, from: LocalDate, to: LocalDate) {
         scores.recompute(
             frequency = effectiveFrequency,
             isNumerical = numerical,
@@ -377,16 +460,8 @@ data class Habit(
             targetValueUpper = targetValueUpper,
             computedEntries = entries,
             from = from,
-            to = to
-        )
-
-        streaks.recompute(
-            entries,
-            from,
-            to,
-            numerical,
-            targetValue,
-            targetType
+            to = to,
+            firstWeekday = firstWeekdayOfHabit
         )
     }
 

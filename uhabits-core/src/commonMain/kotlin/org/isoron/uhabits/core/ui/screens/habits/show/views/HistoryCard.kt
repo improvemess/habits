@@ -188,11 +188,12 @@ class HistoryCardPresenter(
             theme: Theme,
             cheatDayHistory: CheatDayHistory = CheatDayHistory()
         ): HistoryCardState {
+            val shown = habit.overall
             val today = getToday()
-            val oldest = habit.computedEntries.getKnown().lastOrNull()?.date ?: today
-            val entries = habit.computedEntries.getByInterval(oldest, today)
+            val oldest = shown.computedEntries.getKnown().lastOrNull()?.date ?: today
+            val entries = shown.computedEntries.getByInterval(oldest, today)
             // Every day that does not affect the streak looks the same; only the color differs
-            val zz = zzStates(habit, oldest, today)
+            val zz = zzStates(shown, oldest, today)
             fun zzSquare(index: Int) = when (zz.getOrNull(index)) {
                 null, ZzState.NONE -> null
                 ZzState.STREAK -> HATCHED
@@ -200,7 +201,7 @@ class HistoryCardPresenter(
             }
             // Days a cheat day bridged (see #180): display only, the day stays a miss
             // A relapse of a habit to quit stays visible in red, so only regular habits are marked
-            val bridged = if (habit.isNegative) emptyList() else CheatDayEvaluator.forHabit(habit, cheatDayHistory, today, firstWeekday).bridged
+            val bridged = if (habit.isNegative) emptyList() else CheatDayEvaluator.forHabit(shown, cheatDayHistory, today, firstWeekday).bridged
             fun isBridged(index: Int): Boolean {
                 val entry = entries[index]
                 return entry.value != SKIP && !entry.completed && bridged.any { entry.date in it }
@@ -219,7 +220,8 @@ class HistoryCardPresenter(
             } else {
                 entries.mapIndexed { index, it ->
                     when (it.value) {
-                        YES_MANUAL -> ON
+                        // Joint habit: done by the user, but not by everyone or not known yet
+                        YES_MANUAL -> if (habit.joint != null && (!it.completed || it.date in shown.jointPendingDays)) DIMMED else ON
                         YES_AUTO, SKIP -> zzSquare(index) ?: HATCHED_GRAY
                         Entry.NO -> if (habit.isNegative) FAILED else OFF
                         else -> OFF
