@@ -312,7 +312,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Neither")
         Espresso.pressBack()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
         // Picking a value and resetting goes back to following the list setting (see #305)
         openShowStreakPicker()
         clickText("Neither")
@@ -321,7 +321,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         openShowStreakPicker()
         clickText("Reset")
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
-            .check(ViewAssertions.matches(ViewMatchers.withText("Follow list setting (Streak)")))
+            .check(ViewAssertions.matches(ViewMatchers.withText("Streak (Default)")))
         // The score replaces the streak
         openShowStreakPicker()
         clickText("Score")
