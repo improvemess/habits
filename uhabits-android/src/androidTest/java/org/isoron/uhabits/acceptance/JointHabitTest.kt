@@ -104,7 +104,8 @@ class JointHabitTest : BaseUserInterfaceTest() {
             component.intentFactory.startShowHabitActivity(context, component.habitList.getByUUID(joint.habitUuid)!!.id!!)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
-        verifyDisplaysText("Together with Alice")
+        // The hidden sharing row has the same text, so ask the card itself
+        onView(withId(R.id.togetherTitle)).check(matches(withText("Together with Alice")))
         verifyDisplaysText("Today")
         verifyDisplaysText("Not counting yet")
     }
