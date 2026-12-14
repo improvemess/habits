@@ -144,7 +144,7 @@ data class JointSettings(
          * The first weekday is not a property of the habit.
          */
         fun of(habit: Habit, cheatDays: String, firstWeekday: Int): JointSettings {
-            val s = HabitEventFactory.snapshot(habit)
+            val s = HabitEventFactory.snapshot(habit, withPauses = false)
             return JointSettings(
                 name = s.name,
                 type = s.habitType,

@@ -23,9 +23,10 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.io.StandardLogging
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.PaletteColor
-import org.isoron.uhabits.core.models.memory.MemoryModelFactory
+import org.isoron.uhabits.core.models.sqlite.SQLModelFactory
 import org.isoron.uhabits.core.preferences.MemoryStorage
 import org.isoron.uhabits.core.preferences.Preferences
 import kotlin.test.Test
@@ -153,7 +154,11 @@ class JointGroupsTest : BaseUnitTest() {
     private inner class Device(val name: String, private val hub: Server) {
         val keys = IdentityKeys.generate()
         val fp get() = keys.fingerprint
-        val habits = MemoryModelFactory().buildHabitList()
+
+        /** The habits are stored in a database, as in the app. */
+        private lateinit var models: SQLModelFactory
+
+        lateinit var habits: HabitList
         val pins = InMemoryFriendPinStore().apply { ownDisplayName = name }
         lateinit var store: JointHabitStore
         lateinit var shares: ShareStore
@@ -173,6 +178,8 @@ class JointGroupsTest : BaseUnitTest() {
         suspend fun init(): Device {
             hub.add(this)
             val db = buildMemoryDatabase()
+            models = SQLModelFactory(db)
+            habits = models.buildHabitList()
             store = JointHabitStore(db)
             shares = ShareStore(db)
             followed = FriendStore(db)
@@ -193,7 +200,7 @@ class JointGroupsTest : BaseUnitTest() {
                 pins,
                 habits,
                 commandRunner,
-                modelFactory,
+                models,
                 preferences,
                 { fp },
                 { time++ }
@@ -214,7 +221,7 @@ class JointGroupsTest : BaseUnitTest() {
                 pins,
                 habits,
                 commandRunner,
-                modelFactory,
+                models,
                 preferences,
                 sharing,
                 GrantService(identity, friendshipsApi, hub.grantsOf(this), sessions),
@@ -243,7 +250,7 @@ class JointGroupsTest : BaseUnitTest() {
         fun friend(other: Device) = pins.all().first { it.fingerprint == other.fp }
 
         fun newHabit(habitName: String): Habit {
-            val habit = modelFactory.buildHabit()
+            val habit = models.buildHabit()
             habit.name = habitName
             habit.type = HabitType.NUMERICAL
             habit.unit = "steps"
