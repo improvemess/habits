@@ -410,13 +410,19 @@ class EditHabitActivity : AppCompatActivity() {
 
         binding.categoryPicker.setOnClickListener { showCategoryPicker(categoryNames) }
         binding.showStreakPicker.setOnClickListener {
-            val options = StreakDisplay.entries
+            // No "follow list setting" row: the list setting is preselected, Reset goes back to following it
+            val options = listOf(StreakDisplay.STREAK, StreakDisplay.SCORE, StreakDisplay.NONE)
+            val checked = options.indexOf(if (streakDisplay == StreakDisplay.DEFAULT) listStreakDisplay() else streakDisplay)
             AlertDialog.Builder(this)
                 .setTitle(R.string.show_streak)
-                .setSingleChoiceItems(options.map { streakDisplayLabel(it) }.toTypedArray(), options.indexOf(streakDisplay)) { dialog, which ->
+                .setSingleChoiceItems(options.map { streakDisplayLabel(it) }.toTypedArray(), checked) { dialog, which ->
                     streakDisplay = options[which]
                     populateShowStreak()
                     dialog.dismiss()
+                }
+                .setNeutralButton(R.string.show_streak_reset) { _, _ ->
+                    streakDisplay = StreakDisplay.DEFAULT
+                    populateShowStreak()
                 }
                 .create()
                 .dismissCurrentAndShow()
@@ -828,6 +834,9 @@ class EditHabitActivity : AppCompatActivity() {
         binding.showStreakPicker.text = streakDisplayLabel(streakDisplay)
         updateStreakRows()
     }
+
+    private fun listStreakDisplay(): StreakDisplay =
+        if ((application as HabitsApplication).component.preferences.isStreakFlameEnabled) StreakDisplay.STREAK else StreakDisplay.SCORE
 
     private fun streakDisplayLabel(display: StreakDisplay): String = when (display) {
         StreakDisplay.DEFAULT -> {
