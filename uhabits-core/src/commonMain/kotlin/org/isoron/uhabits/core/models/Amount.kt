@@ -74,8 +74,8 @@ fun List<Amount>.withTotal(
  */
 data class AmountRows(val visible: List<Amount>, val hidden: List<Amount>) {
     companion object {
-        /** Rows shown before the rest is folded away. */
-        const val MAX_VISIBLE = 3
+        /** Rows shown before the rest is folded away: only the latest one (see #457). */
+        const val MAX_VISIBLE = 1
 
         fun of(amounts: List<Amount>, maxVisible: Int = MAX_VISIBLE): AmountRows {
             val newestFirst = amounts.asReversed()
