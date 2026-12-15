@@ -314,6 +314,8 @@ class EditHabitActivity : AppCompatActivity() {
         populateCategories()
 
         // Notes, category and streak settings sit in a collapsed group; it opens by itself if one of them is set (see #172)
+        // The notes field is only offered for an existing habit, not while creating one (see #498)
+        binding.notesRow.visibility = if (habitId >= 0) View.VISIBLE else View.GONE
         binding.moreHeader.setOnClickListener { setMoreExpanded(!moreExpanded) }
         setMoreExpanded(
             state?.getBoolean("moreExpanded")

@@ -1156,4 +1156,29 @@
         <item quantity="one">%d cheat day left</item>
         <item quantity="other">%d cheat days left</item>
     </plurals>
+
+    <!-- Automatic pause by location (#230) -->
+    <string name="auto_pause">Pause automatically</string>
+    <string name="auto_pause_menu">Pause automatically…</string>
+    <string name="auto_pause_explanation">Pauses this habit on days when your device is outside an area you choose, for example when you are abroad. Paused days count as skipped, so your score and streak stay. This is off by default. Your location is only looked at once a day, is never stored or sent anywhere, and only the result (inside or outside) is saved for each day.</string>
+    <string name="auto_pause_switch">Pause when outside an area</string>
+    <string name="auto_pause_countries_hint">Countries, e.g. DE, AT</string>
+    <string name="auto_pause_countries_invalid">Use two-letter country codes such as DE, AT</string>
+    <string name="auto_pause_home_none">No home area set</string>
+    <string name="auto_pause_home_set">Home area around %1$.2f, %2$.2f</string>
+    <string name="auto_pause_use_location">Use my current location as home</string>
+    <string name="auto_pause_use_location_again">Use my current location as home again</string>
+    <string name="auto_pause_clear_home">Remove home area</string>
+    <string name="auto_pause_radius_hint">Radius around home in km (5–500)</string>
+    <string name="auto_pause_area_missing">Enter at least one country or set a home area</string>
+    <string name="auto_pause_permission_title">Allow approximate location?</string>
+    <string name="auto_pause_permission_message">To tell whether you are inside your home area, the app needs your approximate location. It looks at it once a day, only while a habit has this setting turned on, and never stores it or sends it anywhere. You can turn this off at any time.</string>
+    <string name="auto_pause_permission_continue">Continue</string>
+    <string name="auto_pause_permission_denied">Without the location permission only countries can be used, based on the mobile network</string>
+    <string name="auto_pause_location_failed">Could not determine your location</string>
+    <string name="auto_pause_status_paused">Paused automatically today because your device is outside the area. Tap to change.</string>
+    <string name="auto_pause_status_overridden">Automatic pause is overridden today. Tap to change.</string>
+    <string name="auto_pause_status_on">Pauses automatically when your device is outside the area. Tap to change.</string>
+    <string name="auto_pause_resume_today">Resume today</string>
+    <string name="auto_pause_pause_again">Pause again</string>
 </resources>

@@ -41,7 +41,6 @@ class EditorMoreGroupTest : BaseUserInterfaceTest() {
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         visibility(R.id.moreContent, ViewMatchers.Visibility.VISIBLE)
         moreStateIs(R.string.more_expanded)
-        Espresso.onView(ViewMatchers.withId(R.id.notesInput)).perform(ViewActions.scrollTo())
         Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.scrollTo())
         Espresso.onView(ViewMatchers.withId(R.id.streakUnitPicker)).perform(ViewActions.scrollTo())
 

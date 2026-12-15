@@ -72,26 +72,18 @@ class HabitsTest : BaseUserInterfaceTest() {
     @Test
     @Throws(Exception::class)
     fun shouldCreateHabit() {
-        shouldCreateHabit("this is a test description")
-    }
-
-    @Test
-    @Throws(Exception::class)
-    fun shouldCreateHabitBlankDescription() {
-        shouldCreateHabit("")
-    }
-
-    @Throws(Exception::class)
-    private fun shouldCreateHabit(description: String) {
         launchApp()
         verifyShowsScreen(LIST_HABITS)
         clickMenu(ADD)
         verifyShowsScreen(SELECT_HABIT_TYPE)
         chooseYesOrNoHabitToBuild()
         verifyShowsScreen(EDIT_HABIT)
+        // The notes field is not offered while creating a habit (see #498)
+        openMore()
+        Espresso.onView(ViewMatchers.withId(R.id.notesRow))
+            .check(ViewAssertions.matches(ViewMatchers.withEffectiveVisibility(ViewMatchers.Visibility.GONE)))
         val testName = "Hello world"
         typeName(testName)
-        typeDescription(description)
         pickFrequency()
         pickColor(5)
         clickSave()
@@ -105,9 +97,8 @@ class HabitsTest : BaseUserInterfaceTest() {
     fun shouldNotAcceptLineBreaksInTextFields() {
         launchApp()
         verifyShowsScreen(LIST_HABITS)
-        clickMenu(ADD)
-        verifyShowsScreen(SELECT_HABIT_TYPE)
-        chooseYesOrNoHabitToBuild()
+        longClickText("Track time")
+        clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
 
         // Pasted text: line breaks become spaces
