@@ -58,6 +58,34 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
+            <!-- Automatic pause by location (#230); only shown while the setting is on -->
+            <LinearLayout
+                android:id="@+id/autoPauseRow"
+                style="@style/Card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/autoPauseText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="?attr/contrast60"
+                    android:textSize="@dimen/smallTextSize" />
+
+                <Button
+                    android:id="@+id/autoPauseButton"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+            </LinearLayout>
+
             <org.isoron.uhabits.activities.habits.show.views.SubtitleCardView
                 android:id="@+id/subtitleCard"
                 style="@style/ShowHabit.Subtitle" />

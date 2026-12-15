@@ -18,6 +18,7 @@
  */
 package org.isoron.uhabits.core.models.memory
 
+import org.isoron.uhabits.core.models.AutoPauseDays
 import org.isoron.uhabits.core.models.EntryList
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.PauseList
@@ -28,6 +29,7 @@ class MemoryModelFactory : ModelFactory {
     override fun buildComputedEntries() = EntryList()
     override fun buildOriginalEntries() = EntryList()
     override fun buildPauseList() = PauseList()
+    override fun buildAutoPauseDays() = AutoPauseDays()
     override fun buildHabitList() = MemoryHabitList()
     override fun buildScoreList() = ScoreList()
     override fun buildStreakList() = StreakList()

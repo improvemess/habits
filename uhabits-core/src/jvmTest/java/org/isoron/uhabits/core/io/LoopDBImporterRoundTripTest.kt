@@ -30,14 +30,17 @@ import org.isoron.uhabits.core.database.EntryData
 import org.isoron.uhabits.core.database.EntryRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
+import org.isoron.uhabits.core.models.AutoPauseSettings
 import org.isoron.uhabits.core.models.CheatDayChange
 import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.CustomCheatDays
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.DueDaysChange
+import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.HealthConnectDataType
+import org.isoron.uhabits.core.models.HomePoint
 import org.isoron.uhabits.core.models.IntervalMode
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.Pause
@@ -69,6 +72,8 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
     private val created = LocalDate(5000)
     private val pauseStart = LocalDate(9000)
     private val pauseEnd = LocalDate(9004)
+    private val awayDay = LocalDate(5400)
+    private val awaySettings = AutoPauseSettings(true, listOf("DE", "AT"), HomePoint(52.52, 13.4), 80)
     private val cheatDayOverrides = CheatDayOverrides(
         listOf(
             CheatDayChange(LocalDate(9100), CustomCheatDays(0, 7).id),
@@ -145,6 +150,17 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
         assertTrue(habitList.getByUUID("uuid-progression")!!.privateBlur)
         assertFalse(habitList.getByUUID("uuid-plain")!!.privateBlur)
         assertFalse(duration.privateBlur)
+
+        // The automatic pause (see #230) comes back with its area and its stored days; it is off for every other habit
+        val away = habitList.getByUUID("uuid-away")!!
+        assertEquals(awaySettings, away.autoPause)
+        assertEquals(setOf(awayDay), away.autoPauseDays.getOutsideDays())
+        assertEquals(setOf(awayDay.plus(1)), away.autoPauseDays.getOverriddenDays())
+        assertEquals(Entry.SKIP, away.computedEntries.get(awayDay).value)
+        assertEquals(Entry.UNKNOWN, away.computedEntries.get(awayDay.plus(1)).value)
+        assertEquals(AutoPauseSettings(), habitList.getByUUID("uuid-plain")!!.autoPause)
+        assertTrue(habitList.getByUUID("uuid-plain")!!.autoPauseDays.isEmpty())
+        assertEquals(AutoPauseSettings(), duration.autoPause)
 
         val plan = habitList.getByUUID("uuid-plan")!!
         assertEquals(
@@ -369,6 +385,11 @@ class LoopDBImporterRoundTripTest : BaseUnitTest() {
                 position = 8
             )
         )
+        val away = habits.insert(
+            HabitData(name = "Piano", uuid = "uuid-away", autoPause = awaySettings.encode(), position = 9)
+        )
+        db.run("INSERT INTO HabitAutoPauseDays(habit, day, overridden) VALUES ($away, ${awayDay.daysSince2000}, 0)")
+        db.run("INSERT INTO HabitAutoPauseDays(habit, day, overridden) VALUES ($away, ${awayDay.daysSince2000 + 1}, 1)")
         // "Zeta" comes before "Alpha" on purpose: the order is the backup's, not alphabetical.
         db.run("INSERT INTO categories(id, name, position, collapsed, show_streak) VALUES (1, 'Zeta', 0, 0, 2)")
         db.run("INSERT INTO categories(id, name, position, collapsed, show_streak) VALUES (2, 'Alpha', 1, 1, 3)")

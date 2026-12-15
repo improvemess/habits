@@ -45,7 +45,7 @@ data class CreateRepetitionCommand(
     override fun run() {
         val entries = habit.originalEntries
         var newValue = value
-        if (value == Entry.NO && habit.pauses.isPaused(date)) {
+        if (value == Entry.NO && (habit.pauses.isPaused(date) || habit.autoPauseDays.isAutoPaused(date))) {
             // On a paused day, "not done" means "still paused": the day returns to the paused
             // state instead of showing a cross.
             newValue = Entry.UNKNOWN
