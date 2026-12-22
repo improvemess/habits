@@ -354,7 +354,9 @@
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
     <string name="target_from">Von</string>
-    <string name="target_upper">Bis (optional)</string>
+    <string name="target_to">Bis</string>
+    <string name="add_upper_value">Obergrenze hinzufügen</string>
+    <string name="remove_upper_value">Obergrenze entfernen</string>
     <string name="example_target_upper">z.B. 5</string>
     <string name="validation_upper_below_lower">Die Obergrenze darf nicht unter der Untergrenze liegen</string>
     <string name="count_days_frequency">In welchem Zeitraum</string>
