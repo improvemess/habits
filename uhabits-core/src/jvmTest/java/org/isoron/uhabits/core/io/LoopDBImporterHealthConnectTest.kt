@@ -36,6 +36,7 @@ import org.isoron.uhabits.core.sharing.ShareStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The Health Connect link (#234) through the database backup, see #237: every record type
@@ -48,7 +49,7 @@ import kotlin.test.assertNull
 class LoopDBImporterHealthConnectTest : BaseUnitTest() {
 
     @Test
-    fun testEveryRecordTypeRoundTrips() = runTest {
+    fun testEveryRecordTypeRoundTrips() = runTest(timeout = 5.minutes) {
         for (type in HealthConnectDataType.entries) {
             val uuid = "uuid-${type.id}"
             importBackup(writeBackup(uuid, type.id))
