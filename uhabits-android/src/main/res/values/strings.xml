@@ -347,6 +347,7 @@
     <string name="private_blur">Blur in private mode</string>
     <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
     <string name="reveal_name">Show name for a moment</string>
+    <string name="hide_name">Hide name</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="step_size_hint">How much each tap on the habit in the list adds to the value, e.g. 250 for a glass of 250 ml</string>
     <string name="counter_now_at">Now at %1$s</string>
@@ -363,7 +364,16 @@
     <string name="schedule_option_interval">Every few days, weeks or months</string>
     <string name="schedule_option_weekdays">On certain weekdays</string>
     <string name="schedule_option_record_only">Just record</string>
-    <string name="schedule_days_per">days per</string>
+    <string name="schedule_on">on</string>
+    <plurals name="schedule_row_days_per">
+        <item quantity="one">day per</item>
+        <item quantity="other">days per</item>
+    </plurals>
+    <plurals name="schedule_row_days_in">
+        <item quantity="one">day in</item>
+        <item quantity="other">days in</item>
+    </plurals>
+    <string name="schedule_in">in</string>
     <string name="schedule_per">per</string>
     <string name="schedule_every">Every</string>
     <string name="schedule_unit_days">days</string>
@@ -547,9 +557,6 @@
     <string name="every_n_weeks">Every %d weeks</string>
     <string name="every_n_months">Every %d months</string>
     <string name="every_n_years">Every %d years</string>
-    <string name="days_in_n_weeks">%1$d days in %2$d weeks</string>
-    <string name="days_in_n_months">%1$d days in %2$d months</string>
-    <string name="days_in_n_years">%1$d days in %2$d years</string>
     <string name="with_calendar_periods">%s, calendar</string>
     <string name="yes_or_no_short_example">e.g. Exercise</string>
     <string name="color">Color</string>
@@ -720,6 +727,23 @@
         <item quantity="other">Each on %1$d days per %2$s</item>
     </plurals>
     <string name="schedule_sum_per">In sum per %s</string>
+    <plurals name="schedule_days_in">
+        <item quantity="one">On %1$d day in %2$s</item>
+        <item quantity="other">On %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_in_quit">
+        <item quantity="one">Abstain on %1$d day in %2$s</item>
+        <item quantity="other">Abstain on %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_target_days_in">
+        <item quantity="one">Each on %1$d day in %2$s</item>
+        <item quantity="other">Each on %1$d days in %2$s</item>
+    </plurals>
+    <string name="schedule_in_days">%d days</string>
+    <string name="schedule_in_calendar_weeks">%d calendar weeks</string>
+    <string name="schedule_in_calendar_months">%d calendar months</string>
+    <string name="schedule_in_calendar_years">%d calendar years</string>
+    <string name="schedule_sum_in">In sum in %s</string>
     <plurals name="schedule_days_in_last">
         <item quantity="one">On %1$d day in the last %2$d days</item>
         <item quantity="other">On %1$d days in the last %2$d days</item>

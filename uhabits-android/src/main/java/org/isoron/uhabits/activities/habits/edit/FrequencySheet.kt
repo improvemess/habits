@@ -21,7 +21,9 @@ package org.isoron.uhabits.activities.habits.edit
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -129,6 +131,7 @@ class FrequencySheet(
         val apply = MaterialButton(activity).apply {
             id = R.id.scheduleApply
             setText(R.string.apply)
+            maxLines = 1
             backgroundTintList = ColorStateList.valueOf(accent)
             setTextColor(0xFFFFFFFF.toInt())
             setOnClickListener { finish() }
@@ -136,6 +139,7 @@ class FrequencySheet(
         val cancel = MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             id = R.id.scheduleCancel
             setText(android.R.string.cancel)
+            maxLines = 1
             setTextColor(textColor())
             setOnClickListener { dialog.dismiss() }
         }
@@ -220,21 +224,54 @@ class FrequencySheet(
         when (candidate) {
             ScheduleOption.DAILY, ScheduleOption.RECORD_ONLY -> return box.takeIf { it.childCount > 0 }
             ScheduleOption.DAYS_PER_PERIOD, ScheduleOption.TARGET_DAYS_PER_PERIOD -> {
+                val daysLabel = label("").apply { setPadding(px(4), px(4), px(4), px(4)) }
+                val countInput = number(count, R.id.scheduleCount).also { countField = it }
+                val periodInput = number(periodCount, R.id.schedulePeriodCount).also { periodField = it }
+                // "on 3 days per week", "on 1 day in 2 weeks": singular for 1, "in" for several units
+                val updateLabel = {
+                    val days = countInput.text.toString().toIntOrNull() ?: count
+                    val periods = periodInput.text.toString().toIntOrNull() ?: periodCount
+                    daysLabel.text = activity.resources.getQuantityString(
+                        if (periods > 1) R.plurals.schedule_row_days_in else R.plurals.schedule_row_days_per,
+                        days
+                    )
+                }
+                updateLabel()
+                val watcher = object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) = updateLabel()
+                }
+                countInput.addTextChangedListener(watcher)
+                periodInput.addTextChangedListener(watcher)
                 box.addView(
                     row(
-                        number(count, R.id.scheduleCount).also { countField = it },
-                        label(R.string.schedule_days_per),
-                        number(periodCount, R.id.schedulePeriodCount).also { periodField = it },
+                        label(R.string.schedule_on),
+                        countInput,
+                        daysLabel,
+                        periodInput,
                         unitSpinner(listOf(PeriodUnit.DAY, PeriodUnit.WEEK, PeriodUnit.MONTH, PeriodUnit.YEAR))
                     )
                 )
                 periodChoice(box)
             }
             ScheduleOption.SUM_PER_PERIOD -> {
+                val perLabel = label(R.string.schedule_per)
+                val periodInput = number(periodCount, R.id.schedulePeriodCount).also { periodField = it }
+                // "per week", but "in 2 weeks"
+                periodInput.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        val periods = s.toString().toIntOrNull() ?: 1
+                        perLabel.setText(if (periods > 1) R.string.schedule_in else R.string.schedule_per)
+                    }
+                })
+                if (periodCount > 1) perLabel.setText(R.string.schedule_in)
                 box.addView(
                     row(
-                        label(R.string.schedule_per),
-                        number(periodCount, R.id.schedulePeriodCount).also { periodField = it },
+                        perLabel,
+                        periodInput,
                         unitSpinner(listOf(PeriodUnit.WEEK, PeriodUnit.MONTH, PeriodUnit.YEAR, PeriodUnit.DAY))
                     )
                 )

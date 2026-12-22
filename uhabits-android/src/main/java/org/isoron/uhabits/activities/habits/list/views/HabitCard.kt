@@ -124,7 +124,7 @@ class HabitCardView(
 
     /**
      * The habit whose blurred name is shown for a moment (see #475). It only changes this card,
-     * nothing is stored; a tap on the eye icon reveals, so tap and long press of the row keep their meaning.
+     * nothing is stored; a tap on the eye icon reveals (and a tap on the crossed-out eye hides again), so tap and long press of the row keep their meaning.
      */
     private var revealedId: Long? = null
     private val hideRevealRunnable = Runnable { hideReveal() }
@@ -180,7 +180,10 @@ class HabitCardView(
             removeCallbacks(hideRevealRunnable)
             revealedId = null
         }
-        revealButton.visibility = if (r.blurred && revealedId == null) View.VISIBLE else View.GONE
+        val revealed = revealedId != null
+        revealButton.visibility = if (r.blurred) View.VISIBLE else View.GONE
+        revealButton.setImageResource(if (revealed) R.drawable.ic_hide_name else R.drawable.ic_reveal_name)
+        revealButton.contentDescription = context.getString(if (revealed) R.string.hide_name else R.string.reveal_name)
         sharedIcon.apply {
             setTextColor(c)
             visibility = if (r.isShared) View.VISIBLE else View.GONE
@@ -411,7 +414,7 @@ class HabitCardView(
             layoutParams = LinearLayout.LayoutParams(dp(40f).toInt(), dp(44f).toInt()).apply {
                 gravity = Gravity.CENTER
             }
-            setOnClickListener { reveal() }
+            setOnClickListener { if (revealedId == null) reveal() else hideReveal() }
         }
 
         sharedIcon = TextView(context).apply {
