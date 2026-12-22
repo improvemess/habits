@@ -65,7 +65,7 @@ object FeedbackDialog {
         fun url() = FeedbackUrlBuilder.build(
             type(),
             text.text.toString(),
-            if (device.isChecked) deviceInfo() else null,
+            if (device.isChecked) deviceInfo() else null
         )
 
         fun refresh() {

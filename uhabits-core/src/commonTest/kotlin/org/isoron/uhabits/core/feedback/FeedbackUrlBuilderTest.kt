@@ -38,7 +38,7 @@ class FeedbackUrlBuilderTest {
         assertEquals(
             "https://github.com/improvemess/habits/issues/new" +
                 "?title=%5BBug%5D%20It%20crashes&body=It%20crashes%0Awhen%20I%20tap",
-            url,
+            url
         )
     }
 

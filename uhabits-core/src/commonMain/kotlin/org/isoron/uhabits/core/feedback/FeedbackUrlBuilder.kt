@@ -22,7 +22,7 @@ package org.isoron.uhabits.core.feedback
 enum class FeedbackType(val titlePrefix: String, val heading: String) {
     FEEDBACK("Feedback", "Feedback"),
     BUG("Bug", "Bug report"),
-    FEATURE("Feature request", "Feature request"),
+    FEATURE("Feature request", "Feature request")
 }
 
 /**
