@@ -95,6 +95,12 @@
             android:orderInCategory="100"
             android:title="@string/help"
             app:showAsAction="never"/>
+
+        <item
+            android:id="@+id/actionFeedback"
+            android:orderInCategory="100"
+            android:title="@string/send_feedback"
+            app:showAsAction="never"/>
     </group>
 
 </menu>

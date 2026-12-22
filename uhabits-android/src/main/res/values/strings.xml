@@ -1181,4 +1181,15 @@
     <string name="auto_pause_status_on">Pauses automatically when your device is outside the area. Tap to change.</string>
     <string name="auto_pause_resume_today">Resume today</string>
     <string name="auto_pause_pause_again">Pause again</string>
+
+    <string name="send_feedback">Send feedback</string>
+    <string name="feedback_explanation">Write feedback, a bug report or a feature request. Nothing is sent by the app: it opens a pre-filled issue on GitHub in your browser, where you can review and change everything before you submit it. You do not need a GitHub account to see the form. Do not enter personal data.</string>
+    <string name="feedback_type_feedback">Feedback</string>
+    <string name="feedback_type_bug">Bug report</string>
+    <string name="feedback_type_feature">Feature request</string>
+    <string name="feedback_text_hint">Your message</string>
+    <string name="feedback_include_device_info">Add app version and device model</string>
+    <string name="feedback_preview_label">This link will be opened:</string>
+    <string name="feedback_open_browser">Open in browser</string>
+    <string name="feedback_no_browser">No browser found.</string>
 </resources>
