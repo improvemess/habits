@@ -1168,4 +1168,15 @@
     <string name="auto_pause_status_on">Pausiert automatisch, wenn sich dein Gerät außerhalb des Bereichs befindet. Tippen zum Ändern.</string>
     <string name="auto_pause_resume_today">Heute fortsetzen</string>
     <string name="auto_pause_pause_again">Wieder pausieren</string>
+
+    <string name="send_feedback">Feedback senden</string>
+    <string name="feedback_explanation">Schreibe Feedback, einen Fehlerbericht oder einen Funktionswunsch. Die App sendet nichts selbst: Sie öffnet in deinem Browser ein vorausgefülltes Issue auf GitHub, in dem du alles prüfen und ändern kannst, bevor du es abschickst. Zum Ansehen des Formulars brauchst du kein GitHub-Konto. Gib keine persönlichen Daten ein.</string>
+    <string name="feedback_type_feedback">Feedback</string>
+    <string name="feedback_type_bug">Fehlerbericht</string>
+    <string name="feedback_type_feature">Funktionswunsch</string>
+    <string name="feedback_text_hint">Deine Nachricht</string>
+    <string name="feedback_include_device_info">App-Version und Gerätemodell hinzufügen</string>
+    <string name="feedback_preview_label">Dieser Link wird geöffnet:</string>
+    <string name="feedback_open_browser">Im Browser öffnen</string>
+    <string name="feedback_no_browser">Kein Browser gefunden.</string>
 </resources>
