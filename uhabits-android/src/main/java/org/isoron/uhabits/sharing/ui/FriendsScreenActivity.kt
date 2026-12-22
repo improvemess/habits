@@ -46,8 +46,10 @@ import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.views.BottomTabs
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.ui.HabitColorScheme
 import org.isoron.uhabits.inject.HabitsApplicationComponent
+import org.isoron.uhabits.utils.StyledResources
 
 /** What the arrow or cross at the top left does: both leave the screen. */
 enum class Navigation { BACK, CLOSE }
@@ -67,6 +69,8 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
     private lateinit var themeSwitcher: AndroidThemeSwitcher
     private lateinit var root: LinearLayout
     private lateinit var bar: LinearLayout
+    private var tabs: BottomTabs? = null
+    private var tabBarColor = 0
     private lateinit var content: LinearLayout
     private lateinit var footer: LinearLayout
     private var refresher: SwipeRefreshLayout? = null
@@ -93,6 +97,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
             minimumHeight = ui.dp(56)
             setPadding(ui.dp(4), 0, ui.dp(12), 0)
         }
+        if (bottomTab != null) styleTabBar()
         content = ui.column().apply { setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(16)) }
         val scroll = ScrollView(this).apply {
             id = R.id.friendsScroll
@@ -118,26 +123,52 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
             addView(bar, MATCH_PARENT, WRAP_CONTENT)
             addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(footer, MATCH_PARENT, WRAP_CONTENT)
-            bottomTab?.let { addView(BottomTabs(this@FriendsScreenActivity, it), MATCH_PARENT, WRAP_CONTENT) }
+            bottomTab?.let { tab -> BottomTabs(this@FriendsScreenActivity, tab).also { tabs = it; addView(it, MATCH_PARENT, WRAP_CONTENT) } }
         }
         setContentView(root)
         applySystemBars(background, theme.isNightMode)
     }
 
+    /**
+     * The screens of the bottom navigation look like the list: the same colored bar at the top (with
+     * the status bar in its color) and the same navigation bar at the bottom, so that switching tabs
+     * does not make the header or the tab bar jump (see #517).
+     */
+    private fun styleTabBar() {
+        val res = StyledResources(this)
+        tabBarColor = if (!res.getBoolean(R.attr.useHabitColorAsPrimary)) {
+            res.getColor(R.attr.colorPrimary)
+        } else {
+            themeSwitcher.currentTheme.color(PaletteColor(17)).toInt()
+        }
+        bar.setBackgroundColor(tabBarColor)
+        bar.elevation = ui.dp(2).toFloat()
+    }
+
     @Suppress("DEPRECATION")
     private fun applySystemBars(background: Int, night: Boolean) {
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        val tabs = tabs
+        window.statusBarColor = if (tabs != null) tabBarColor else background
+        if (tabs == null) window.navigationBarColor = background
         window.decorView.setBackgroundColor(background)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !night
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) controller.isAppearanceLightNavigationBars = !night
+        controller.isAppearanceLightStatusBars = if (tabs != null) false else !night
+        if (tabs == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) controller.isAppearanceLightNavigationBars = !night
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
                     WindowInsetsCompat.Type.ime()
             )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            if (tabs == null) {
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            } else {
+                // The bar reaches under the status bar and the tab bar under the navigation bar, as in the list
+                val system = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                val keyboard = if (bars.bottom > system.bottom) bars.bottom else 0
+                view.setPadding(bars.left, 0, bars.right, keyboard)
+                bar.setPadding(ui.dp(4), system.top, ui.dp(12), 0)
+                tabs.setPadding(0, 0, 0, if (keyboard > 0) 0 else system.bottom)
+            }
             insets
         }
     }
@@ -170,13 +201,27 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
     ) {
         bar.removeAllViews()
         bar.addView(navigationButton(navigation))
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        // A screen of the bottom navigation shows its title in the bar, like the list does (see #517)
+        val titleInBar = tabs != null && title != null
+        if (titleInBar) {
+            bar.addView(
+                ui.text(title!!, 20f, bold = true).apply {
+                    setTextColor(0xFFFFFFFF.toInt())
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            )
+        } else {
+            bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        }
         action?.let { bar.addView(it) }
         content.removeAllViews()
-        title?.let {
-            val heading = ui.heading(it)
-            heading.margins(left = 4, bottom = 12)
-            content.addView(heading)
+        if (!titleInBar) {
+            title?.let {
+                val heading = ui.heading(it)
+                heading.margins(left = 4, bottom = 12)
+                content.addView(heading)
+            }
         }
         body.forEach { content.addView(it) }
         footer.removeAllViews()
@@ -193,7 +238,7 @@ abstract class FriendsScreenActivity : AppCompatActivity() {
 
     private fun navigationButton(navigation: Navigation) = ImageButton(this).apply {
         setImageResource(if (navigation == Navigation.BACK) R.drawable.ic_nav_back else R.drawable.ic_editor_close)
-        imageTintList = ColorStateList.valueOf(ui.color(R.attr.contrast100))
+        imageTintList = ColorStateList.valueOf(if (tabs != null) 0xFFFFFFFF.toInt() else ui.color(R.attr.contrast100))
         background = null
         foreground = ui.rounded(0, 24)
         contentDescription = getString(
