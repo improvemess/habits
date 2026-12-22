@@ -42,8 +42,10 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysTextInSeque
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDoesNotDisplayText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
 import org.isoron.uhabits.acceptance.steps.DurationPickerSteps.pickDuration
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.applyFrequency
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openCheatDaysPicker
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openFrequencySheet
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openShowStreakPicker
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickColor
@@ -226,8 +228,12 @@ class HabitsTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.unitInput))
             .perform(ViewActions.scrollTo(), ViewActions.replaceText("km"), ViewActions.closeSoftKeyboard())
         typeTarget("5")
-        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
-            .perform(ViewActions.scrollTo(), ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
+        // The upper value is set in the target sheet, next to the target (#523)
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleUpperToggle)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleUpper))
+            .perform(ViewActions.replaceText("8"), ViewActions.closeSoftKeyboard())
+        applyFrequency()
         clickSave()
         verifyShowsScreen(LIST_HABITS)
 
@@ -236,12 +242,12 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("5–8 km")
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
-        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
-            .perform(ViewActions.scrollTo())
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleUpper))
             .check(ViewAssertions.matches(ViewMatchers.withText("8.0")))
-        // Clearing the upper value turns it back into a plain target
-        Espresso.onView(ViewMatchers.withId(R.id.targetUpperInput))
-            .perform(ViewActions.replaceText(""), ViewActions.closeSoftKeyboard())
+        // Removing the upper value turns it back into a plain target
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleUpperToggle)).perform(ViewActions.click())
+        applyFrequency()
         clickSave()
         verifyDisplaysText("5 km")
     }

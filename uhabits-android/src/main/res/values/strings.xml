@@ -363,7 +363,16 @@
     <string name="schedule_option_interval">Every few days, weeks or months</string>
     <string name="schedule_option_weekdays">On certain weekdays</string>
     <string name="schedule_option_record_only">Just record</string>
-    <string name="schedule_days_per">days per</string>
+    <string name="schedule_on">on</string>
+    <plurals name="schedule_row_days_per">
+        <item quantity="one">day per</item>
+        <item quantity="other">days per</item>
+    </plurals>
+    <plurals name="schedule_row_days_in">
+        <item quantity="one">day in</item>
+        <item quantity="other">days in</item>
+    </plurals>
+    <string name="schedule_in">in</string>
     <string name="schedule_per">per</string>
     <string name="schedule_every">Every</string>
     <string name="schedule_unit_days">days</string>
@@ -376,7 +385,9 @@
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
     <string name="target_from">From</string>
-    <string name="target_upper">Up to (optional)</string>
+    <string name="target_to">To</string>
+    <string name="add_upper_value">Add upper value</string>
+    <string name="remove_upper_value">Remove upper value</string>
     <string name="example_target_upper">e.g. 5</string>
     <string name="validation_upper_below_lower">The upper bound must not be below the lower bound</string>
     <string name="count_days_frequency">In which period</string>
@@ -475,13 +486,13 @@
     <string name="streak_unit_months_short">mo</string>
     <string name="streak_unit_years_short">y</string>
     <string name="cheat_day_notice_title">A cheat day was used for these habits:</string>
-    <string name="cheat_days_strict">Strict</string>
-    <string name="cheat_days_balanced">Balanced</string>
-    <string name="cheat_days_relaxed">Relaxed</string>
+    <string name="cheat_days_strict">None</string>
+    <string name="cheat_days_balanced">1 per 14 days, up to 2</string>
+    <string name="cheat_days_relaxed">1 per 7 days, up to 3</string>
     <string name="pref_cheat_days_title">Cheat days</string>
     <string name="pref_cheat_day_notice_title">Cheat day notice</string>
     <string name="pref_cheat_day_notice_description">Show a dialog when the app is opened after a cheat day was used, listing the habits and the bridged days.</string>
-    <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. Strict: none. Balanced: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. Relaxed: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
+    <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. None: no cheat days. 1 per 14 days: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. 1 per 7 days: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
     <string name="cheat_days_title">Cheat days</string>
     <string name="cheat_days_reset">Reset</string>
     <string name="cheat_days_per_completed">%1$d per %2$d completed days</string>
@@ -545,9 +556,6 @@
     <string name="every_n_weeks">Every %d weeks</string>
     <string name="every_n_months">Every %d months</string>
     <string name="every_n_years">Every %d years</string>
-    <string name="days_in_n_weeks">%1$d days in %2$d weeks</string>
-    <string name="days_in_n_months">%1$d days in %2$d months</string>
-    <string name="days_in_n_years">%1$d days in %2$d years</string>
     <string name="with_calendar_periods">%s, calendar</string>
     <string name="yes_or_no_short_example">e.g. Exercise</string>
     <string name="color">Color</string>
@@ -718,6 +726,23 @@
         <item quantity="other">Each on %1$d days per %2$s</item>
     </plurals>
     <string name="schedule_sum_per">In sum per %s</string>
+    <plurals name="schedule_days_in">
+        <item quantity="one">On %1$d day in %2$s</item>
+        <item quantity="other">On %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_in_quit">
+        <item quantity="one">Abstain on %1$d day in %2$s</item>
+        <item quantity="other">Abstain on %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_target_days_in">
+        <item quantity="one">Each on %1$d day in %2$s</item>
+        <item quantity="other">Each on %1$d days in %2$s</item>
+    </plurals>
+    <string name="schedule_in_days">%d days</string>
+    <string name="schedule_in_calendar_weeks">%d calendar weeks</string>
+    <string name="schedule_in_calendar_months">%d calendar months</string>
+    <string name="schedule_in_calendar_years">%d calendar years</string>
+    <string name="schedule_sum_in">In sum in %s</string>
     <plurals name="schedule_days_in_last">
         <item quantity="one">On %1$d day in the last %2$d days</item>
         <item quantity="other">On %1$d days in the last %2$d days</item>

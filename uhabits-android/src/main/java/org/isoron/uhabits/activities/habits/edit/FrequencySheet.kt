@@ -21,7 +21,9 @@ package org.isoron.uhabits.activities.habits.edit
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -70,10 +72,12 @@ class FrequencySheet(
     private val accent: Int,
     /** Target of a plain measurable habit as typed in the editor, or null where the sheet does not offer it (see #262). */
     target: String?,
+    /** Upper value of a range target as typed in the editor (blank: none), or null where a range is not offered (see #523). */
+    upper: String?,
     private val targetUnit: String,
     /** Label of the target row: "Target", "Limit" or "From" for a range (see #309). */
     @StringRes private val targetLabel: Int,
-    private val onResult: (ScheduleChoice, List<Double?>?, String?) -> Unit
+    private val onResult: (ScheduleChoice, List<Double?>?, String?, String?) -> Unit
 ) {
     private val dp = activity.resources.displayMetrics.density
     private val weekdayNames = DateFormatSymbols.getInstance().shortWeekdays
@@ -95,6 +99,12 @@ class FrequencySheet(
     private val offersTarget = target != null
     private var targetText = target.orEmpty()
     private var targetField: EditText? = null
+    private val offersUpper = upper != null
+    private var upperText = upper.orEmpty()
+    private var upperField: EditText? = null
+
+    /** The upper value was asked for but is still empty. */
+    private var upperRequested = false
 
     private var countField: EditText? = null
     private var periodField: EditText? = null
@@ -207,25 +217,59 @@ class FrequencySheet(
         periodField = null
         planFields = emptyList()
         targetField = null
-        if (hasTarget(candidate)) box.addView(targetRow())
+        upperField = null
+        if (hasTarget(candidate)) targetRows().forEach { box.addView(it) }
         when (candidate) {
             ScheduleOption.DAILY, ScheduleOption.RECORD_ONLY -> return box.takeIf { it.childCount > 0 }
             ScheduleOption.DAYS_PER_PERIOD, ScheduleOption.TARGET_DAYS_PER_PERIOD -> {
+                val daysLabel = label("").apply { setPadding(px(4), px(4), px(4), px(4)) }
+                val countInput = number(count, R.id.scheduleCount).also { countField = it }
+                val periodInput = number(periodCount, R.id.schedulePeriodCount).also { periodField = it }
+                // "on 3 days per week", "on 1 day in 2 weeks": singular for 1, "in" for several units
+                val updateLabel = {
+                    val days = countInput.text.toString().toIntOrNull() ?: count
+                    val periods = periodInput.text.toString().toIntOrNull() ?: periodCount
+                    daysLabel.text = activity.resources.getQuantityString(
+                        if (periods > 1) R.plurals.schedule_row_days_in else R.plurals.schedule_row_days_per,
+                        days
+                    )
+                }
+                updateLabel()
+                val watcher = object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) = updateLabel()
+                }
+                countInput.addTextChangedListener(watcher)
+                periodInput.addTextChangedListener(watcher)
                 box.addView(
                     row(
-                        number(count, R.id.scheduleCount).also { countField = it },
-                        label(R.string.schedule_days_per),
-                        number(periodCount, R.id.schedulePeriodCount).also { periodField = it },
+                        label(R.string.schedule_on),
+                        countInput,
+                        daysLabel,
+                        periodInput,
                         unitSpinner(listOf(PeriodUnit.DAY, PeriodUnit.WEEK, PeriodUnit.MONTH, PeriodUnit.YEAR))
                     )
                 )
                 periodChoice(box)
             }
             ScheduleOption.SUM_PER_PERIOD -> {
+                val perLabel = label(R.string.schedule_per)
+                val periodInput = number(periodCount, R.id.schedulePeriodCount).also { periodField = it }
+                // "per week", but "in 2 weeks"
+                periodInput.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        val periods = s.toString().toIntOrNull() ?: 1
+                        perLabel.setText(if (periods > 1) R.string.schedule_in else R.string.schedule_per)
+                    }
+                })
+                if (periodCount > 1) perLabel.setText(R.string.schedule_in)
                 box.addView(
                     row(
-                        label(R.string.schedule_per),
-                        number(periodCount, R.id.schedulePeriodCount).also { periodField = it },
+                        perLabel,
+                        periodInput,
                         unitSpinner(listOf(PeriodUnit.WEEK, PeriodUnit.MONTH, PeriodUnit.YEAR, PeriodUnit.DAY))
                     )
                 )
@@ -260,21 +304,56 @@ class FrequencySheet(
         return !(candidate == ScheduleOption.WEEKDAYS && planOn && ScheduleOptions.supportsWeeklyPlan(type))
     }
 
-    private fun targetRow() = row(
-        label(targetLabel),
-        EditText(activity).apply {
-            id = R.id.scheduleTarget
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setText(targetText)
-            setHint(if (quit) R.string.quit_target_example else R.string.example_target)
-            gravity = Gravity.CENTER
-            minEms = 4
-            setSelectAllOnFocus(true)
-            tintUnderline(accent)
-            targetField = this
-        },
-        label(targetUnit)
-    )
+    private fun decimalField(viewId: Int, value: String, hintRes: Int) = EditText(activity).apply {
+        id = viewId
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        setText(value)
+        setHint(hintRes)
+        gravity = Gravity.CENTER
+        minEms = 4
+        setSelectAllOnFocus(true)
+        tintUnderline(accent)
+    }
+
+    /**
+     * The target and, where a range is offered, its upper value: a text button adds the second field and
+     * removes it again (see #523).
+     */
+    private fun targetRows(): List<View> {
+        val upperOn = offersUpper && upperText.isNotBlank() || upperRequested
+        val hint = if (quit) R.string.quit_target_example else R.string.example_target
+        val rows = mutableListOf<View>(
+            row(
+                label(if (upperOn) R.string.target_from else targetLabel),
+                decimalField(R.id.scheduleTarget, targetText, hint).also { targetField = it },
+                label(targetUnit)
+            )
+        )
+        if (!offersUpper) return rows
+        if (upperOn) {
+            rows += row(
+                label(R.string.target_to),
+                decimalField(R.id.scheduleUpper, upperText, R.string.example_target_upper).also { upperField = it },
+                label(targetUnit)
+            )
+        }
+        rows += MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+            id = R.id.scheduleUpperToggle
+            setText(if (upperOn) R.string.remove_upper_value else R.string.add_upper_value)
+            setTextColor(accent)
+            setOnClickListener {
+                capture()
+                if (upperOn) {
+                    upperText = ""
+                    upperRequested = false
+                } else {
+                    upperRequested = true
+                }
+                render()
+            }
+        }
+        return rows
+    }
 
     /** Rolling (the last n days) or calendar periods; days have no calendar mode. */
     private fun periodChoice(box: LinearLayout) {
@@ -368,6 +447,7 @@ class FrequencySheet(
         countField?.text?.toString()?.toIntOrNull()?.let { count = it }
         periodField?.text?.toString()?.toIntOrNull()?.let { periodCount = it }
         targetField?.let { targetText = it.text.toString().trim() }
+        upperField?.let { upperText = it.text.toString().trim() }
         if (planFields.isNotEmpty()) {
             planValues = MutableList<Double?>(7) { null }.also { values ->
                 ORDER.forEachIndexed { row, index ->
@@ -379,7 +459,17 @@ class FrequencySheet(
 
     private fun finish() {
         capture()
+        upperField?.let { field ->
+            val lower = targetText.toDoubleOrNull()
+            val high = upperText.toDoubleOrNull()
+            if (upperText.isNotEmpty() && (high == null || (lower != null && high < lower))) {
+                field.error = activity.getString(R.string.validation_upper_below_lower)
+                return
+            }
+        }
         val plan = option == ScheduleOption.WEEKDAYS && planOn && ScheduleOptions.supportsWeeklyPlan(type)
+        // A weekly plan has one target per day, no range
+        if (plan) upperText = ""
         // A plan without any value would rate no day at all
         val values = planValues.takeIf { plan && it.any { value -> value != null } }
         val choice = ScheduleChoice(
@@ -393,7 +483,7 @@ class FrequencySheet(
             plan = values != null
         )
         dialog.dismiss()
-        onResult(choice, values, targetText.takeIf { offersTarget })
+        onResult(choice, values, targetText.takeIf { offersTarget }, upperText.takeIf { offersUpper })
     }
 
     private fun optionLabel(candidate: ScheduleOption): Int = when (candidate) {

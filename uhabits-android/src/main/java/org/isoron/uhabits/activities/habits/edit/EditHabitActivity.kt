@@ -176,6 +176,9 @@ class EditHabitActivity : AppCompatActivity() {
     /** Target of a measurable habit in its own unit; it is set in the target sheet, with the schedule (see #309). */
     var targetText = ""
 
+    /** Upper value of a range target, set next to the target in the target sheet (see #470, #523); blank for a plain target. */
+    var upperText = ""
+
     /** A new measurable habit has no target preselected: the user has to choose one (see #309). Editor only, never stored. */
     var targetChosen = false
     var isNegative = false
@@ -267,7 +270,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.privateBlurSwitch.isChecked = habit.privateBlur
             targetText = habit.targetValue.toString()
             targetChosen = true
-            if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
+            if (habit.targetType == NumericalHabitType.BETWEEN) upperText = habit.targetValueUpper.toString()
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
             binding.targetMinutes.setText((targetMinutes % 60).toString())
@@ -308,6 +311,7 @@ class EditHabitActivity : AppCompatActivity() {
             healthConnectDataType = HealthConnectDataType.fromId(state.getString("healthConnectDataType"))
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
             targetText = state.getString("targetText", targetText)
+            upperText = state.getString("upperText", upperText)
             targetChosen = state.getBoolean("targetChosen", targetChosen)
             together = state.getStringArray("together").orEmpty().toSet()
         }
@@ -757,7 +761,6 @@ class EditHabitActivity : AppCompatActivity() {
         // At least is the only choice for a habit to build (a range is an optional upper value, see #470);
         // only a habit stored as "at most" keeps the picker
         binding.targetTypeOuterBox.visibility = if (!hidden && !isNegative && legacyAtMost) View.VISIBLE else View.GONE
-        updateTargetUpperVisibility()
     }
 
     private fun updateFrequencyVisibility() {
@@ -805,14 +808,14 @@ class EditHabitActivity : AppCompatActivity() {
             }
         }
         // The upper value is optional; when it is filled in, it has to be a number that is not below the target
-        if (rangeAllowed() && binding.targetUpperInput.text.isNotBlank()) {
+        if (rangeAllowed() && upperText.isNotBlank()) {
             val lower = targetText.toDoubleOrNull()
             val upper = rangeUpper()
             if (upper == null) {
-                binding.targetUpperInput.error = getString(R.string.validation_cannot_be_blank)
+                binding.frequencyPicker.error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             } else if (lower != null && upper < lower) {
-                binding.targetUpperInput.error = getString(R.string.validation_upper_below_lower)
+                binding.frequencyPicker.error = getString(R.string.validation_upper_below_lower)
                 isValid = false
             }
         }
@@ -1007,8 +1010,8 @@ class EditHabitActivity : AppCompatActivity() {
     private fun scheduleText(): String {
         if (usesSheetTarget() && !recordOnly && !targetChosen) return getString(R.string.target_choose)
         val schedule = scheduleTextWithoutTarget()
-        // The target is part of the row: "5 km · Every day"; the upper bound of a range has its own field below
-        val target = targetText.trim()
+        // The target is part of the row: "5 km · Every day"; the upper bound of a range follows the target (see #523)
+        val target = targetText.trim().let { lower -> rangeUpper()?.let { "$lower–${upperText.trim()}" } ?: lower }
         if (!usesSheetTarget() || recordOnly || target.isEmpty() || usesWeeklyPlan()) return schedule
         return "${listOf(target, binding.unitInput.text.toString().trim()).filter { it.isNotEmpty() }.joinToString(" ")} · $schedule"
     }
@@ -1063,15 +1066,17 @@ class EditHabitActivity : AppCompatActivity() {
             accent = androidColor,
             // Duration and time-of-day targets keep their own fields in the editor
             target = targetText.takeIf { usesSheetTarget() },
-            targetLabel = if (rangeUpper() != null) R.string.target_from else if (isNegative) R.string.quit_target else R.string.target,
+            upper = upperText.takeIf { rangeAllowed() },
+            targetLabel = if (isNegative) R.string.quit_target else R.string.target,
             targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
     }
 
-    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
+    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?, upper: String?) {
         // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
         if (target != null) targetText = target
+        if (upper != null) upperText = upper
         targetChosen = true
         binding.frequencyPicker.error = null
         applyChoice(choice, plan)
@@ -1155,7 +1160,6 @@ class EditHabitActivity : AppCompatActivity() {
         if (unitKind != null) binding.unitKindPicker.error = null
         binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         updateTargetBoxVisibility()
-        updateTargetUpperVisibility()
         binding.targetDurationPicker.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
@@ -1242,7 +1246,6 @@ class EditHabitActivity : AppCompatActivity() {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
             else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
         }
-        updateTargetUpperVisibility()
     }
 
     /**
@@ -1252,12 +1255,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun rangeAllowed() = habitType == HabitType.NUMERICAL && !recordOnly && !isNegative && unitKind != UnitKind.DURATION && targetType == NumericalHabitType.AT_LEAST
 
     /** The upper value of the range, or null while the target has none. */
-    private fun rangeUpper(): Double? = if (rangeAllowed()) binding.targetUpperInput.text.toString().toDoubleOrNull() else null
-
-    private fun updateTargetUpperVisibility() {
-        binding.targetUpperOuterBox.visibility = if (rangeAllowed()) View.VISIBLE else View.GONE
-        updateRequiredMarks()
-    }
+    private fun rangeUpper(): Double? = if (rangeAllowed()) upperText.trim().toDoubleOrNull() else null
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
     private fun updatePill() {
@@ -1354,6 +1352,7 @@ class EditHabitActivity : AppCompatActivity() {
             putStringArray("categoryNames", categoryNames.toTypedArray())
             putBoolean("moreExpanded", moreExpanded)
             putString("targetText", targetText)
+            putString("upperText", upperText)
             putBoolean("targetChosen", targetChosen)
             putStringArray("together", together.toTypedArray())
         }
