@@ -90,7 +90,7 @@ object EditHabitSteps {
         }
     }
 
-    /** Opens the "Show streak" choice of the editor: streak, score or neither (see #227, #272). */
+    /** Opens the "Progress indicator" choice of the editor: streak, score or neither (see #227, #272). */
     fun openShowStreakPicker() {
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
