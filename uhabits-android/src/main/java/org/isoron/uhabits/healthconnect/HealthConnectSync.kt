@@ -71,12 +71,12 @@ class HealthConnectSync(
     }
 
     /**
-     * Sleep duration is always shown as h:mm, not as a bare minutes number (see #285). Fixes
+     * Durations (sleep, exercise) are always shown as h:mm, not as a bare minutes number (see #285). Fixes
      * habits linked to it before the unit kind was set automatically; new links are already
      * handled in the editor.
      */
     private fun ensureDurationUnit(habit: Habit, type: HealthConnectDataType) {
-        if (type != HealthConnectDataType.SLEEP_DURATION || habit.unitKind == UnitKind.DURATION) return
+        if (!type.isDuration || habit.unitKind == UnitKind.DURATION) return
         habit.unitKind = UnitKind.DURATION
         habit.unit = ""
         habitList.update(habit)

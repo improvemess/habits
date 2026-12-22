@@ -99,7 +99,9 @@ import org.isoron.uhabits.healthconnect.HealthConnectAvailability
 import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.rationaleName
 import org.isoron.uhabits.healthconnect.readPermission
+import org.isoron.uhabits.healthconnect.sourceLabel
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.connectJointHabits
 import org.isoron.uhabits.sharing.friendName
@@ -191,13 +193,7 @@ class EditHabitActivity : AppCompatActivity() {
             pendingHealthConnectRequest = null
             if (requested.readPermission() in granted) {
                 healthConnectDataType = requested
-                // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
-                if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
-                    unitKind = UnitKind.DURATION
-                    populateTargetType()
-                    updateUnitKind()
-                    populateFrequency()
-                }
+                applyHealthConnectDefaults(requested)
             } else {
                 Toast.makeText(this, R.string.health_connect_permission_denied, Toast.LENGTH_LONG).show()
             }
@@ -1167,11 +1163,7 @@ class EditHabitActivity : AppCompatActivity() {
     /** The "Source" row (see #236): only for measurable habits, like the unit and target above it. */
     private fun updateHealthConnectSource() {
         binding.healthConnectOuterBox.visibility = if (habitType == HabitType.NUMERICAL) View.VISIBLE else View.GONE
-        binding.healthConnectSourcePicker.text = when (healthConnectDataType) {
-            null -> getString(R.string.source_manual)
-            HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
-            HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
-        }
+        binding.healthConnectSourcePicker.text = healthConnectDataType?.let { sourceLabelOf(it) } ?: getString(R.string.source_manual)
     }
 
     /**
@@ -1180,12 +1172,8 @@ class EditHabitActivity : AppCompatActivity() {
      * switchable back without that being blocked by Health Connect's current state.
      */
     private fun showHealthConnectSourcePicker() {
-        val options = listOf(null, HealthConnectDataType.STEPS, HealthConnectDataType.SLEEP_DURATION)
-        val labels = arrayOf(
-            getString(R.string.source_manual),
-            getString(R.string.source_health_connect_steps),
-            getString(R.string.source_health_connect_sleep_duration)
-        )
+        val options = listOf<HealthConnectDataType?>(null) + HealthConnectDataType.entries
+        val labels = options.map { it?.let { type -> sourceLabelOf(type) } ?: getString(R.string.source_manual) }.toTypedArray()
         AlertDialog.Builder(this)
             .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
                 selectHealthConnectSource(options[which])
@@ -1221,13 +1209,7 @@ class EditHabitActivity : AppCompatActivity() {
                 .show()
             return
         }
-        val explanation = getString(
-            if (type == HealthConnectDataType.STEPS) {
-                R.string.health_connect_permission_rationale_steps
-            } else {
-                R.string.health_connect_permission_rationale_sleep_duration
-            }
-        )
+        val explanation = type.rationaleName(this)
         AlertDialog.Builder(this)
             .setTitle(R.string.health_connect_permission_rationale_title)
             .setMessage(getString(R.string.health_connect_permission_rationale_message, explanation))
@@ -1239,6 +1221,40 @@ class EditHabitActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Steps and sleep keep their own labels; every other type is "Health Connect – <name>". */
+    private fun sourceLabelOf(type: HealthConnectDataType): String = when (type) {
+        HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
+        HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
+        else -> type.sourceLabel(this)
+    }
+
+    /**
+     * Linking a type fills in what it needs (see #527): durations are shown as h:mm (see #285);
+     * every other type gets its unit and a fitting step size, but only while the unit is still
+     * empty, so a unit or step size the user typed is never overwritten.
+     */
+    private fun applyHealthConnectDefaults(type: HealthConnectDataType) {
+        if (type.isDuration) {
+            if (unitKind != UnitKind.DURATION) {
+                unitKind = UnitKind.DURATION
+                populateTargetType()
+                updateUnitKind()
+                populateFrequency()
+            }
+            return
+        }
+        if (unitKind == null) {
+            unitKind = UnitKind.OWN
+            populateTargetType()
+            updateUnitKind()
+        }
+        if (unitKind == UnitKind.OWN && binding.unitInput.text.toString().isBlank()) {
+            binding.unitInput.setText(type.unit)
+            binding.stepInput.setText(type.stepSize.toString())
+            populateFrequency()
+        }
     }
 
     private fun populateTargetType() {
