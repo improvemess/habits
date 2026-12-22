@@ -1012,6 +1012,7 @@
     <string name="source_health_connect_sleep_duration">Health Connect – Schlafdauer</string>
     <string name="source_health_connect_steps">Health Connect – Schritte</string>
     <string name="source_manual">Manuelle Eingabe</string>
+    <string name="source_health_connect">Health Connect</string>
     <string name="uncategorized">Sonstige</string>
     <string name="category_show_streak">Fortschrittsanzeige</string>
     <string name="move_category_hint">Eine Kategorie gedrückt halten und an die neue Stelle ziehen.</string>
