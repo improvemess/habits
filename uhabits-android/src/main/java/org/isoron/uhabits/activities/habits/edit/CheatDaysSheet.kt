@@ -96,10 +96,30 @@ class CheatDaysSheet(
             )
             addView(fields)
             addView(error)
+            if (onReset != null) {
+                // Not in the button row: three labels do not fit next to each other, least of all in German (see #520)
+                addView(
+                    MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                        id = R.id.cheatDaysReset
+                        setText(R.string.cheat_days_reset)
+                        setTextColor(accent)
+                        maxLines = 1
+                        setOnClickListener {
+                            dialog.dismiss()
+                            onReset.invoke()
+                        }
+                    },
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { gravity = Gravity.START }
+                )
+            }
         }
         val apply = MaterialButton(activity).apply {
             id = R.id.cheatDaysApply
             setText(R.string.apply)
+            maxLines = 1
             backgroundTintList = ColorStateList.valueOf(accent)
             setTextColor(0xFFFFFFFF.toInt())
             setOnClickListener {
@@ -118,25 +138,13 @@ class CheatDaysSheet(
         val cancel = MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             id = R.id.cheatDaysCancel
             setText(android.R.string.cancel)
+            maxLines = 1
             setTextColor(textColor())
             setOnClickListener { dialog.dismiss() }
         }
         val buttons = LinearLayout(activity).apply {
             gravity = Gravity.END
             setPadding(px(16), px(8), px(16), px(12))
-            if (onReset != null) {
-                addView(
-                    MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-                        id = R.id.cheatDaysReset
-                        setText(R.string.cheat_days_reset)
-                        setTextColor(textColor())
-                        setOnClickListener {
-                            dialog.dismiss()
-                            onReset.invoke()
-                        }
-                    }
-                )
-            }
             addView(cancel)
             addView(apply)
         }
