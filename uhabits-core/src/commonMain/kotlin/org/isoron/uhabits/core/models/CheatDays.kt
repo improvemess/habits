@@ -272,6 +272,13 @@ data class UnitOutcome(
 data class BridgedUnit(val start: LocalDate, val end: LocalDate, val days: List<LocalDate> = emptyList()) {
     operator fun contains(date: LocalDate): Boolean =
         if (days.isNotEmpty()) date in days else !date.isOlderThan(start) && !date.isNewerThan(end)
+
+    /**
+     * The day to record as done when the user says "I did it after all" (see #530): the first day that a cheat
+     * day replaced, or the last day of a unit that was bridged as a whole. Once it is done, the unit is judged
+     * as done and the cheat day goes back to the stock.
+     */
+    val dayToMark: LocalDate get() = days.firstOrNull() ?: end
 }
 
 /**
@@ -520,6 +527,9 @@ data class CheatDayUse(val habit: Habit, val units: List<BridgedUnit>)
 
 /** Finds the cheat days that were used since the user was last told about them (see #210). */
 object CheatDayNotices {
+    /** Whether the user can record a used cheat day of [habit] as done after all (see #530): yes/no habits of their own. */
+    fun canMarkDone(habit: Habit): Boolean = !habit.isNumerical && !habit.isNegative && habit.jointCheatDays == null
+
     /**
      * The units that a cheat day bridged for each of [habits] and that ended after [notifiedUntil]
      * (exclusive) and before [today]. Habits without such units are left out. Today is never part of

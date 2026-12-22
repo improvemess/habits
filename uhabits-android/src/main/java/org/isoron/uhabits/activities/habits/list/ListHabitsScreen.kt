@@ -50,12 +50,14 @@ import org.isoron.uhabits.core.commands.ChangeHabitColorCommand
 import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
+import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteHabitsCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.commands.UnarchiveHabitsCommand
 import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.BridgedUnit
 import org.isoron.uhabits.core.models.CheatDayNotices
+import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitCollection
 import org.isoron.uhabits.core.models.HabitList
@@ -578,7 +580,26 @@ class ListHabitsScreen(
             .setTitle(R.string.cheat_day_notice_title)
             .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
+            .apply {
+                val markable = uses.flatMap { use -> if (CheatDayNotices.canMarkDone(use.habit)) use.units.map { use.habit to it } else emptyList() }
+                if (markable.isNotEmpty()) setNeutralButton(R.string.cheat_day_did_it) { _, _ -> showCheatDayUndo(markable) }
+            }
             .setOnDismissListener { preferences.cheatDayNotifiedUntil = yesterday }
+            .show()
+    }
+
+    /** Lets the user record a day that a cheat day replaced as done after all; the streak and the stock follow from the history (see #530). */
+    private fun showCheatDayUndo(markable: List<Pair<Habit, BridgedUnit>>) {
+        val labels = markable.map { (habit, unit) -> "${habit.name} – ${formatUnit(unit)}" }.toTypedArray()
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.cheat_day_did_it_title)
+            .setItems(labels) { _, which ->
+                val (habit, unit) = markable[which]
+                val date = unit.dayToMark
+                val notes = habit.originalEntries.get(date).notes
+                commandRunner.run(CreateRepetitionCommand(allHabits, habit, date, Entry.YES_MANUAL, notes))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 

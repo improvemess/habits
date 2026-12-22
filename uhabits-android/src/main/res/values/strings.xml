@@ -522,6 +522,8 @@
     <string name="streak_unit_months_short">mo</string>
     <string name="streak_unit_years_short">y</string>
     <string name="cheat_day_notice_title">A cheat day was used for these habits:</string>
+    <string name="cheat_day_did_it">I did it after all</string>
+    <string name="cheat_day_did_it_title">Which one did you do after all?</string>
     <string name="cheat_days_strict">None</string>
     <string name="cheat_days_balanced">1 per 14 days, up to 2</string>
     <string name="cheat_days_relaxed">1 per 7 days, up to 3</string>
