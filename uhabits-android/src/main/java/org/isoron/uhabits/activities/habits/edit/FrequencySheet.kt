@@ -131,6 +131,7 @@ class FrequencySheet(
         val apply = MaterialButton(activity).apply {
             id = R.id.scheduleApply
             setText(R.string.apply)
+            maxLines = 1
             backgroundTintList = ColorStateList.valueOf(accent)
             setTextColor(0xFFFFFFFF.toInt())
             setOnClickListener { finish() }
@@ -138,6 +139,7 @@ class FrequencySheet(
         val cancel = MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             id = R.id.scheduleCancel
             setText(android.R.string.cancel)
+            maxLines = 1
             setTextColor(textColor())
             setOnClickListener { dialog.dismiss() }
         }
