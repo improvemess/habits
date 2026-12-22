@@ -341,7 +341,16 @@
     <string name="schedule_option_interval">Alle paar Tage, Wochen oder Monate</string>
     <string name="schedule_option_weekdays">An bestimmten Wochentagen</string>
     <string name="schedule_option_record_only">Nur erfassen</string>
-    <string name="schedule_days_per">Tage pro</string>
+    <string name="schedule_on">an</string>
+    <plurals name="schedule_row_days_per">
+        <item quantity="one">Tag pro</item>
+        <item quantity="other">Tagen pro</item>
+    </plurals>
+    <plurals name="schedule_row_days_in">
+        <item quantity="one">Tag in</item>
+        <item quantity="other">Tagen in</item>
+    </plurals>
+    <string name="schedule_in">in</string>
     <string name="schedule_per">pro</string>
     <string name="schedule_every">Alle</string>
     <string name="schedule_unit_days">Tage</string>
@@ -423,9 +432,6 @@
     <string name="every_n_weeks">Alle %d Wochen</string>
     <string name="every_n_months">Alle %d Monate</string>
     <string name="every_n_years">Alle %d Jahre</string>
-    <string name="days_in_n_weeks">%1$d Tage in %2$d Wochen</string>
-    <string name="days_in_n_months">%1$d Tage in %2$d Monaten</string>
-    <string name="days_in_n_years">%1$d Tage in %2$d Jahren</string>
     <string name="with_calendar_periods">%s, Kalender</string>
     <string name="yes_or_no_short_example">z.B. Übung</string>
     <string name="color">Farbe</string>
@@ -630,6 +636,23 @@
         <item quantity="other">Je an %1$d Tagen pro %2$s</item>
     </plurals>
     <string name="schedule_sum_per">In Summe pro %s</string>
+    <plurals name="schedule_days_in">
+        <item quantity="one">An %1$d Tag in %2$s</item>
+        <item quantity="other">An %1$d Tagen in %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_in_quit">
+        <item quantity="one">An %1$d Tag in %2$s verzichten</item>
+        <item quantity="other">An %1$d Tagen in %2$s verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_in">
+        <item quantity="one">Je an %1$d Tag in %2$s</item>
+        <item quantity="other">Je an %1$d Tagen in %2$s</item>
+    </plurals>
+    <string name="schedule_in_days">%d Tagen</string>
+    <string name="schedule_in_calendar_weeks">%d Kalenderwochen</string>
+    <string name="schedule_in_calendar_months">%d Kalendermonaten</string>
+    <string name="schedule_in_calendar_years">%d Kalenderjahren</string>
+    <string name="schedule_sum_in">In Summe in %s</string>
     <plurals name="schedule_days_in_last">
         <item quantity="one">An %1$d Tag in den letzten %2$d Tagen</item>
         <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen</item>
