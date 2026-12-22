@@ -461,7 +461,7 @@
     <string name="category_name_taken">A category with this name already exists</string>
     <string name="move_category">Move</string>
     <string name="move_category_done">Done</string>
-    <string name="category_show_streak">Show streak or score</string>
+    <string name="category_show_streak">Progress indicator</string>
     <string name="move_category_hint">Press and hold a category, then drag it to its new place.</string>
     <string name="delete_category_title">Delete category &quot;%s&quot;?</string>
     <string name="delete_category_message">Only the category is removed. Its habits stay in the list.</string>
@@ -471,7 +471,7 @@
     <string name="category_streak">Category streak: %1$d days</string>
     <string name="category_score">Category score: %1$d%%</string>
     <string name="streak_unit">Streak unit</string>
-    <string name="show_streak">Show streak</string>
+    <string name="show_streak">Progress indicator</string>
     <string name="show_streak_default">%1$s (Default)</string>
     <string name="show_streak_streak">Streak</string>
     <string name="show_streak_score">Score</string>
