@@ -139,6 +139,12 @@ object EditHabitSteps {
         Espresso.onView(ViewMatchers.withText(label)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
     }
 
+    /** Two-step source choice (#529): the source "Health Connect", then the data to import from it by its name. */
+    fun pickHealthConnectData(@StringRes name: Int) {
+        pickHealthConnectSource(R.string.source_health_connect)
+        Espresso.onView(ViewMatchers.withText(name)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+    }
+
     fun setReminder() {
         Espresso.onView(ViewMatchers.withId(R.id.reminderTimePicker)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withId(R.id.done_button)).perform(ViewActions.click())

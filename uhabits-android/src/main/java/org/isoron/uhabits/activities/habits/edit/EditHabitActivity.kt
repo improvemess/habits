@@ -99,6 +99,7 @@ import org.isoron.uhabits.healthconnect.HealthConnectAvailability
 import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.nameRes
 import org.isoron.uhabits.healthconnect.rationaleName
 import org.isoron.uhabits.healthconnect.readPermission
 import org.isoron.uhabits.healthconnect.sourceLabel
@@ -1167,14 +1168,28 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     /**
-     * "Manual" plus one entry per [HealthConnectDataType]. "Manual" (unlinking) always works, even
-     * if Health Connect itself is not available right now: a habit linked earlier must stay
-     * switchable back without that being blocked by Health Connect's current state.
+     * Step 1 of the source choice (#529): where the values come from, "Manual input" or "Health
+     * Connect". "Manual" (unlinking) always works, even if Health Connect itself is not
+     * available right now: a habit linked earlier must stay switchable back without that being
+     * blocked by Health Connect's current state. Health Connect leads on to step 2.
      */
     private fun showHealthConnectSourcePicker() {
-        val options = listOf<HealthConnectDataType?>(null) + HealthConnectDataType.entries
-        val labels = options.map { it?.let { type -> sourceLabelOf(type) } ?: getString(R.string.source_manual) }.toTypedArray()
+        val labels = arrayOf(getString(R.string.source_manual), getString(R.string.source_health_connect))
         AlertDialog.Builder(this)
+            .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
+                dialog.dismiss()
+                if (which == 0) selectHealthConnectSource(null) else showHealthConnectDataPicker()
+            }
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /** Step 2 (#529): what exactly to import from Health Connect, one entry per [HealthConnectDataType]. */
+    private fun showHealthConnectDataPicker() {
+        val options = HealthConnectDataType.entries
+        val labels = options.map { getString(it.nameRes()) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.source_health_connect)
             .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
                 selectHealthConnectSource(options[which])
                 dialog.dismiss()

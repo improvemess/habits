@@ -325,6 +325,7 @@
     <string name="unit_kind_duration">Duration</string>
     <string name="source">Source</string>
     <string name="source_manual">Manual input</string>
+    <string name="source_health_connect">Health Connect</string>
     <string name="source_health_connect_steps">Health Connect – Steps</string>
     <string name="source_health_connect_sleep_duration">Health Connect – Sleep duration</string>
     <string name="hc_type_steps">Steps</string>

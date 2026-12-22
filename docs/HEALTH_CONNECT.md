@@ -52,7 +52,7 @@ A day is only written once it is over, so the value is complete. Use a unit that
    You can check it in Android's settings: *Settings* → *Security & privacy* → *Privacy* →
    *Health Connect* → *Data and access* (on Android 9–13: the Health Connect app).
 3. **uHabits:** create or edit a **measurable** habit, e.g. "Walk" with unit "steps" and
-   target 8000. Tap *Source* and choose *Health Connect – Steps* (or *Sleep duration*).
+   target 8000. Tap *Source*, choose *Health Connect*, then the data to read (for example *Steps* or *Sleep duration*).
 4. uHabits explains what it reads and then shows Android's permission screen. Allow
    reading steps (or sleep). Where Android offers it, also allow **reading in the
    background**; otherwise uHabits can only read while it is open.
