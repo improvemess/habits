@@ -325,8 +325,44 @@
     <string name="unit_kind_duration">Duration</string>
     <string name="source">Source</string>
     <string name="source_manual">Manual input</string>
+    <string name="source_health_connect">Health Connect</string>
     <string name="source_health_connect_steps">Health Connect – Steps</string>
     <string name="source_health_connect_sleep_duration">Health Connect – Sleep duration</string>
+    <string name="hc_type_steps">Steps</string>
+    <string name="hc_type_sleep_duration">Sleep duration</string>
+    <string name="source_health_connect_format">Health Connect – %1$s</string>
+    <string name="hc_type_distance">Distance</string>
+    <string name="hc_type_active_calories">Active calories</string>
+    <string name="hc_type_total_calories">Total calories burned</string>
+    <string name="hc_type_basal_calories">Basal calories</string>
+    <string name="hc_type_floors_climbed">Floors climbed</string>
+    <string name="hc_type_elevation_gained">Elevation gained</string>
+    <string name="hc_type_wheelchair_pushes">Wheelchair pushes</string>
+    <string name="hc_type_exercise_duration">Exercise duration</string>
+    <string name="hc_type_exercise_sessions">Exercise sessions</string>
+    <string name="hc_type_heart_rate_avg">Heart rate (average)</string>
+    <string name="hc_type_heart_rate_min">Heart rate (lowest)</string>
+    <string name="hc_type_heart_rate_max">Heart rate (highest)</string>
+    <string name="hc_type_resting_heart_rate">Resting heart rate</string>
+    <string name="hc_type_heart_rate_variability">Heart rate variability</string>
+    <string name="hc_type_weight">Weight</string>
+    <string name="hc_type_body_fat">Body fat</string>
+    <string name="hc_type_lean_body_mass">Lean body mass</string>
+    <string name="hc_type_bone_mass">Bone mass</string>
+    <string name="hc_type_hydration">Hydration</string>
+    <string name="hc_type_nutrition_energy">Calories eaten</string>
+    <string name="hc_type_nutrition_protein">Protein</string>
+    <string name="hc_type_nutrition_carbohydrates">Carbohydrates</string>
+    <string name="hc_type_nutrition_fat">Fat</string>
+    <string name="hc_type_nutrition_sugar">Sugar</string>
+    <string name="hc_type_nutrition_fiber">Dietary fiber</string>
+    <string name="hc_type_nutrition_caffeine">Caffeine</string>
+    <string name="hc_type_nutrition_sodium">Sodium</string>
+    <string name="hc_type_oxygen_saturation">Oxygen saturation</string>
+    <string name="hc_type_respiratory_rate">Respiratory rate</string>
+    <string name="hc_type_body_temperature">Body temperature</string>
+    <string name="hc_type_blood_glucose">Blood glucose</string>
+    <string name="hc_type_vo2_max">VO2 max</string>
     <string name="health_connect_permission_rationale_title">Read from Health Connect?</string>
     <string name="health_connect_permission_rationale_message">uHabits will read %1$s from Health Connect to fill in this habit automatically, also while the app is closed. uHabits never writes anything to Health Connect.</string>
     <string name="health_connect_permission_rationale_steps">your step count</string>
@@ -347,6 +383,7 @@
     <string name="private_blur">Blur in private mode</string>
     <string name="private_blur_hint">Hides the name while private mode is on (Settings)</string>
     <string name="reveal_name">Show name for a moment</string>
+    <string name="hide_name">Hide name</string>
     <string name="step_size_example">e.g. 200</string>
     <string name="step_size_hint">How much each tap on the habit in the list adds to the value, e.g. 250 for a glass of 250 ml</string>
     <string name="counter_now_at">Now at %1$s</string>
@@ -363,7 +400,16 @@
     <string name="schedule_option_interval">Every few days, weeks or months</string>
     <string name="schedule_option_weekdays">On certain weekdays</string>
     <string name="schedule_option_record_only">Just record</string>
-    <string name="schedule_days_per">days per</string>
+    <string name="schedule_on">on</string>
+    <plurals name="schedule_row_days_per">
+        <item quantity="one">day per</item>
+        <item quantity="other">days per</item>
+    </plurals>
+    <plurals name="schedule_row_days_in">
+        <item quantity="one">day in</item>
+        <item quantity="other">days in</item>
+    </plurals>
+    <string name="schedule_in">in</string>
     <string name="schedule_per">per</string>
     <string name="schedule_every">Every</string>
     <string name="schedule_unit_days">days</string>
@@ -376,7 +422,9 @@
     <string name="target_type_at_least">At least</string>
     <string name="target_type_at_most">At most</string>
     <string name="target_from">From</string>
-    <string name="target_upper">Up to (optional)</string>
+    <string name="target_to">To</string>
+    <string name="add_upper_value">Add upper value</string>
+    <string name="remove_upper_value">Remove upper value</string>
     <string name="example_target_upper">e.g. 5</string>
     <string name="validation_upper_below_lower">The upper bound must not be below the lower bound</string>
     <string name="count_days_frequency">In which period</string>
@@ -449,7 +497,7 @@
     <string name="category_name_taken">A category with this name already exists</string>
     <string name="move_category">Move</string>
     <string name="move_category_done">Done</string>
-    <string name="category_show_streak">Show streak or score</string>
+    <string name="category_show_streak">Progress indicator</string>
     <string name="move_category_hint">Press and hold a category, then drag it to its new place.</string>
     <string name="delete_category_title">Delete category &quot;%s&quot;?</string>
     <string name="delete_category_message">Only the category is removed. Its habits stay in the list.</string>
@@ -459,7 +507,7 @@
     <string name="category_streak">Category streak: %1$d days</string>
     <string name="category_score">Category score: %1$d%%</string>
     <string name="streak_unit">Streak unit</string>
-    <string name="show_streak">Show streak</string>
+    <string name="show_streak">Progress indicator</string>
     <string name="show_streak_default">%1$s (Default)</string>
     <string name="show_streak_streak">Streak</string>
     <string name="show_streak_score">Score</string>
@@ -475,13 +523,15 @@
     <string name="streak_unit_months_short">mo</string>
     <string name="streak_unit_years_short">y</string>
     <string name="cheat_day_notice_title">A cheat day was used for these habits:</string>
-    <string name="cheat_days_strict">Strict</string>
-    <string name="cheat_days_balanced">Balanced</string>
-    <string name="cheat_days_relaxed">Relaxed</string>
+    <string name="cheat_day_did_it">I did it after all</string>
+    <string name="cheat_day_did_it_title">Which one did you do after all?</string>
+    <string name="cheat_days_strict">None</string>
+    <string name="cheat_days_balanced">1 per 14 days, up to 2</string>
+    <string name="cheat_days_relaxed">1 per 7 days, up to 3</string>
     <string name="pref_cheat_days_title">Cheat days</string>
     <string name="pref_cheat_day_notice_title">Cheat day notice</string>
     <string name="pref_cheat_day_notice_description">Show a dialog when the app is opened after a cheat day was used, listing the habits and the bridged days.</string>
-    <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. Strict: none. Balanced: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. Relaxed: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
+    <string name="pref_cheat_days_description">A cheat day is used automatically when you miss a due day, week, month or year: the streak survives, but the number does not grow. You earn cheat days by completing units. None: no cheat days. 1 per 14 days: 1 to start, 1 more per 14 days / 4 weeks / 3 months / 1 year, up to 2. 1 per 7 days: 2 to start, 1 more per 7 days / 3 weeks / 2 months / 1 year, up to 3. Changes only apply from today on. You see your cheat days at the top of each habit.</string>
     <string name="cheat_days_title">Cheat days</string>
     <string name="cheat_days_reset">Reset</string>
     <string name="cheat_days_per_completed">%1$d per %2$d completed days</string>
@@ -545,9 +595,6 @@
     <string name="every_n_weeks">Every %d weeks</string>
     <string name="every_n_months">Every %d months</string>
     <string name="every_n_years">Every %d years</string>
-    <string name="days_in_n_weeks">%1$d days in %2$d weeks</string>
-    <string name="days_in_n_months">%1$d days in %2$d months</string>
-    <string name="days_in_n_years">%1$d days in %2$d years</string>
     <string name="with_calendar_periods">%s, calendar</string>
     <string name="yes_or_no_short_example">e.g. Exercise</string>
     <string name="color">Color</string>
@@ -718,6 +765,23 @@
         <item quantity="other">Each on %1$d days per %2$s</item>
     </plurals>
     <string name="schedule_sum_per">In sum per %s</string>
+    <plurals name="schedule_days_in">
+        <item quantity="one">On %1$d day in %2$s</item>
+        <item quantity="other">On %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_in_quit">
+        <item quantity="one">Abstain on %1$d day in %2$s</item>
+        <item quantity="other">Abstain on %1$d days in %2$s</item>
+    </plurals>
+    <plurals name="schedule_target_days_in">
+        <item quantity="one">Each on %1$d day in %2$s</item>
+        <item quantity="other">Each on %1$d days in %2$s</item>
+    </plurals>
+    <string name="schedule_in_days">%d days</string>
+    <string name="schedule_in_calendar_weeks">%d calendar weeks</string>
+    <string name="schedule_in_calendar_months">%d calendar months</string>
+    <string name="schedule_in_calendar_years">%d calendar years</string>
+    <string name="schedule_sum_in">In sum in %s</string>
     <plurals name="schedule_days_in_last">
         <item quantity="one">On %1$d day in the last %2$d days</item>
         <item quantity="other">On %1$d days in the last %2$d days</item>
@@ -1156,4 +1220,40 @@
         <item quantity="one">%d cheat day left</item>
         <item quantity="other">%d cheat days left</item>
     </plurals>
+
+    <!-- Automatic pause by location (#230) -->
+    <string name="auto_pause">Pause automatically</string>
+    <string name="auto_pause_menu">Pause automatically…</string>
+    <string name="auto_pause_explanation">Pauses this habit on days when your device is outside an area you choose, for example when you are abroad. Paused days count as skipped, so your score and streak stay. This is off by default. Your location is only looked at once a day, is never stored or sent anywhere, and only the result (inside or outside) is saved for each day.</string>
+    <string name="auto_pause_switch">Pause when outside an area</string>
+    <string name="auto_pause_countries_hint">Countries, e.g. DE, AT</string>
+    <string name="auto_pause_countries_invalid">Use two-letter country codes such as DE, AT</string>
+    <string name="auto_pause_home_none">No home area set</string>
+    <string name="auto_pause_home_set">Home area around %1$.2f, %2$.2f</string>
+    <string name="auto_pause_use_location">Use my current location as home</string>
+    <string name="auto_pause_use_location_again">Use my current location as home again</string>
+    <string name="auto_pause_clear_home">Remove home area</string>
+    <string name="auto_pause_radius_hint">Radius around home in km (5–500)</string>
+    <string name="auto_pause_area_missing">Enter at least one country or set a home area</string>
+    <string name="auto_pause_permission_title">Allow approximate location?</string>
+    <string name="auto_pause_permission_message">To tell whether you are inside your home area, the app needs your approximate location. It looks at it once a day, only while a habit has this setting turned on, and never stores it or sends it anywhere. You can turn this off at any time.</string>
+    <string name="auto_pause_permission_continue">Continue</string>
+    <string name="auto_pause_permission_denied">Without the location permission only countries can be used, based on the mobile network</string>
+    <string name="auto_pause_location_failed">Could not determine your location</string>
+    <string name="auto_pause_status_paused">Paused automatically today because your device is outside the area. Tap to change.</string>
+    <string name="auto_pause_status_overridden">Automatic pause is overridden today. Tap to change.</string>
+    <string name="auto_pause_status_on">Pauses automatically when your device is outside the area. Tap to change.</string>
+    <string name="auto_pause_resume_today">Resume today</string>
+    <string name="auto_pause_pause_again">Pause again</string>
+
+    <string name="send_feedback">Send feedback</string>
+    <string name="feedback_explanation">Write feedback, a bug report or a feature request. Nothing is sent by the app: it opens a pre-filled issue on GitHub in your browser, where you can review and change everything before you submit it. You do not need a GitHub account to see the form. Do not enter personal data.</string>
+    <string name="feedback_type_feedback">Feedback</string>
+    <string name="feedback_type_bug">Bug report</string>
+    <string name="feedback_type_feature">Feature request</string>
+    <string name="feedback_text_hint">Your message</string>
+    <string name="feedback_include_device_info">Add app version and device model</string>
+    <string name="feedback_preview_label">This link will be opened:</string>
+    <string name="feedback_open_browser">Open in browser</string>
+    <string name="feedback_no_browser">No browser found.</string>
 </resources>

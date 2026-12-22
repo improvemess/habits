@@ -262,22 +262,6 @@
                     android:visibility="gone" />
 
                 <LinearLayout
-                    android:id="@+id/targetUpperOuterBox"
-                    style="@style/EditorRow"
-                    android:visibility="gone">
-                    <TextView
-                        android:id="@+id/targetUpperLabel"
-                        style="@style/EditorLabel"
-                        android:text="@string/target_upper" />
-                    <EditText
-                        android:id="@+id/targetUpperInput"
-                        style="@style/EditorInput"
-                        android:hint="@string/example_target_upper"
-                        android:inputType="numberDecimal"
-                        android:maxLines="1" />
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/stepOuterBox"
                     style="@style/EditorRow">
                     <TextView
@@ -324,30 +308,6 @@
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/track_progression" />
                 </LinearLayout>
-                <LinearLayout
-                    style="@style/EditorRow"
-                    android:orientation="horizontal">
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-                        <TextView
-                            style="@style/EditorLabel"
-                            android:text="@string/private_blur" />
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/private_blur_hint"
-                            android:textColor="?attr/editorMuted"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                    <androidx.appcompat.widget.SwitchCompat
-                        android:id="@+id/privateBlurSwitch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/private_blur" />
-                </LinearLayout>
             </LinearLayout>
 
             <!-- Reminder -->
@@ -393,7 +353,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- More: notes, category and streak settings, collapsed by default (see #172) -->
+            <!-- More: notes, category, streak settings and private mode, collapsed by default (see #172, #518) -->
             <LinearLayout style="@style/EditorCard">
                 <TextView
                     android:id="@+id/moreHeader"
@@ -421,7 +381,9 @@
                     android:orientation="vertical"
                     android:showDividers="beginning|middle"
                     android:visibility="gone">
-                    <LinearLayout style="@style/EditorRow">
+                    <LinearLayout
+                        android:id="@+id/notesRow"
+                        style="@style/EditorRow">
                         <TextView
                             style="@style/EditorLabel"
                             android:text="@string/notes" />
@@ -473,6 +435,30 @@
                         <TextView
                             android:id="@+id/showStreakPicker"
                             style="@style/EditorValue" />
+                    </LinearLayout>
+                    <LinearLayout
+                        style="@style/EditorRow"
+                        android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                style="@style/EditorLabel"
+                                android:text="@string/private_blur" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/private_blur_hint"
+                                android:textColor="?attr/editorMuted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/privateBlurSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/private_blur" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

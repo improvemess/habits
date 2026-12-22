@@ -19,6 +19,7 @@
 package org.isoron.uhabits.core.models.sqlite
 
 import me.tatarka.inject.annotations.Inject
+import org.isoron.uhabits.core.database.AutoPauseRepository
 import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.EntryRepository
 import org.isoron.uhabits.core.database.HabitCollectionRepository
@@ -39,11 +40,13 @@ class SQLModelFactory(
     val habitRepository = HabitRepository(database)
     val entryRepository = EntryRepository(database)
     val pauseRepository = PauseRepository(database)
+    val autoPauseRepository = AutoPauseRepository(database)
     val categoryRepository = CategoryRepository(database)
     val habitCollectionRepository = HabitCollectionRepository(database)
 
     override fun buildOriginalEntries() = SQLiteEntryList(entryRepository)
     override fun buildPauseList() = SQLitePauseList(pauseRepository)
+    override fun buildAutoPauseDays() = SQLiteAutoPauseDays(autoPauseRepository)
     override fun buildComputedEntries() = EntryList()
     override fun buildHabitList() = SQLiteHabitList(this)
     override fun buildScoreList() = ScoreList()

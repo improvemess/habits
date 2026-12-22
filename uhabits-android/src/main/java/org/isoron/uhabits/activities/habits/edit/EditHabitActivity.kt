@@ -99,7 +99,10 @@ import org.isoron.uhabits.healthconnect.HealthConnectAvailability
 import org.isoron.uhabits.healthconnect.HealthConnectSyncWork
 import org.isoron.uhabits.healthconnect.backgroundReadPermissions
 import org.isoron.uhabits.healthconnect.healthConnectAvailability
+import org.isoron.uhabits.healthconnect.nameRes
+import org.isoron.uhabits.healthconnect.rationaleName
 import org.isoron.uhabits.healthconnect.readPermission
+import org.isoron.uhabits.healthconnect.sourceLabel
 import org.isoron.uhabits.sharing.ShareSyncWork
 import org.isoron.uhabits.sharing.connectJointHabits
 import org.isoron.uhabits.sharing.friendName
@@ -176,6 +179,9 @@ class EditHabitActivity : AppCompatActivity() {
     /** Target of a measurable habit in its own unit; it is set in the target sheet, with the schedule (see #309). */
     var targetText = ""
 
+    /** Upper value of a range target, set next to the target in the target sheet (see #470, #523); blank for a plain target. */
+    var upperText = ""
+
     /** A new measurable habit has no target preselected: the user has to choose one (see #309). Editor only, never stored. */
     var targetChosen = false
     var isNegative = false
@@ -188,13 +194,7 @@ class EditHabitActivity : AppCompatActivity() {
             pendingHealthConnectRequest = null
             if (requested.readPermission() in granted) {
                 healthConnectDataType = requested
-                // Sleep duration is always shown as h:mm, not as a bare minutes number (see #285)
-                if (requested == HealthConnectDataType.SLEEP_DURATION && unitKind != UnitKind.DURATION) {
-                    unitKind = UnitKind.DURATION
-                    populateTargetType()
-                    updateUnitKind()
-                    populateFrequency()
-                }
+                applyHealthConnectDefaults(requested)
             } else {
                 Toast.makeText(this, R.string.health_connect_permission_denied, Toast.LENGTH_LONG).show()
             }
@@ -267,7 +267,7 @@ class EditHabitActivity : AppCompatActivity() {
             binding.privateBlurSwitch.isChecked = habit.privateBlur
             targetText = habit.targetValue.toString()
             targetChosen = true
-            if (habit.targetType == NumericalHabitType.BETWEEN) binding.targetUpperInput.setText(habit.targetValueUpper.toString())
+            if (habit.targetType == NumericalHabitType.BETWEEN) upperText = habit.targetValueUpper.toString()
             val targetMinutes = habit.targetValue.roundToInt()
             binding.targetHours.setText((targetMinutes / 60).toString())
             binding.targetMinutes.setText((targetMinutes % 60).toString())
@@ -308,12 +308,15 @@ class EditHabitActivity : AppCompatActivity() {
             healthConnectDataType = HealthConnectDataType.fromId(state.getString("healthConnectDataType"))
             categoryNames = state.getStringArray("categoryNames")?.toList() ?: categoryNames
             targetText = state.getString("targetText", targetText)
+            upperText = state.getString("upperText", upperText)
             targetChosen = state.getBoolean("targetChosen", targetChosen)
             together = state.getStringArray("together").orEmpty().toSet()
         }
         populateCategories()
 
         // Notes, category and streak settings sit in a collapsed group; it opens by itself if one of them is set (see #172)
+        // The notes field is only offered for an existing habit, not while creating one (see #498)
+        binding.notesRow.visibility = if (habitId >= 0) View.VISIBLE else View.GONE
         binding.moreHeader.setOnClickListener { setMoreExpanded(!moreExpanded) }
         setMoreExpanded(
             state?.getBoolean("moreExpanded")
@@ -755,7 +758,6 @@ class EditHabitActivity : AppCompatActivity() {
         // At least is the only choice for a habit to build (a range is an optional upper value, see #470);
         // only a habit stored as "at most" keeps the picker
         binding.targetTypeOuterBox.visibility = if (!hidden && !isNegative && legacyAtMost) View.VISIBLE else View.GONE
-        updateTargetUpperVisibility()
     }
 
     private fun updateFrequencyVisibility() {
@@ -803,14 +805,14 @@ class EditHabitActivity : AppCompatActivity() {
             }
         }
         // The upper value is optional; when it is filled in, it has to be a number that is not below the target
-        if (rangeAllowed() && binding.targetUpperInput.text.isNotBlank()) {
+        if (rangeAllowed() && upperText.isNotBlank()) {
             val lower = targetText.toDoubleOrNull()
             val upper = rangeUpper()
             if (upper == null) {
-                binding.targetUpperInput.error = getString(R.string.validation_cannot_be_blank)
+                binding.frequencyPicker.error = getString(R.string.validation_cannot_be_blank)
                 isValid = false
             } else if (lower != null && upper < lower) {
-                binding.targetUpperInput.error = getString(R.string.validation_upper_below_lower)
+                binding.frequencyPicker.error = getString(R.string.validation_upper_below_lower)
                 isValid = false
             }
         }
@@ -1005,8 +1007,8 @@ class EditHabitActivity : AppCompatActivity() {
     private fun scheduleText(): String {
         if (usesSheetTarget() && !recordOnly && !targetChosen) return getString(R.string.target_choose)
         val schedule = scheduleTextWithoutTarget()
-        // The target is part of the row: "5 km · Every day"; the upper bound of a range has its own field below
-        val target = targetText.trim()
+        // The target is part of the row: "5 km · Every day"; the upper bound of a range follows the target (see #523)
+        val target = targetText.trim().let { lower -> rangeUpper()?.let { "$lower–${upperText.trim()}" } ?: lower }
         if (!usesSheetTarget() || recordOnly || target.isEmpty() || usesWeeklyPlan()) return schedule
         return "${listOf(target, binding.unitInput.text.toString().trim()).filter { it.isNotEmpty() }.joinToString(" ")} · $schedule"
     }
@@ -1061,15 +1063,17 @@ class EditHabitActivity : AppCompatActivity() {
             accent = androidColor,
             // Duration and time-of-day targets keep their own fields in the editor
             target = targetText.takeIf { usesSheetTarget() },
-            targetLabel = if (rangeUpper() != null) R.string.target_from else if (isNegative) R.string.quit_target else R.string.target,
+            upper = upperText.takeIf { rangeAllowed() },
+            targetLabel = if (isNegative) R.string.quit_target else R.string.target,
             targetUnit = binding.unitInput.text.toString().trim(),
             onResult = ::onScheduleChosen
         ).show()
     }
 
-    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?) {
+    private fun onScheduleChosen(choice: ScheduleChoice, plan: List<Double?>?, target: String?, upper: String?) {
         // One value, two places to edit it: the sheet hands back what the editor field shows (see #262)
         if (target != null) targetText = target
+        if (upper != null) upperText = upper
         targetChosen = true
         binding.frequencyPicker.error = null
         applyChoice(choice, plan)
@@ -1153,7 +1157,6 @@ class EditHabitActivity : AppCompatActivity() {
         if (unitKind != null) binding.unitKindPicker.error = null
         binding.unitOuterBox.visibility = if (duration || unitKind == null) View.GONE else View.VISIBLE
         updateTargetBoxVisibility()
-        updateTargetUpperVisibility()
         binding.targetDurationPicker.visibility = if (duration) View.VISIBLE else View.GONE
         binding.stepLabel.text = getString(if (duration) R.string.step_size_minutes else R.string.step_size)
     }
@@ -1161,26 +1164,32 @@ class EditHabitActivity : AppCompatActivity() {
     /** The "Source" row (see #236): only for measurable habits, like the unit and target above it. */
     private fun updateHealthConnectSource() {
         binding.healthConnectOuterBox.visibility = if (habitType == HabitType.NUMERICAL) View.VISIBLE else View.GONE
-        binding.healthConnectSourcePicker.text = when (healthConnectDataType) {
-            null -> getString(R.string.source_manual)
-            HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
-            HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
-        }
+        binding.healthConnectSourcePicker.text = healthConnectDataType?.let { sourceLabelOf(it) } ?: getString(R.string.source_manual)
     }
 
     /**
-     * "Manual" plus one entry per [HealthConnectDataType]. "Manual" (unlinking) always works, even
-     * if Health Connect itself is not available right now: a habit linked earlier must stay
-     * switchable back without that being blocked by Health Connect's current state.
+     * Step 1 of the source choice (#529): where the values come from, "Manual input" or "Health
+     * Connect". "Manual" (unlinking) always works, even if Health Connect itself is not
+     * available right now: a habit linked earlier must stay switchable back without that being
+     * blocked by Health Connect's current state. Health Connect leads on to step 2.
      */
     private fun showHealthConnectSourcePicker() {
-        val options = listOf(null, HealthConnectDataType.STEPS, HealthConnectDataType.SLEEP_DURATION)
-        val labels = arrayOf(
-            getString(R.string.source_manual),
-            getString(R.string.source_health_connect_steps),
-            getString(R.string.source_health_connect_sleep_duration)
-        )
+        val labels = arrayOf(getString(R.string.source_manual), getString(R.string.source_health_connect))
         AlertDialog.Builder(this)
+            .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
+                dialog.dismiss()
+                if (which == 0) selectHealthConnectSource(null) else showHealthConnectDataPicker()
+            }
+            .create()
+            .dismissCurrentAndShow()
+    }
+
+    /** Step 2 (#529): what exactly to import from Health Connect, one entry per [HealthConnectDataType]. */
+    private fun showHealthConnectDataPicker() {
+        val options = HealthConnectDataType.entries
+        val labels = options.map { getString(it.nameRes()) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.source_health_connect)
             .setAdapter(ArrayAdapter(this, android.R.layout.select_dialog_item, labels)) { dialog, which ->
                 selectHealthConnectSource(options[which])
                 dialog.dismiss()
@@ -1215,13 +1224,7 @@ class EditHabitActivity : AppCompatActivity() {
                 .show()
             return
         }
-        val explanation = getString(
-            if (type == HealthConnectDataType.STEPS) {
-                R.string.health_connect_permission_rationale_steps
-            } else {
-                R.string.health_connect_permission_rationale_sleep_duration
-            }
-        )
+        val explanation = type.rationaleName(this)
         AlertDialog.Builder(this)
             .setTitle(R.string.health_connect_permission_rationale_title)
             .setMessage(getString(R.string.health_connect_permission_rationale_message, explanation))
@@ -1235,12 +1238,45 @@ class EditHabitActivity : AppCompatActivity() {
             .show()
     }
 
+    /** Steps and sleep keep their own labels; every other type is "Health Connect – <name>". */
+    private fun sourceLabelOf(type: HealthConnectDataType): String = when (type) {
+        HealthConnectDataType.STEPS -> getString(R.string.source_health_connect_steps)
+        HealthConnectDataType.SLEEP_DURATION -> getString(R.string.source_health_connect_sleep_duration)
+        else -> type.sourceLabel(this)
+    }
+
+    /**
+     * Linking a type fills in what it needs (see #527): durations are shown as h:mm (see #285);
+     * every other type gets its unit and a fitting step size, but only while the unit is still
+     * empty, so a unit or step size the user typed is never overwritten.
+     */
+    private fun applyHealthConnectDefaults(type: HealthConnectDataType) {
+        if (type.isDuration) {
+            if (unitKind != UnitKind.DURATION) {
+                unitKind = UnitKind.DURATION
+                populateTargetType()
+                updateUnitKind()
+                populateFrequency()
+            }
+            return
+        }
+        if (unitKind == null) {
+            unitKind = UnitKind.OWN
+            populateTargetType()
+            updateUnitKind()
+        }
+        if (unitKind == UnitKind.OWN && binding.unitInput.text.toString().isBlank()) {
+            binding.unitInput.setText(type.unit)
+            binding.stepInput.setText(type.stepSize.toString())
+            populateFrequency()
+        }
+    }
+
     private fun populateTargetType() {
         binding.targetTypePicker.text = when (targetType) {
             NumericalHabitType.AT_MOST -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_latest else R.string.target_type_at_most)
             else -> getString(if (habitType == HabitType.TIME_OF_DAY) R.string.time_at_earliest else R.string.target_type_at_least)
         }
-        updateTargetUpperVisibility()
     }
 
     /**
@@ -1250,12 +1286,7 @@ class EditHabitActivity : AppCompatActivity() {
     private fun rangeAllowed() = habitType == HabitType.NUMERICAL && !recordOnly && !isNegative && unitKind != UnitKind.DURATION && targetType == NumericalHabitType.AT_LEAST
 
     /** The upper value of the range, or null while the target has none. */
-    private fun rangeUpper(): Double? = if (rangeAllowed()) binding.targetUpperInput.text.toString().toDoubleOrNull() else null
-
-    private fun updateTargetUpperVisibility() {
-        binding.targetUpperOuterBox.visibility = if (rangeAllowed()) View.VISIBLE else View.GONE
-        updateRequiredMarks()
-    }
+    private fun rangeUpper(): Double? = if (rangeAllowed()) upperText.trim().toDoubleOrNull() else null
 
     /** "Build · Measurable": the direction and the kind of the habit, as a pill under the title. */
     private fun updatePill() {
@@ -1352,6 +1383,7 @@ class EditHabitActivity : AppCompatActivity() {
             putStringArray("categoryNames", categoryNames.toTypedArray())
             putBoolean("moreExpanded", moreExpanded)
             putString("targetText", targetText)
+            putString("upperText", upperText)
             putBoolean("targetChosen", targetChosen)
             putStringArray("together", together.toTypedArray())
         }

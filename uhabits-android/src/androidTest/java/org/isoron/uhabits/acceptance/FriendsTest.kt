@@ -160,6 +160,32 @@ class FriendsTest : BaseUserInterfaceTest() {
         onView(withContentDescription("Add habit")).check(matches(isDisplayed()))
     }
 
+    /** The tab bar stays where it is when switching tabs, so the layout does not jump (see #517). */
+    @Test
+    fun shouldKeepTheTabBarInPlaceWhenSwitchingTabs() {
+        launchApp()
+        val onList = tabBarBounds()
+        onView(withId(R.id.tabFriends)).perform(click())
+        verifyDisplaysText("Add a friend")
+        val onFriends = tabBarBounds()
+        assertEquals(onList.toList(), onFriends.toList())
+
+        onView(withId(R.id.tabList)).perform(click())
+        onView(withContentDescription("Add habit")).check(matches(isDisplayed()))
+        assertEquals(onList.toList(), tabBarBounds().toList())
+    }
+
+    /** Top and height of the "List" tab, as a stand-in for the position of the whole tab bar. */
+    private fun tabBarBounds(): IntArray {
+        var bounds = IntArray(2)
+        onView(withId(R.id.tabList)).check { view, _ ->
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            bounds = intArrayOf(location[1], view.height)
+        }
+        return bounds
+    }
+
     @Test
     fun shouldCheckAFriendByTheEmojis() {
         pin("Alice", "friendship-alice", listOf(0, 17, 52, 24, 57, 20, 47))

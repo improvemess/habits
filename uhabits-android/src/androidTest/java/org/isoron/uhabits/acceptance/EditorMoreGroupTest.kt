@@ -18,7 +18,7 @@ import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Notes, category and streak settings sit in a collapsed "More" group of the editor (see #172). */
+/** Notes, category, streak settings and the private mode switch sit in a collapsed "More" group of the editor (see #172). */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 class EditorMoreGroupTest : BaseUserInterfaceTest() {
@@ -36,14 +36,17 @@ class EditorMoreGroupTest : BaseUserInterfaceTest() {
 
         visibility(R.id.moreContent, ViewMatchers.Visibility.GONE)
         moreStateIs(R.string.more_collapsed)
+        // Private mode is not offered on the main page (#518)
+        visibility(R.id.privateBlurSwitch, ViewMatchers.Visibility.GONE)
 
         Espresso.onView(ViewMatchers.withId(R.id.moreHeader))
             .perform(ViewActions.closeSoftKeyboard(), ViewActions.scrollTo(), ViewActions.click())
         visibility(R.id.moreContent, ViewMatchers.Visibility.VISIBLE)
         moreStateIs(R.string.more_expanded)
-        Espresso.onView(ViewMatchers.withId(R.id.notesInput)).perform(ViewActions.scrollTo())
         Espresso.onView(ViewMatchers.withId(R.id.categoryPicker)).perform(ViewActions.scrollTo())
         Espresso.onView(ViewMatchers.withId(R.id.streakUnitPicker)).perform(ViewActions.scrollTo())
+        Espresso.onView(ViewMatchers.withId(R.id.privateBlurSwitch)).perform(ViewActions.scrollTo())
+            .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
 
         // The helper does not toggle a group that is open already
         openMore()

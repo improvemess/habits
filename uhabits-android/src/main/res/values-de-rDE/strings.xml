@@ -325,6 +325,7 @@
     <string name="private_blur">Im privaten Modus unkenntlich machen</string>
     <string name="private_blur_hint">Verbirgt den Namen, solange der private Modus aktiv ist (Einstellungen)</string>
     <string name="reveal_name">Name kurz anzeigen</string>
+    <string name="hide_name">Name ausblenden</string>
     <string name="step_size_example">z.B. 200</string>
     <string name="step_size_hint">Um wie viel jeder Tipp auf die Gewohnheit in der Liste den Wert erhöht, z. B. 250 für ein Glas mit 250 ml</string>
     <string name="counter_now_at">Jetzt: %1$s</string>
@@ -341,7 +342,16 @@
     <string name="schedule_option_interval">Alle paar Tage, Wochen oder Monate</string>
     <string name="schedule_option_weekdays">An bestimmten Wochentagen</string>
     <string name="schedule_option_record_only">Nur erfassen</string>
-    <string name="schedule_days_per">Tage pro</string>
+    <string name="schedule_on">an</string>
+    <plurals name="schedule_row_days_per">
+        <item quantity="one">Tag pro</item>
+        <item quantity="other">Tagen pro</item>
+    </plurals>
+    <plurals name="schedule_row_days_in">
+        <item quantity="one">Tag in</item>
+        <item quantity="other">Tagen in</item>
+    </plurals>
+    <string name="schedule_in">in</string>
     <string name="schedule_per">pro</string>
     <string name="schedule_every">Alle</string>
     <string name="schedule_unit_days">Tage</string>
@@ -354,7 +364,9 @@
     <string name="target_type_at_least">Mindestens</string>
     <string name="target_type_at_most">Höchstens</string>
     <string name="target_from">Von</string>
-    <string name="target_upper">Bis (optional)</string>
+    <string name="target_to">Bis</string>
+    <string name="add_upper_value">Obergrenze hinzufügen</string>
+    <string name="remove_upper_value">Obergrenze entfernen</string>
     <string name="example_target_upper">z.B. 5</string>
     <string name="validation_upper_below_lower">Die Obergrenze darf nicht unter der Untergrenze liegen</string>
     <string name="count_days_frequency">In welchem Zeitraum</string>
@@ -423,9 +435,6 @@
     <string name="every_n_weeks">Alle %d Wochen</string>
     <string name="every_n_months">Alle %d Monate</string>
     <string name="every_n_years">Alle %d Jahre</string>
-    <string name="days_in_n_weeks">%1$d Tage in %2$d Wochen</string>
-    <string name="days_in_n_months">%1$d Tage in %2$d Monaten</string>
-    <string name="days_in_n_years">%1$d Tage in %2$d Jahren</string>
     <string name="with_calendar_periods">%s, Kalender</string>
     <string name="yes_or_no_short_example">z.B. Übung</string>
     <string name="color">Farbe</string>
@@ -470,7 +479,7 @@
     <string name="pref_sharing_server_invalid">Das ist keine gültige Server-Adresse. Verwende https://, z. B. https://habits.example.com</string>
     <string name="pref_sharing_server_ok">Der Server zum Teilen ist erreichbar (uhabits-server %1$s).</string>
     <string name="streak_unit">Streak-Einheit</string>
-    <string name="show_streak">Streak anzeigen</string>
+    <string name="show_streak">Fortschrittsanzeige</string>
     <string name="show_streak_default">%1$s (Standard)</string>
     <string name="show_streak_streak">Streak</string>
     <string name="show_streak_score">Score</string>
@@ -483,14 +492,16 @@
     <string name="streak_unit_years">Jahre</string>
     <string name="streak_unit_days_short">T</string>
     <string name="streak_unit_weeks_short">W</string>
-    <string name="cheat_days_strict">Streng</string>
-    <string name="cheat_days_balanced">Ausgewogen</string>
-    <string name="cheat_days_relaxed">Entspannt</string>
+    <string name="cheat_days_strict">Keine</string>
+    <string name="cheat_days_balanced">1 pro 14 Tage, höchstens 2</string>
+    <string name="cheat_days_relaxed">1 pro 7 Tage, höchstens 3</string>
     <string name="cheat_day_notice_title">Für diese Gewohnheiten wurde ein Cheat Day eingesetzt:</string>
+    <string name="cheat_day_did_it">Ich habe es doch gemacht</string>
+    <string name="cheat_day_did_it_title">Welches hast du doch gemacht?</string>
     <string name="pref_cheat_days_title">Cheat Days</string>
     <string name="pref_cheat_day_notice_title">Cheat-Day-Hinweis</string>
     <string name="pref_cheat_day_notice_description">Zeigt beim Öffnen der App einen Dialog, wenn ein Cheat Day eingesetzt wurde, mit den betroffenen Gewohnheiten und Tagen.</string>
-    <string name="pref_cheat_days_description">Ein Cheat Day wird automatisch eingesetzt, wenn du einen fälligen Tag, eine Woche oder einen Monat verpasst: Die Streak bleibt erhalten, die Zahl steigt aber nicht. Cheat Days verdienst du durch erledigte Einheiten. Streng: keine. Ausgewogen: 1 zum Start, 1 weiterer pro 14 Tage / 4 Wochen / 3 Monate, höchstens 2. Entspannt: 2 zum Start, 1 weiterer pro 7 Tage / 3 Wochen / 2 Monate, höchstens 3. Änderungen gelten erst ab heute. Deine Cheat Days siehst du oben in jeder Gewohnheit.</string>
+    <string name="pref_cheat_days_description">Ein Cheat Day wird automatisch eingesetzt, wenn du einen fälligen Tag, eine Woche oder einen Monat verpasst: Die Streak bleibt erhalten, die Zahl steigt aber nicht. Cheat Days verdienst du durch erledigte Einheiten. Keine: keine Cheat Days. 1 pro 14 Tage: 1 zum Start, 1 weiterer pro 14 Tage / 4 Wochen / 3 Monate, höchstens 2. 1 pro 7 Tage: 2 zum Start, 1 weiterer pro 7 Tage / 3 Wochen / 2 Monate, höchstens 3. Änderungen gelten erst ab heute. Deine Cheat Days siehst du oben in jeder Gewohnheit.</string>
     <string name="cheat_days_title">Cheat Days</string>
     <string name="cheat_days_reset">Zurücksetzen</string>
     <string name="cheat_days_per_completed">%1$d pro %2$d erledigte Tage</string>
@@ -630,6 +641,23 @@
         <item quantity="other">Je an %1$d Tagen pro %2$s</item>
     </plurals>
     <string name="schedule_sum_per">In Summe pro %s</string>
+    <plurals name="schedule_days_in">
+        <item quantity="one">An %1$d Tag in %2$s</item>
+        <item quantity="other">An %1$d Tagen in %2$s</item>
+    </plurals>
+    <plurals name="schedule_days_in_quit">
+        <item quantity="one">An %1$d Tag in %2$s verzichten</item>
+        <item quantity="other">An %1$d Tagen in %2$s verzichten</item>
+    </plurals>
+    <plurals name="schedule_target_days_in">
+        <item quantity="one">Je an %1$d Tag in %2$s</item>
+        <item quantity="other">Je an %1$d Tagen in %2$s</item>
+    </plurals>
+    <string name="schedule_in_days">%d Tagen</string>
+    <string name="schedule_in_calendar_weeks">%d Kalenderwochen</string>
+    <string name="schedule_in_calendar_months">%d Kalendermonaten</string>
+    <string name="schedule_in_calendar_years">%d Kalenderjahren</string>
+    <string name="schedule_sum_in">In Summe in %s</string>
     <plurals name="schedule_days_in_last">
         <item quantity="one">An %1$d Tag in den letzten %2$d Tagen</item>
         <item quantity="other">An %1$d Tagen in den letzten %2$d Tagen</item>
@@ -986,8 +1014,9 @@
     <string name="source_health_connect_sleep_duration">Health Connect – Schlafdauer</string>
     <string name="source_health_connect_steps">Health Connect – Schritte</string>
     <string name="source_manual">Manuelle Eingabe</string>
+    <string name="source_health_connect">Health Connect</string>
     <string name="uncategorized">Sonstige</string>
-    <string name="category_show_streak">Serie oder Wert anzeigen</string>
+    <string name="category_show_streak">Fortschrittsanzeige</string>
     <string name="move_category_hint">Eine Kategorie gedrückt halten und an die neue Stelle ziehen.</string>
     <string name="category_score">Kategoriewert: %1$d%%</string>
     <string name="tab_list">Liste</string>
@@ -1114,4 +1143,40 @@
         <item quantity="one">Noch %d Cheat Day</item>
         <item quantity="other">Noch %d Cheat Days</item>
     </plurals>
+
+    <!-- Automatische Pause per Standort (#230) -->
+    <string name="auto_pause">Automatisch pausieren</string>
+    <string name="auto_pause_menu">Automatisch pausieren…</string>
+    <string name="auto_pause_explanation">Pausiert diese Gewohnheit an Tagen, an denen sich dein Gerät außerhalb eines gewählten Bereichs befindet, zum Beispiel im Ausland. Pausierte Tage zählen als übersprungen, daher bleiben Score und Serie erhalten. Standardmäßig ist das aus. Dein Standort wird nur einmal am Tag betrachtet, nie gespeichert oder irgendwohin gesendet; gespeichert wird nur das Ergebnis (innerhalb oder außerhalb) pro Tag.</string>
+    <string name="auto_pause_switch">Pausieren, wenn außerhalb eines Bereichs</string>
+    <string name="auto_pause_countries_hint">Länder, z. B. DE, AT</string>
+    <string name="auto_pause_countries_invalid">Zweistellige Ländercodes wie DE, AT verwenden</string>
+    <string name="auto_pause_home_none">Kein Heimatbereich festgelegt</string>
+    <string name="auto_pause_home_set">Heimatbereich um %1$.2f, %2$.2f</string>
+    <string name="auto_pause_use_location">Aktuellen Standort als Zuhause verwenden</string>
+    <string name="auto_pause_use_location_again">Aktuellen Standort erneut als Zuhause verwenden</string>
+    <string name="auto_pause_clear_home">Heimatbereich entfernen</string>
+    <string name="auto_pause_radius_hint">Radius um Zuhause in km (5–500)</string>
+    <string name="auto_pause_area_missing">Mindestens ein Land eingeben oder einen Heimatbereich festlegen</string>
+    <string name="auto_pause_permission_title">Ungefähren Standort erlauben?</string>
+    <string name="auto_pause_permission_message">Um zu erkennen, ob du dich in deinem Heimatbereich befindest, braucht die App deinen ungefähren Standort. Sie schaut einmal am Tag nach, nur solange eine Gewohnheit diese Einstellung aktiv hat, und speichert oder sendet ihn nie. Du kannst das jederzeit ausschalten.</string>
+    <string name="auto_pause_permission_continue">Weiter</string>
+    <string name="auto_pause_permission_denied">Ohne Standortberechtigung können nur Länder verwendet werden, anhand des Mobilfunknetzes</string>
+    <string name="auto_pause_location_failed">Standort konnte nicht ermittelt werden</string>
+    <string name="auto_pause_status_paused">Heute automatisch pausiert, weil sich dein Gerät außerhalb des Bereichs befindet. Tippen zum Ändern.</string>
+    <string name="auto_pause_status_overridden">Die automatische Pause ist heute aufgehoben. Tippen zum Ändern.</string>
+    <string name="auto_pause_status_on">Pausiert automatisch, wenn sich dein Gerät außerhalb des Bereichs befindet. Tippen zum Ändern.</string>
+    <string name="auto_pause_resume_today">Heute fortsetzen</string>
+    <string name="auto_pause_pause_again">Wieder pausieren</string>
+
+    <string name="send_feedback">Feedback senden</string>
+    <string name="feedback_explanation">Schreibe Feedback, einen Fehlerbericht oder einen Funktionswunsch. Die App sendet nichts selbst: Sie öffnet in deinem Browser ein vorausgefülltes Issue auf GitHub, in dem du alles prüfen und ändern kannst, bevor du es abschickst. Zum Ansehen des Formulars brauchst du kein GitHub-Konto. Gib keine persönlichen Daten ein.</string>
+    <string name="feedback_type_feedback">Feedback</string>
+    <string name="feedback_type_bug">Fehlerbericht</string>
+    <string name="feedback_type_feature">Funktionswunsch</string>
+    <string name="feedback_text_hint">Deine Nachricht</string>
+    <string name="feedback_include_device_info">App-Version und Gerätemodell hinzufügen</string>
+    <string name="feedback_preview_label">Dieser Link wird geöffnet:</string>
+    <string name="feedback_open_browser">Im Browser öffnen</string>
+    <string name="feedback_no_browser">Kein Browser gefunden.</string>
 </resources>

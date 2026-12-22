@@ -59,6 +59,19 @@ class ShowHabitView(context: Context) : FrameLayout(context) {
     }
 
     /** The row "Sharing" with [text]; hidden if null. */
+    /**
+     * The row of the automatic pause by location (#230); hidden without [text]. The row opens the
+     * settings, the button (if [buttonText] is given) overrides or restores today.
+     */
+    fun setAutoPause(text: String?, buttonText: String?, onClick: () -> Unit, onButton: () -> Unit) {
+        binding.autoPauseRow.visibility = if (text == null) GONE else VISIBLE
+        binding.autoPauseText.text = text
+        binding.autoPauseRow.setOnClickListener { onClick() }
+        binding.autoPauseButton.visibility = if (buttonText == null) GONE else VISIBLE
+        binding.autoPauseButton.text = buttonText
+        binding.autoPauseButton.setOnClickListener { onButton() }
+    }
+
     fun setSharing(text: String?, onClick: () -> Unit) {
         binding.sharingRow.visibility = if (text == null) GONE else VISIBLE
         binding.sharingText.text = text
