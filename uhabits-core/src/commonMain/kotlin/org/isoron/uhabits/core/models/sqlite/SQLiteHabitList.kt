@@ -25,6 +25,7 @@ import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.database.HabitCollectionRepository
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
+import org.isoron.uhabits.core.models.AutoPauseSettings
 import org.isoron.uhabits.core.models.CheatDayOverrides
 import org.isoron.uhabits.core.models.DueDays
 import org.isoron.uhabits.core.models.Frequency
@@ -76,6 +77,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             h.listId = listIds[h.id] ?: HabitCollection.DEFAULT_ID
             (h.originalEntries as SQLiteEntryList).habitId = h.id
             (h.pauses as SQLitePauseList).habitId = h.id
+            (h.autoPauseDays as SQLiteAutoPauseDays).habitId = h.id
             list.add(h)
         }
         if (shouldRebuildOrder) rebuildOrder()
@@ -93,6 +95,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         collectionRepository.setList(id, habit.listId)
         (habit.originalEntries as SQLiteEntryList).habitId = id
         (habit.pauses as SQLitePauseList).habitId = id
+        (habit.autoPauseDays as SQLiteAutoPauseDays).habitId = id
         list.add(habit)
         observable.notifyListeners()
     }
@@ -167,6 +170,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         list.remove(h)
         h.originalEntries.clear()
         h.pauses.clear()
+        h.autoPauseDays.clear()
         categoryRepository.deleteLinksByHabit(h.id!!)
         repository.delete(h.id!!)
         rebuildOrder()
@@ -179,6 +183,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         repository.execSQL("delete from habits")
         repository.execSQL("delete from repetitions")
         repository.execSQL("delete from HabitPauses")
+        repository.execSQL("delete from HabitAutoPauseDays")
         categories.removeAll()
         observable.notifyListeners()
     }
@@ -326,6 +331,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 weeklyPlan = habit.weeklyPlan.encode(),
                 cheatDayLevels = habit.cheatDayOverrides.encode(),
                 privateBlur = if (habit.privateBlur) 1 else 0,
+                autoPause = habit.autoPause.encode(),
                 targetValueUpper = habit.targetValueUpper
             )
         }
@@ -360,6 +366,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.weeklyPlan = WeeklyPlan.decode(data.weeklyPlan)
             habit.cheatDayOverrides = CheatDayOverrides.decode(data.cheatDayLevels)
             habit.privateBlur = data.privateBlur != 0
+            habit.autoPause = AutoPauseSettings.decode(data.autoPause)
             habit.createdOn = data.createdOn?.let { LocalDate.fromUnixTime(it) }
             if (data.reminderHour != null && data.reminderMin != null) {
                 habit.reminder = Reminder(

@@ -24,11 +24,13 @@ import org.isoron.platform.time.getToday
 import org.isoron.uhabits.BaseAndroidJVMTest
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HealthConnectAggregation
 import org.isoron.uhabits.core.models.HealthConnectDataType
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.UnitKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.LocalDate as JavaLocalDate
@@ -214,5 +216,48 @@ class HealthConnectSyncTest : BaseAndroidJVMTest() {
         hour = SLEEP_DAY_START_HOUR
         sync().sync()
         assertEquals(445_000, habit.valueOn(today))
+    }
+
+    @Test
+    fun switchesEveryDurationTypeToTheDurationUnit() = runTest {
+        for (type in listOf(HealthConnectDataType.EXERCISE_DURATION, HealthConnectDataType.SLEEP_DURATION)) {
+            habit.unitKind = UnitKind.OWN
+            habit.healthConnectDataType = type
+            reader.grantedPermissions.add(type)
+
+            sync().sync()
+
+            assertEquals(type.id, UnitKind.DURATION, habit.unitKind)
+        }
+    }
+
+    @Test
+    fun writesTheValueOfAnyNewDataType() = runTest {
+        habit.healthConnectDataType = HealthConnectDataType.DISTANCE
+        reader.grantedPermissions.add(HealthConnectDataType.DISTANCE)
+        reader.values[HealthConnectDataType.DISTANCE to getToday().minus(1)] = 5.25
+
+        sync().sync()
+
+        assertEquals(5250, habit.valueOn(getToday().minus(1)))
+    }
+
+    @Test
+    fun combinesTheValuesOfADay() {
+        val values = listOf(2.0, 8.0, 5.0)
+        assertEquals(15.0, combine(HealthConnectAggregation.SUM, values)!!, 0.0)
+        assertEquals(5.0, combine(HealthConnectAggregation.AVERAGE, values)!!, 0.0)
+        assertEquals(2.0, combine(HealthConnectAggregation.MIN, values)!!, 0.0)
+        assertEquals(8.0, combine(HealthConnectAggregation.MAX, values)!!, 0.0)
+        assertEquals(5.0, combine(HealthConnectAggregation.LAST, values)!!, 0.0)
+        assertEquals(3.0, combine(HealthConnectAggregation.COUNT, values)!!, 0.0)
+        assertNull(combine(HealthConnectAggregation.SUM, emptyList()))
+    }
+
+    @Test
+    fun usesTheCalendarDayForTypesOtherThanSleep() {
+        val window = HealthConnectDataType.DISTANCE.window(getToday())
+        assertEquals(window.start.plusDays(1), window.end)
+        assertEquals(0, window.start.hour)
     }
 }

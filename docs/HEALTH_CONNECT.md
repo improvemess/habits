@@ -15,6 +15,23 @@ The integration is off until you link a habit. It needs no internet permission.
 | Health Connect – Steps        | step count                   | the calendar day, midnight to midnight              | the next day                   |
 | Health Connect – Sleep duration | minutes of sleep           | 18:00 the evening before to 18:00 (the day you wake up) | that day from 18:00 on     |
 
+More data types (#527), all counted for the calendar day and written the next day. Choosing one
+fills in a matching unit and step size while the unit field is still empty; durations use the
+duration unit type.
+
+| Group | Types | Per day |
+|-------|-------|---------|
+| Activity | Distance (km), active / total / basal calories (kcal), floors climbed, elevation gained (m), wheelchair pushes | sum |
+| Exercise | Exercise duration (duration unit type) | sum |
+| Exercise | Exercise sessions | number of sessions |
+| Heart | Heart rate (average, lowest, highest), resting heart rate, heart rate variability (ms) | average / lowest / highest |
+| Body | Weight, body fat (%), lean body mass, bone mass | latest measurement |
+| Nutrition | Hydration (ml), calories eaten, protein, carbohydrates, fat, sugar, fiber (g), caffeine, sodium (mg) | sum |
+| Vitals | Oxygen saturation (%), respiratory rate, body temperature (°C), blood glucose (mmol/L) | average |
+| Fitness | VO2 max | latest measurement |
+
+Each type asks for its own read permission, only when you pick it.
+
 A day is only written once it is over, so the value is complete. Use a unit that matches:
 "steps" for steps, and a duration in minutes (or the duration unit type) for sleep.
 
@@ -35,7 +52,7 @@ A day is only written once it is over, so the value is complete. Use a unit that
    You can check it in Android's settings: *Settings* → *Security & privacy* → *Privacy* →
    *Health Connect* → *Data and access* (on Android 9–13: the Health Connect app).
 3. **uHabits:** create or edit a **measurable** habit, e.g. "Walk" with unit "steps" and
-   target 8000. Tap *Source* and choose *Health Connect – Steps* (or *Sleep duration*).
+   target 8000. Tap *Source*, choose *Health Connect*, then the data to read (for example *Steps* or *Sleep duration*).
 4. uHabits explains what it reads and then shows Android's permission screen. Allow
    reading steps (or sleep). Where Android offers it, also allow **reading in the
    background**; otherwise uHabits can only read while it is open.

@@ -133,6 +133,7 @@ class LoopDBImporter(
                 }
             }
             importPauses(db, habitData.id, habit)
+            importAutoPauseDays(db, habitData.id, habit)
             importCategories(db, habitData.id, habit)
             importCollection(db, habitData.id, habit)
             habit.recompute()
@@ -178,6 +179,24 @@ class LoopDBImporter(
             if (end < start) return@query
             val pause = Pause(LocalDate.fromUnixTime(start), LocalDate.fromUnixTime(end), title)
             if (!habit.pauses.overlaps(pause.start, pause.end)) habit.pauses.add(pause)
+        }
+    }
+
+    /**
+     * Takes over the days on which the backup paused the habit automatically (see #230), as they
+     * were: a changed area must not rewrite them. Days the user overrode stay overridden. Backups
+     * from versions without the feature have none.
+     */
+    private fun importAutoPauseDays(db: Database, backupHabitId: Long?, habit: Habit) {
+        if (backupHabitId == null) return
+        db.query(
+            "SELECT day, overridden FROM HabitAutoPauseDays WHERE habit = ? ORDER BY day",
+            backupHabitId.toString()
+        ) { stmt ->
+            val day = stmt.getIntOrNull(0) ?: return@query
+            val date = LocalDate(day)
+            if (habit.autoPauseDays.isOverridden(date) || habit.autoPauseDays.isAutoPaused(date)) return@query
+            habit.autoPauseDays.restore(date, (stmt.getIntOrNull(1) ?: 0) != 0)
         }
     }
 
@@ -337,7 +356,7 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur " +
+                "archived, type, target_value, target_type, unit, uuid, step_size, negative_since, calendar_period, streak_unit, due_days, created_on, count_days, record_only, unit_kind, freq_unit, interval_mode, health_connect_data_type, track_progression, show_streak, target_value_upper, weekly_plan, cheat_day_levels, private_blur, auto_pause " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -376,7 +395,8 @@ class LoopDBImporter(
                     targetValueUpper = stmt.getRealOrNull(31) ?: 0.0,
                     weeklyPlan = stmt.getTextOrNull(32) ?: "",
                     cheatDayLevels = stmt.getTextOrNull(33) ?: "",
-                    privateBlur = stmt.getIntOrNull(34) ?: 0
+                    privateBlur = stmt.getIntOrNull(34) ?: 0,
+                    autoPause = stmt.getTextOrNull(35) ?: ""
                 )
             )
         }

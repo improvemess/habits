@@ -70,6 +70,25 @@ class CheatDayNoticeTest : BaseUserInterfaceTest() {
     }
 
     @Test
+    fun shouldLetTheUserRecordAUsedCheatDayAsDoneAfterAll() {
+        val today = getToday()
+        val habit = HabitFixtures(component.modelFactory, component.habitList).createEmptyHabit()
+        habit.name = "Cheat notice habit"
+        for (i in 1..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        component.habitList.update(habit)
+        component.preferences.cheatDayNotifiedUntil = today.minus(30)
+
+        launchApp()
+        assertTrue(device.wait(Until.hasObject(By.text(TITLE)), 5000))
+        clickText("I did it after all")
+        assertTrue(device.wait(Until.hasObject(By.text("Which one did you do after all?")), 5000))
+        device.findObject(By.textContains("Cheat notice habit")).click()
+        device.wait(Until.gone(By.text("Which one did you do after all?")), 5000)
+        assertEquals(Entry.YES_MANUAL, habit.originalEntries.get(today.minus(3)).value)
+    }
+
+    @Test
     fun shouldNotAnnounceAnythingOnTheFirstStart() {
         val today = getToday()
         val habit = HabitFixtures(component.modelFactory, component.habitList).createEmptyHabit()

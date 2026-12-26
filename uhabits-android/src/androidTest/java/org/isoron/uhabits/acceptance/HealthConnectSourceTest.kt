@@ -33,6 +33,7 @@ import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyDisplaysText
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickHealthConnectData
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickHealthConnectSource
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.pickOwnUnit
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.typeName
@@ -102,7 +103,7 @@ class HealthConnectSourceTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker))
             .check(ViewAssertions.matches(ViewMatchers.withText(R.string.source_manual)))
 
-        pickHealthConnectSource(R.string.source_health_connect_steps)
+        pickHealthConnectData(R.string.hc_type_steps)
         val availability = healthConnectAvailability(component.context)
         if (availability == HealthConnectAvailability.AVAILABLE) {
             // A real permission grant cannot happen without a user on the device; cancel the request.
@@ -125,5 +126,27 @@ class HealthConnectSourceTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
         val habit = component.habitList.first { it.name == "Run" }
         assertNull(habit.healthConnectDataType)
+    }
+
+    @Test
+    fun shouldOfferTheDataOfHealthConnectInASecondStep() {
+        launchApp()
+        ListHabitsSteps.clickMenu(ListHabitsSteps.MenuItem.ADD)
+        chooseMeasurableHabitToBuild()
+        typeName("Cycle")
+        pickOwnUnit()
+        typeTarget("5")
+
+        // Step 1 offers the sources only, not the single data types
+        Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withText(R.string.hc_type_distance)).check(ViewAssertions.doesNotExist())
+        Espresso.onView(ViewMatchers.withText(R.string.source_health_connect)).perform(ViewActions.click())
+
+        // Step 2 lists what can be imported; leaving it keeps the habit manual
+        Espresso.onView(ViewMatchers.withText(R.string.hc_type_distance)).check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        Espresso.onView(ViewMatchers.withText(R.string.hc_type_steps)).check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+        Espresso.pressBack()
+        Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker))
+            .check(ViewAssertions.matches(ViewMatchers.withText(R.string.source_manual)))
     }
 }

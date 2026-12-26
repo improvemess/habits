@@ -86,11 +86,15 @@ data class Habit(
     var cheatDayOverrides: CheatDayOverrides = CheatDayOverrides(),
     /** Name and description are blurred while the private mode is on (see #241). */
     var privateBlur: Boolean = false,
+    /** Pauses the habit automatically while the device is outside an area; off by default (see #230). */
+    var autoPause: AutoPauseSettings = AutoPauseSettings(),
     val computedEntries: EntryList,
     val originalEntries: EntryList,
     val scores: ScoreList,
     val streaks: StreakList,
-    val pauses: PauseList = PauseList()
+    val pauses: PauseList = PauseList(),
+    /** The days on which the habit was paused automatically (see #230). */
+    val autoPauseDays: AutoPauseDays = AutoPauseDays()
 ) {
     init {
         if (uuid == null) this.uuid = Uuid.random().toHexString()
@@ -471,20 +475,28 @@ data class Habit(
      */
     private fun entriesWithPauses(): EntryList {
         val pauseList = pauses.getAll()
-        if (pauseList.isEmpty()) return originalEntries
+        // Days paused automatically (see #230) behave like a pause of one day
+        val autoDays = autoPauseDays.getOutsideDays()
+        if (pauseList.isEmpty() && autoDays.isEmpty()) return originalEntries
         val result = EntryList()
         originalEntries.getKnown().forEach { result.add(it) }
         val limit = getToday().plus(PauseList.MAX_DAYS_AHEAD)
+        fun markPaused(day: LocalDate) {
+            val existing = originalEntries.get(day)
+            // A paused day replaces "unknown" and "no", but never a manual "yes"
+            if (existing.value == Entry.UNKNOWN || existing.value == Entry.NO) {
+                result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
+            }
+        }
         for (pause in pauseList) {
             var day = pause.start
             while (!day.isNewerThan(pause.end) && !day.isNewerThan(limit)) {
-                val existing = originalEntries.get(day)
-                // A paused day replaces "unknown" and "no", but never a manual "yes"
-                if (existing.value == Entry.UNKNOWN || existing.value == Entry.NO) {
-                    result.add(Entry(day, Entry.SKIP, existing.notes, timeOfDay = existing.timeOfDay))
-                }
+                markPaused(day)
                 day = day.plus(1)
             }
+        }
+        for (day in autoDays) {
+            if (!day.isNewerThan(limit)) markPaused(day)
         }
         return result
     }
@@ -625,6 +637,7 @@ data class Habit(
         this.streakDisplay = other.streakDisplay
         this.cheatDayOverrides = other.cheatDayOverrides
         this.privateBlur = other.privateBlur
+        this.autoPause = other.autoPause
     }
 
     override fun equals(other: Any?): Boolean {
@@ -663,6 +676,7 @@ data class Habit(
         if (streakDisplay != other.streakDisplay) return false
         if (cheatDayOverrides != other.cheatDayOverrides) return false
         if (privateBlur != other.privateBlur) return false
+        if (autoPause != other.autoPause) return false
 
         return true
     }
@@ -700,6 +714,7 @@ data class Habit(
         result = 31 * result + streakDisplay.hashCode()
         result = 31 * result + cheatDayOverrides.hashCode()
         result = 31 * result + privateBlur.hashCode()
+        result = 31 * result + autoPause.hashCode()
         return result
     }
 }

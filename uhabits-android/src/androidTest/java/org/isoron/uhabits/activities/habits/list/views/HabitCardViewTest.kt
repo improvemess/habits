@@ -136,7 +136,7 @@ class HabitCardViewTest : BaseViewTest() {
         assertRenders(view, "$PATH/render_changed.png")
     }
 
-    /** The eye icon of a blurred name reveals it for a moment and is hidden meanwhile (see #475). */
+    /** The eye icon of a blurred name reveals it for a moment, then toggles back to hide it again (see #475, #528). */
     @Test
     fun testRevealBlurredName() {
         val state = buildState(habit1, false)
@@ -147,9 +147,16 @@ class HabitCardViewTest : BaseViewTest() {
         val eye = found[0]
         assertEquals(View.VISIBLE, eye.visibility)
         eye.performClick()
-        assertEquals(View.GONE, eye.visibility)
+        // The eye is now crossed out and hides the name again (see #528)
+        assertEquals(View.VISIBLE, eye.visibility)
+        assertEquals(view.context.getString(R.string.hide_name), eye.contentDescription)
+        eye.performClick()
+        assertEquals(view.context.getString(R.string.reveal_name), eye.contentDescription)
+        eye.performClick()
+        assertEquals(view.context.getString(R.string.hide_name), eye.contentDescription)
         // Another habit in the same card is blurred again
         view.setState(buildState(habit2, false).let { it.copy(record = it.record.copy(blurred = true)) })
         assertEquals(View.VISIBLE, eye.visibility)
+        assertEquals(view.context.getString(R.string.reveal_name), eye.contentDescription)
     }
 }

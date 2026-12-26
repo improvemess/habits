@@ -154,7 +154,7 @@ object ListHabitsPresenter {
         // complete there is no streak yet and the flame stays gray at 0.
         val streakDoneToday = cheatDays.alive && shown.computedEntries.get(today).completed &&
             (streakUnit == StreakUnit.DAYS || streak > 0) &&
-            (!skippedToday || (streak > 0 && habit.pauses.isPaused(today)))
+            (!skippedToday || (streak > 0 && (habit.pauses.isPaused(today) || habit.autoPauseDays.isAutoPaused(today))))
         val entries = shown.computedEntries.getByInterval(dateFrom, today)
         return HabitCardState(
             id = id,

@@ -27,6 +27,7 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.datepicker.CalendarConstraints
 import com.google.android.material.datepicker.CompositeDateValidator
@@ -50,8 +51,12 @@ import org.isoron.uhabits.activities.common.dialogs.CheckmarkDialog
 import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.HistoryEditorDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
+import org.isoron.uhabits.autopause.AutoPauseDialog
+import org.isoron.uhabits.autopause.AutoPauseWork
+import org.isoron.uhabits.core.commands.ChangeAutoPauseCommand
 import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
+import org.isoron.uhabits.core.commands.OverrideAutoPauseCommand
 import org.isoron.uhabits.core.models.Amount
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.PaletteColor
@@ -94,6 +99,14 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
     private val scope = CoroutineScope(Dispatchers.Main)
     private lateinit var presenter: ShowHabitPresenter
     private val screen = Screen()
+
+    /** What to do with the answer of the system dialog for the approximate location (see #230). */
+    private var onLocationPermission: ((Boolean) -> Unit)? = null
+    private val locationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onLocationPermission?.invoke(granted)
+            onLocationPermission = null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -208,6 +221,52 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
         }
     }
 
+    /** "Pause automatically when outside an area" (#230): off by default, asks for permission only when needed. */
+    fun showAutoPauseDialog() {
+        AutoPauseDialog(
+            activity = this,
+            current = habit.autoPause,
+            dialogTheme = dialogTheme(),
+            requestPermission = { onResult ->
+                onLocationPermission = onResult
+                locationPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            },
+            onSaved = { settings ->
+                commandRunner.run(
+                    ChangeAutoPauseCommand((applicationContext as HabitsApplication).component.habitList, habit, settings)
+                )
+                val any = (applicationContext as HabitsApplication).component.habitList.any { it.autoPause.isActive }
+                AutoPauseWork.update(this, any)
+                if (settings.isActive) AutoPauseWork.checkNow(this)
+            }
+        ).show()
+    }
+
+    /** The row of the automatic pause (#230): today's state and the way to override it. */
+    private fun showAutoPause() {
+        val settings = habit.autoPause
+        if (!settings.isActive) {
+            view.setAutoPause(null, null, {}, {})
+            return
+        }
+        val today = getToday()
+        val habitList = (applicationContext as HabitsApplication).component.habitList
+        val open = { showAutoPauseDialog() }
+        when {
+            habit.autoPauseDays.isAutoPaused(today) -> view.setAutoPause(
+                getString(R.string.auto_pause_status_paused),
+                getString(R.string.auto_pause_resume_today),
+                open
+            ) { commandRunner.run(OverrideAutoPauseCommand(habitList, habit, today)) }
+            habit.autoPauseDays.isOverridden(today) -> view.setAutoPause(
+                getString(R.string.auto_pause_status_overridden),
+                getString(R.string.auto_pause_pause_again),
+                open
+            ) { commandRunner.run(OverrideAutoPauseCommand(habitList, habit, today, override = false)) }
+            else -> view.setAutoPause(getString(R.string.auto_pause_status_on), null, open, {})
+        }
+    }
+
     /** The row "Sharing" (#352): who sees the habit, leading to the access or the share screen. */
     private fun showSharing() {
         val open = { intent.data?.let { startActivity(sharingIntent(this, it)) } ?: Unit }
@@ -268,6 +327,7 @@ class ShowHabitActivity : AppCompatActivity(), CommandRunner.Listener {
                     )
                 )
                 showSharing()
+                showAutoPause()
                 showRecorded()
             }
         }

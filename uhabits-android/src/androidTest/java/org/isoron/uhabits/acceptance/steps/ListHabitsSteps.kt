@@ -39,6 +39,7 @@ object ListHabitsSteps {
         when (item) {
             MenuItem.ABOUT -> clickTextInsideOverflowMenu(R.string.about)
             MenuItem.HELP -> clickTextInsideOverflowMenu(R.string.help)
+            MenuItem.FEEDBACK -> clickTextInsideOverflowMenu(R.string.send_feedback)
             MenuItem.SETTINGS -> clickTextInsideOverflowMenu(R.string.settings)
             MenuItem.ADD -> clickViewWithId(R.id.actionCreateHabit)
             MenuItem.EDIT -> clickViewWithId(R.id.action_edit_habit)
@@ -128,6 +129,6 @@ object ListHabitsSteps {
     }
 
     enum class MenuItem {
-        ABOUT, HELP, SETTINGS, EDIT, DELETE, ARCHIVE, TOGGLE_ARCHIVED, UNARCHIVE, TOGGLE_COMPLETED, ADD
+        ABOUT, HELP, FEEDBACK, SETTINGS, EDIT, DELETE, ARCHIVE, TOGGLE_ARCHIVED, UNARCHIVE, TOGGLE_COMPLETED, ADD
     }
 }

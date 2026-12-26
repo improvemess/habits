@@ -24,6 +24,7 @@ import android.content.Context
 import org.isoron.platform.time.computeToday
 import org.isoron.platform.time.setFirstWeekday
 import org.isoron.platform.time.setToday
+import org.isoron.uhabits.autopause.AutoPauseWork
 import org.isoron.uhabits.core.database.UnsupportedDatabaseVersionException
 import org.isoron.uhabits.core.events.HabitEventPublisher
 import org.isoron.uhabits.core.reminders.ReminderScheduler
@@ -128,6 +129,8 @@ class HabitsApplication : Application() {
             if (component.writeSender.hasPending()) ShareSyncWork.scheduleFriendsWaiting(this)
             ShareSyncWork.updateWriteInbox(this, component.writeInbox.isNeeded())
             if (habitList.any { it.healthConnectDataType != null }) HealthConnectSyncWork.schedulePeriodicSync(this)
+            // The daily location check of the automatic pause only runs while a habit uses it (see #230)
+            AutoPauseWork.update(this, habitList.any { it.autoPause.isActive })
         }
 
         val taskRunner = component.taskRunner

@@ -122,6 +122,11 @@ class ListHabitsMenu(
                 return true
             }
 
+            R.id.actionFeedback -> {
+                FeedbackDialog.show(activity)
+                return true
+            }
+
             R.id.actionSettings -> {
                 behavior.onViewSettings()
                 return true

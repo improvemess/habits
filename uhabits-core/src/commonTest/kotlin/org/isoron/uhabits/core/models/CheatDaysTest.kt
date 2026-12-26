@@ -559,4 +559,40 @@ class CheatDaysTest : BaseUnitTest() {
         assertEquals(CheatDayOverrides(), CheatDayOverrides.decode(null))
         assertEquals("", CheatDayOverrides().encode())
     }
+
+    /** "I did it after all" (see #530): a done day instead of a used cheat day returns it and extends the streak. */
+    @Test
+    fun testMarkingAUsedCheatDayAsDoneGivesItBack() {
+        // Balanced: 1 at the start; "x.x" uses it, the day done after all makes "xxx"
+        val used = eval("x.x", CheatDayLevel.BALANCED)
+        assertEquals(2, used.count)
+        assertEquals(0, used.cheatDays)
+        val done = eval("xxx", CheatDayLevel.BALANCED)
+        assertEquals(3, done.count)
+        assertEquals(1, done.cheatDays)
+        // Cheat days earned later follow: 13 done days after the miss earn the second one only with the 14th done day
+        assertEquals(1, eval("x." + "x".repeat(13), CheatDayLevel.BALANCED).cheatDays)
+        assertEquals(2, eval("x" + "x".repeat(14), CheatDayLevel.BALANCED).cheatDays)
+    }
+
+    @Test
+    fun testMarkingTheBridgedDayOfAHabitRecalculatesStreakAndBudget() {
+        val habit = fixtures.createEmptyHabit()
+        val today = getToday()
+        for (i in 0..9) if (i != 3) habit.originalEntries.add(Entry(today.minus(i), Entry.YES_MANUAL))
+        habit.recompute()
+        val before = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertEquals(1, before.bridged.size)
+        assertEquals(today.minus(3), before.bridged[0].dayToMark)
+        assertEquals(0, before.cheatDays)
+        assertEquals(9, before.count)
+        assertTrue(CheatDayNotices.canMarkDone(habit))
+
+        habit.originalEntries.add(Entry(before.bridged[0].dayToMark, Entry.YES_MANUAL))
+        habit.recompute()
+        val after = CheatDayEvaluator.forHabit(habit, CheatDayHistory(), today, DayOfWeek.MONDAY)
+        assertTrue(after.bridged.isEmpty())
+        assertEquals(10, after.count)
+        assertEquals(1, after.cheatDays)
+    }
 }

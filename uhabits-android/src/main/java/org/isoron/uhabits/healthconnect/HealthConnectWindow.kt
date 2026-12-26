@@ -32,7 +32,7 @@ const val SLEEP_DAY_START_HOUR = 18
 /**
  * The time range read from Health Connect for a habit's day [date] (see #239).
  *
- * - Steps: the calendar day itself, midnight to midnight.
+ * - Everything except sleep (steps, distance, heart rate, ...): the calendar day itself, midnight to midnight.
  * - Sleep duration: from 18:00 the evening before to 18:00 on [date], so a night is counted on
  *   the day you wake up instead of being split at midnight, together with naps before 18:00.
  *
@@ -43,12 +43,11 @@ const val SLEEP_DAY_START_HOUR = 18
 fun HealthConnectDataType.window(date: LocalDate): HealthConnectWindow {
     val day = JavaLocalDate.of(date.year, date.month, date.day)
     return when (this) {
-        HealthConnectDataType.STEPS ->
-            HealthConnectWindow(day.atStartOfDay(), day.plusDays(1).atStartOfDay())
         HealthConnectDataType.SLEEP_DURATION ->
             HealthConnectWindow(
                 day.minusDays(1).atTime(SLEEP_DAY_START_HOUR, 0),
                 day.atTime(SLEEP_DAY_START_HOUR, 0)
             )
+        else -> HealthConnectWindow(day.atStartOfDay(), day.plusDays(1).atStartOfDay())
     }
 }

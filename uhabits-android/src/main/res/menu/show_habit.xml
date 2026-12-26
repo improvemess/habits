@@ -47,6 +47,11 @@
         app:showAsAction="never"/>
 
     <item
+        android:id="@+id/action_auto_pause"
+        android:title="@string/auto_pause_menu"
+        app:showAsAction="never"/>
+
+    <item
         android:id="@+id/action_delete"
         android:title="@string/delete"
         app:showAsAction="never"/>

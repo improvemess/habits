@@ -32,12 +32,14 @@ interface ModelFactory {
             streaks = streaks,
             originalEntries = buildOriginalEntries(),
             computedEntries = buildComputedEntries(),
-            pauses = buildPauseList()
+            pauses = buildPauseList(),
+            autoPauseDays = buildAutoPauseDays()
         )
     }
     fun buildComputedEntries(): EntryList
     fun buildOriginalEntries(): EntryList
     fun buildPauseList(): PauseList
+    fun buildAutoPauseDays(): AutoPauseDays
     fun buildHabitList(): HabitList
     fun buildScoreList(): ScoreList
     fun buildStreakList(): StreakList

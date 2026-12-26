@@ -90,7 +90,7 @@ object EditHabitSteps {
         }
     }
 
-    /** Opens the "Show streak" choice of the editor: streak, score or neither (see #227, #272). */
+    /** Opens the "Progress indicator" choice of the editor: streak, score or neither (see #227, #272). */
     fun openShowStreakPicker() {
         openMore()
         Espresso.onView(ViewMatchers.withId(R.id.showStreakPicker))
@@ -137,6 +137,12 @@ object EditHabitSteps {
     fun pickHealthConnectSource(@StringRes label: Int) {
         Espresso.onView(ViewMatchers.withId(R.id.healthConnectSourcePicker)).perform(ViewActions.click())
         Espresso.onView(ViewMatchers.withText(label)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+    }
+
+    /** Two-step source choice (#529): the source "Health Connect", then the data to import from it by its name. */
+    fun pickHealthConnectData(@StringRes name: Int) {
+        pickHealthConnectSource(R.string.source_health_connect)
+        Espresso.onView(ViewMatchers.withText(name)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
     }
 
     fun setReminder() {
