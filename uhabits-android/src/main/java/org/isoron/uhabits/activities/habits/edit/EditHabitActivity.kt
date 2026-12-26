@@ -1059,6 +1059,7 @@ class EditHabitActivity : AppCompatActivity() {
             planFallback = fallback,
             asDuration = isDurationHabit(),
             isTimeOfDay = isTime,
+            offersRecordOnly = habitId >= 0,
             midnightDelayHours = delay,
             accent = androidColor,
             // Duration and time-of-day targets keep their own fields in the editor
