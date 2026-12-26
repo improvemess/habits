@@ -280,7 +280,7 @@ class HabitsTest : BaseUserInterfaceTest() {
         clickMenu(EDIT)
         verifyShowsScreen(EDIT_HABIT)
         openFrequencySheet()
-        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.scrollTo(), ViewActions.click())
         applyFrequency()
         clickSave()
         clickMenu(EDIT)
