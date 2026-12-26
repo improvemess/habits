@@ -1,5 +1,30 @@
 # Changelog
 
+## [5.2.0](https://github.com/improvemess/habits/compare/v5.1.0...v5.2.0) (2026-12-26)
+
+* **release:** dev → main ([#516](https://github.com/improvemess/habits/issues/516)) ([801a6ac](https://github.com/improvemess/habits/commit/801a6ac9fd1565b3876b78b7b7df0609d113126a))
+* **release:** merge main into dev ([f97431f](https://github.com/improvemess/habits/commit/f97431f3992753071ae3f90cb3527f186cfdf248))
+
+### Features
+
+* **cheat-days:** record a used cheat day as done after all ([#542](https://github.com/improvemess/habits/issues/542)) ([f986f12](https://github.com/improvemess/habits/commit/f986f12a7db8e4546fe774d3ddfadbfc2e44d308)), closes [#530](https://github.com/improvemess/habits/issues/530)
+* **cheat-days:** show the rate instead of the preset name ([#533](https://github.com/improvemess/habits/issues/533)) ([5a7daa4](https://github.com/improvemess/habits/commit/5a7daa47df41fdda3ef11239b1664a2304f119c2)), closes [#519](https://github.com/improvemess/habits/issues/519)
+* **editor:** hide the notes field when creating a habit ([#510](https://github.com/improvemess/habits/issues/510)) ([bf9bb4c](https://github.com/improvemess/habits/commit/bf9bb4c24b2a2c6e48ad2313570e858104f0689e)), closes [#498](https://github.com/improvemess/habits/issues/498)
+* **editor:** move private mode into the More group ([#538](https://github.com/improvemess/habits/issues/538)) ([e13d962](https://github.com/improvemess/habits/commit/e13d962e38b445cd3c183f8baa63eb912af0ee86)), closes [#518](https://github.com/improvemess/habits/issues/518)
+* **editor:** pick the habit source first, then the exact data ([#543](https://github.com/improvemess/habits/issues/543)) ([f85f99a](https://github.com/improvemess/habits/commit/f85f99a09d32f436e8aeaf873f9f5d5e77d23baf)), closes [#529](https://github.com/improvemess/habits/issues/529)
+* **editor:** set the target range in the target sheet ([#534](https://github.com/improvemess/habits/issues/534)) ([0895e32](https://github.com/improvemess/habits/commit/0895e323598dc0e83ea339e86ee6a949a828f274)), closes [#523](https://github.com/improvemess/habits/issues/523)
+* **health-connect:** support all available data types ([#540](https://github.com/improvemess/habits/issues/540)) ([12b9f6a](https://github.com/improvemess/habits/commit/12b9f6a5c02de49d0956ded9a13bf94ae17dfa23)), closes [#527](https://github.com/improvemess/habits/issues/527)
+* in-app feedback, bug report and feature request tool ([#531](https://github.com/improvemess/habits/issues/531)) ([1175d86](https://github.com/improvemess/habits/commit/1175d8604e6093ba486e56024094fbca42b89f16)), closes [#524](https://github.com/improvemess/habits/issues/524)
+* pause habits automatically when outside an area ([#511](https://github.com/improvemess/habits/issues/511)) ([1c5e2bf](https://github.com/improvemess/habits/commit/1c5e2bf0ed023888c89ae42b0fbd281a8c98b19f)), closes [#230](https://github.com/improvemess/habits/issues/230)
+* **private-mode:** toggle the eye icon between show and hide ([#532](https://github.com/improvemess/habits/issues/532)) ([8465d80](https://github.com/improvemess/habits/commit/8465d80aeafcfc4ab25152c02e7244e052553c0f)), closes [#528](https://github.com/improvemess/habits/issues/528)
+* **schedule:** singular for 1 and "in" for several periods in counts and periods ([#535](https://github.com/improvemess/habits/issues/535)) ([ea6dab0](https://github.com/improvemess/habits/commit/ea6dab0767bb00a69e95639a6fe25c88d6aef397)), closes [#525](https://github.com/improvemess/habits/issues/525) [#526](https://github.com/improvemess/habits/issues/526)
+
+### Bug Fixes
+
+* **dialogs:** give the cheat days sheet buttons enough room ([#537](https://github.com/improvemess/habits/issues/537)) ([ad2127a](https://github.com/improvemess/habits/commit/ad2127a428a99156dae4fe0eb34612524b72ba8a)), closes [#520](https://github.com/improvemess/habits/issues/520)
+* **editor:** rename Show streak to the neutral label Progress indicator ([#539](https://github.com/improvemess/habits/issues/539)) ([b2e8425](https://github.com/improvemess/habits/commit/b2e8425e46ccc5a50ca2d010bfba308af6bbca8b)), closes [#521](https://github.com/improvemess/habits/issues/521)
+* **friends:** keep header and tab bar in place when switching tabs ([#541](https://github.com/improvemess/habits/issues/541)) ([853a1af](https://github.com/improvemess/habits/commit/853a1af5c0979c75ed68512c777c72ade50011a3)), closes [#517](https://github.com/improvemess/habits/issues/517)
+
 ## [5.1.0](https://github.com/improvemess/habits/compare/v5.0.0...v5.1.0) (2026-12-14)
 
 * **friends:** design joint habits ([#451](https://github.com/improvemess/habits/issues/451)) ([d01d1e6](https://github.com/improvemess/habits/commit/d01d1e68c2130f97073d7afb9695f0207a7ce77a)), closes [#439](https://github.com/improvemess/habits/issues/439) [#438](https://github.com/improvemess/habits/issues/438)
