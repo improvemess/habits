@@ -314,14 +314,11 @@ class EditHabitActivity : AppCompatActivity() {
         }
         populateCategories()
 
-        // Notes, category and streak settings sit in a collapsed group; it opens by itself if one of them is set (see #172)
+        // Notes, category and streak settings sit in a collapsed group; it always starts collapsed on a fresh open (see #172, #551)
         // The notes field is only offered for an existing habit, not while creating one (see #498)
         binding.notesRow.visibility = if (habitId >= 0) View.VISIBLE else View.GONE
         binding.moreHeader.setOnClickListener { setMoreExpanded(!moreExpanded) }
-        setMoreExpanded(
-            state?.getBoolean("moreExpanded")
-                ?: (!binding.notesInput.text.isNullOrBlank() || categoryNames.isNotEmpty() || streakUnit != null || streakDisplay != StreakDisplay.DEFAULT || cheatDays != null)
-        )
+        setMoreExpanded(state?.getBoolean("moreExpanded") ?: false)
 
         // The time of a time-of-day habit is entered like a duration: hours and minutes (see #165)
         if (habitType == HabitType.TIME_OF_DAY) {
