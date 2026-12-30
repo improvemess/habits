@@ -6,6 +6,7 @@ import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.OtherCategory
 import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.test.HabitFixtures
 import kotlin.test.Test
@@ -79,6 +80,16 @@ class SQLiteCategoriesTest : BaseUnitTest() {
         assertNotNull(list.getByUUID(a.uuid))
         assertEquals(listOf("Home"), names(list.getByUUID(a.uuid)!!))
         assertEquals(listOf("Home"), list.categories.getAll().map { it.name })
+    }
+
+    @Test
+    fun testOtherCategoryIsPersistedAndResetByRemoveAll() = runTest {
+        initDb()
+        assertEquals(OtherCategory(), habitList.categories.getOther())
+        habitList.categories.updateOther(OtherCategory("Misc", 3))
+        assertEquals(OtherCategory("Misc", 3), reloaded().categories.getOther())
+        habitList.removeAll()
+        assertEquals(OtherCategory(), reloaded().categories.getOther())
     }
 
     @Test

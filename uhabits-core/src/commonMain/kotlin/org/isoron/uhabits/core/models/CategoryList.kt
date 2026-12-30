@@ -7,6 +7,18 @@ import org.isoron.platform.Synchronized
  * memory; subclasses may persist the categories.
  */
 open class CategoryList {
+    private var other = OtherCategory()
+
+    /** The built-in "Other" category (see #547). */
+    @Synchronized
+    open fun getOther(): OtherCategory = other.copy()
+
+    /** Persists a new name or position of the "Other" category. */
+    @Synchronized
+    open fun updateOther(value: OtherCategory) {
+        other = value.copy()
+    }
+
     private val categories = ArrayList<Category>()
     private var nextId = 1L
 
@@ -47,6 +59,7 @@ open class CategoryList {
     @Synchronized
     open fun removeAll() {
         categories.clear()
+        other = OtherCategory()
     }
 
     /** Returns the category called [name], creating it when it does not exist. Null for a blank name. */

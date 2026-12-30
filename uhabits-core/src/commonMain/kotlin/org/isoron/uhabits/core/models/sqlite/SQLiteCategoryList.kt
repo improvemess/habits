@@ -4,6 +4,7 @@ import org.isoron.platform.Synchronized
 import org.isoron.uhabits.core.database.CategoryRepository
 import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.CategoryList
+import org.isoron.uhabits.core.models.OtherCategory
 
 /** A [CategoryList] that is backed by SQLite. */
 class SQLiteCategoryList(private val repository: CategoryRepository) : CategoryList() {
@@ -14,6 +15,7 @@ class SQLiteCategoryList(private val repository: CategoryRepository) : CategoryL
         loaded = true
         super.removeAll()
         for (c in repository.findAll()) super.add(c)
+        super.updateOther(repository.findOther())
     }
 
     @Synchronized
@@ -25,6 +27,19 @@ class SQLiteCategoryList(private val repository: CategoryRepository) : CategoryL
     override fun getAll(): List<Category> {
         load()
         return super.getAll()
+    }
+
+    @Synchronized
+    override fun getOther(): OtherCategory {
+        load()
+        return super.getOther()
+    }
+
+    @Synchronized
+    override fun updateOther(value: OtherCategory) {
+        load()
+        super.updateOther(value)
+        repository.updateOther(value)
     }
 
     @Synchronized
@@ -66,5 +81,6 @@ class SQLiteCategoryList(private val repository: CategoryRepository) : CategoryL
         super.removeAll()
         repository.execSQL("delete from habit_categories")
         repository.execSQL("delete from categories")
+        repository.execSQL("delete from uncategorized_category")
     }
 }

@@ -299,6 +299,35 @@ class ListHabitsBehaviorTest : BaseUnitTest() {
     }
 
     @Test
+    fun testOnCategoriesReordered_otherCategoryCanBeMoved() {
+        habitList.categories.getOrCreate("A")
+        habitList.categories.getOrCreate("B")
+        // Other starts first; dragged below B
+        behavior.onCategoriesReordered(listOf("A", "B", ""))
+        assertEquals(listOf("A", "B"), habitList.categories.getAll().map { it.name })
+        assertEquals(2, habitList.categories.getOther().position)
+        behavior.onCategoriesReordered(listOf("A", "", "B"))
+        assertEquals(1, habitList.categories.getOther().position)
+    }
+
+    @Test
+    fun testOnOtherCategorySettings_renamesAndEmptyNameRestoresTheDefault() {
+        habitList.categories.getOrCreate("A")
+        var saved: ((String) -> Unit)? = null
+        every { screen.showOtherCategorySettingsDialog(any(), any(), any()) } calls { args ->
+            saved = args.arg<(String) -> Unit>(2)
+            Unit
+        }
+        behavior.onOtherCategorySettings()
+        saved!!.invoke(" Misc ")
+        assertEquals("Misc", habitList.categories.getOther().name)
+        saved!!.invoke("a") // taken by another category
+        assertEquals("Misc", habitList.categories.getOther().name)
+        saved!!.invoke("")
+        assertEquals("", habitList.categories.getOther().name)
+    }
+
+    @Test
     fun testOnCategoryMenu_deleteRemovesOnlyTheCategory() {
         habit1.categories = listOfNotNull(habitList.categories.getOrCreate("Gone"))
         habitList.update(listOf(habit1))

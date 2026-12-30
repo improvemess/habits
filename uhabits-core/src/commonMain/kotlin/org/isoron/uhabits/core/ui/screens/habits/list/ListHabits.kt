@@ -122,8 +122,11 @@ object ListHabitsPresenter {
         val looseHabits = habits.filter { it.categories.isEmpty() }
         if (looseHabits.isEmpty()) return real
         val loose = looseHabits.mapNotNull { perHabit[it.id] }
-        val uncategorized = CategoryHeader(CategoryHeader.UNCATEGORIZED_ID, "", uncategorizedCollapsed, CategoryProgress.combine(loose, days))
-        return listOf(uncategorized) + real
+        val other = allHabits.categories.getOther()
+        val uncategorized = CategoryHeader(CategoryHeader.UNCATEGORIZED_ID, other.name, uncategorizedCollapsed, CategoryProgress.combine(loose, days))
+        // It sits before the real category at its position (see #547)
+        val at = other.position.coerceIn(0, real.size)
+        return real.subList(0, at) + uncategorized + real.subList(at, real.size)
     }
 
     /**
@@ -368,7 +371,7 @@ data class CategoryHeader(
     /** The score of the category, 0 to 1; only computed when [streakDisplay] is [StreakDisplay.SCORE]. */
     val score: Double = 0.0
 ) {
-    /** The virtual "Uncategorized" header (see #411); its name is localized by the UI. */
+    /** The virtual "Uncategorized" header (see #411); its [name] is empty for the default, which the UI localizes (see #547). */
     val isUncategorized: Boolean get() = id == UNCATEGORIZED_ID
 
     companion object {

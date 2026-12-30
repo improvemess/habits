@@ -209,6 +209,36 @@ class CategoriesTest : BaseUserInterfaceTest() {
         verifyDisplaysText("Run")
     }
 
+    /** The "Other" header can be renamed and moved like a real category, but not deleted (see #547). */
+    @Test
+    fun shouldRenameAndMoveTheOtherCategory() {
+        launchApp()
+        createHabitInCategory("Run", "Health", create = true)
+        clickMenu(ADD)
+        chooseYesOrNoHabitToBuild()
+        typeName("Idle")
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        Espresso.onView(ViewMatchers.withText(R.string.uncategorized)).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.delete)).check(ViewAssertions.doesNotExist())
+        Espresso.onView(ViewMatchers.withText(R.string.settings)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.isAssignableFrom(EditText::class.java))
+            .inRoot(RootMatchers.isDialog())
+            .perform(ViewActions.replaceText("Misc"), ViewActions.closeSoftKeyboard())
+        Espresso.onView(ViewMatchers.withText(R.string.save)).perform(ViewActions.click())
+        verifyDisplaysText("Misc")
+        verifyDoesNotDisplayText("Other")
+
+        Espresso.onView(ViewMatchers.withText("Misc")).perform(ViewActions.longClick())
+        Espresso.onView(ViewMatchers.withText(R.string.move_category)).inRoot(RootMatchers.isDialog()).perform(ViewActions.click())
+        verifyDisplaysText("Misc")
+        verifyDisplaysText("Health")
+        verifyDoesNotDisplayText("Idle")
+        Espresso.onView(ViewMatchers.withText("Health")).perform(ViewActions.click())
+        verifyDisplaysText("Idle")
+    }
+
     /** A habit with two categories is listed under both; checking it in one place updates both copies. */
     @Test
     fun shouldListAHabitUnderEachOfItsCategories() {
