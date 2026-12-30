@@ -9,7 +9,9 @@ import org.isoron.uhabits.core.models.HabitList
  */
 data class ReorderCategoriesCommand(
     val habitList: HabitList,
-    val order: List<Category>
+    val order: List<Category>,
+    /** The new place of the "Other" category, as the number of real categories before it; null leaves it (see #547). */
+    val otherPosition: Int? = null
 ) : Command {
     override fun run() {
         val all = habitList.categories.getAll()
@@ -20,6 +22,9 @@ data class ReorderCategoriesCommand(
                 c.position = index
                 habitList.categories.update(c)
             }
+        }
+        if (otherPosition != null) {
+            habitList.categories.updateOther(habitList.categories.getOther().copy(position = otherPosition))
         }
         habitList.resort()
     }

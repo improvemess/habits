@@ -66,7 +66,7 @@ class HabitCardListController(
         if (adapter.categoryMoveMode) return // the list view starts the drag
         val category = adapter.categoryAt(position)
         if (adapter.isUncategorizedAt(position)) {
-            // not a real category: nothing to rename, delete or move
+            behavior.onOtherCategoryMenu()
             return
         } else if (category != null) {
             behavior.onCategoryMenu(category)

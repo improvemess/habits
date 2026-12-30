@@ -39,6 +39,7 @@ import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.ModelFactory
+import org.isoron.uhabits.core.models.OtherCategory
 import org.isoron.uhabits.core.models.Pause
 import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.models.StreakUnit
@@ -97,6 +98,7 @@ class LoopDBImporter(
         }
 
         importCategoryList(db)
+        importOtherCategory(db)
         importCollectionList(db)
         val habitDataList = loadHabits(db)
         for (habitData in habitDataList) {
@@ -213,6 +215,17 @@ class LoopDBImporter(
             category.collapsed = stmt.getInt(1) != 0
             category.streakDisplay = StreakDisplay.fromId(stmt.getInt(2))
             habitList.categories.update(category)
+        }
+    }
+
+    /**
+     * The name and place of the built-in "Other" category (see #547). A used app keeps its own;
+     * the backup only fills in what was never changed. Backups from before it have no such row.
+     */
+    private fun importOtherCategory(db: Database) {
+        if (habitList.categories.getOther() != OtherCategory()) return
+        db.query("SELECT name, position FROM uncategorized_category WHERE id = 1") { stmt ->
+            habitList.categories.updateOther(OtherCategory(stmt.getText(0), stmt.getInt(1)))
         }
     }
 

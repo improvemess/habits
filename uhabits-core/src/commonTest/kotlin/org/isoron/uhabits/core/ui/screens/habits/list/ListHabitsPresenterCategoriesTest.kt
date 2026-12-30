@@ -6,6 +6,7 @@ import org.isoron.uhabits.core.commands.ChangeCategoryStreakDisplayCommand
 import org.isoron.uhabits.core.models.CategoryDay
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.HabitList.Order
+import org.isoron.uhabits.core.models.OtherCategory
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.StreakDisplay
 import org.isoron.uhabits.core.ui.views.LightTheme
@@ -49,6 +50,22 @@ class ListHabitsPresenterCategoriesTest : BaseUnitTest() {
         assertEquals(listOf("Sport"), state.categories.drop(1).map { it.name })
         // nothing is stored: the habit still has no category
         assertEquals(true, habitList.getByPosition(1).categories.isEmpty())
+    }
+
+    @Test
+    fun testVirtualHeaderUsesTheNameAndPlaceOfTheOtherCategory() {
+        val sport = habitList.categories.getOrCreate("Sport")!!
+        habitList.categories.getOrCreate("Work")
+        val a = fixtures.createEmptyHabit("A", PaletteColor(1), 0)
+        a.categories = listOf(sport)
+        habitList.add(a)
+        habitList.add(fixtures.createEmptyHabit("B", PaletteColor(1), 1))
+        habitList.categories.updateOther(OtherCategory("Misc", 1))
+
+        val state = ListHabitsPresenter.buildState(habitList, null, Order.BY_POSITION, Order.BY_NAME_ASC, 5, LightTheme())
+
+        assertEquals(listOf("Sport", "Misc", "Work"), state.categories.map { it.name })
+        assertEquals(true, state.categories[1].isUncategorized)
     }
 
     @Test

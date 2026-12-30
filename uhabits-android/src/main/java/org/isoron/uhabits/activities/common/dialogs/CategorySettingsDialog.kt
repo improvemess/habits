@@ -106,3 +106,59 @@ fun showCategorySettingsDialog(
     dialog.show()
     input.requestFocusWithKeyboard()
 }
+
+/**
+ * The settings of the built-in "Other" category (see #547): only its name. An empty name brings
+ * back the default one ([R.string.uncategorized]); a name of another category is not allowed.
+ */
+fun showOtherCategorySettingsDialog(
+    context: Context,
+    name: String,
+    takenNames: List<String>,
+    onSaved: (String) -> Unit
+) {
+    val pad = InterfaceUtils.dpToPixels(context, 24f).toInt()
+    val input = EditText(context).apply {
+        id = R.id.categoryNameInput
+        inputType = InputType.TYPE_CLASS_TEXT
+        setSingleLine(true)
+        imeOptions = EditorInfo.IME_ACTION_DONE
+        hint = context.getString(R.string.uncategorized)
+        setText(name)
+    }
+    val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(pad, pad / 2, pad, 0)
+        addView(input)
+    }
+    val dialog = AlertDialog.Builder(context)
+        .setTitle(R.string.settings)
+        .setView(content)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(R.string.save) { _, _ -> onSaved(input.text.toString().trim()) }
+        .create()
+
+    fun validate() {
+        val text = input.text.toString().trim()
+        val taken = takenNames.any { it.equals(text, ignoreCase = true) }
+        input.error = if (taken) context.getString(R.string.category_name_taken) else null
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = !taken
+    }
+    input.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: Editable?) = validate()
+    })
+    input.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == EditorInfo.IME_ACTION_DONE && dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled) {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            true
+        } else {
+            false
+        }
+    }
+    dialog.setOnShowListener { validate() }
+    dialog.window?.setBackgroundDrawableResource(R.drawable.checkmark_dialog_bg)
+    dialog.show()
+    input.requestFocusWithKeyboard()
+}
