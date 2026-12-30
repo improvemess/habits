@@ -398,8 +398,19 @@ abstract class HabitsApplicationComponent(
         api: FriendshipsApi,
         pins: FriendPinStore,
         sas: SasStore,
-        writers: ShareWriterStore
-    ): FriendConnections = FriendConnections(identity, api, pins, sas, writers::removeFriendship) {
+        writers: ShareWriterStore,
+        friendStore: FriendStore
+    ): FriendConnections = FriendConnections(
+        identity,
+        api,
+        pins,
+        sas,
+        { serverUrl, friendshipId ->
+            writers.removeFriendship(serverUrl, friendshipId)
+            // The friend's habits must not stay visible after the removal.
+            friendStore.deleteFriendship(serverUrl, friendshipId)
+        }
+    ) {
         System.currentTimeMillis()
     }
 
