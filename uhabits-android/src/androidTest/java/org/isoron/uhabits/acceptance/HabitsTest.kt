@@ -252,6 +252,42 @@ class HabitsTest : BaseUserInterfaceTest() {
         verifyDisplaysText("5 km")
     }
 
+    /** A habit that only records can get a target and be switched back to "Just record" (#545). */
+    @Test
+    @Throws(Exception::class)
+    fun shouldSwitchBackToJustRecord() {
+        launchApp()
+        clickMenu(ADD)
+        clickText(R.string.create_goal_record_title)
+        verifyShowsScreen(EDIT_HABIT)
+        typeName("Weight")
+        pickOwnUnit()
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        clickText("Weight")
+        verifyShowsScreen(SHOW_HABIT)
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionSum)).perform(ViewActions.click())
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleTarget))
+            .perform(ViewActions.replaceText("5"), ViewActions.closeSoftKeyboard())
+        applyFrequency()
+        clickSave()
+
+        // The option stays available after the habit got a target
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).perform(ViewActions.scrollTo(), ViewActions.click())
+        applyFrequency()
+        clickSave()
+        clickMenu(EDIT)
+        openFrequencySheet()
+        Espresso.onView(ViewMatchers.withId(R.id.scheduleOptionRecordOnly)).check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+    }
+
     /** A new measurable habit has no unit type preselected; saving waits for the choice (#266). */
     @Test
     @Throws(Exception::class)

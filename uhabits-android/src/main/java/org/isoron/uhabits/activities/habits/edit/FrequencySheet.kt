@@ -68,6 +68,8 @@ class FrequencySheet(
     private val planFallback: Double?,
     private val asDuration: Boolean,
     private val isTimeOfDay: Boolean,
+    /** Offer "Just record" although the habit is not one yet: true when editing a saved habit, so the change can be undone (see #545). */
+    private val offersRecordOnly: Boolean = false,
     private val midnightDelayHours: Int,
     private val accent: Int,
     /** Target of a plain measurable habit as typed in the editor, or null where the sheet does not offer it (see #262). */
@@ -84,7 +86,7 @@ class FrequencySheet(
 
     private var option = initial.option
 
-    /** "Record only" has its own step in the create flow; the sheet only shows it for a habit that already is one (see #263). */
+    /** "Record only" has its own step in the create flow; the sheet shows it for a habit that already is one (see #263) and when editing a saved habit (see #545). */
     private val isRecordOnly = initial.option == ScheduleOption.RECORD_ONLY
     private var count = initial.count
     private var periodCount = initial.periodCount
@@ -169,7 +171,7 @@ class FrequencySheet(
     private fun render() {
         content.removeAllViews()
         for (candidate in ScheduleOptions.allowed(type, quit)) {
-            if (candidate == ScheduleOption.RECORD_ONLY && !isRecordOnly) continue
+            if (candidate == ScheduleOption.RECORD_ONLY && !isRecordOnly && !offersRecordOnly) continue
             content.addView(card(candidate))
         }
     }
