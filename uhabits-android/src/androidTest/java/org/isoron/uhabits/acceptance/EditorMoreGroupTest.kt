@@ -9,11 +9,15 @@ import androidx.test.filters.LargeTest
 import org.isoron.uhabits.BaseUserInterfaceTest
 import org.isoron.uhabits.R
 import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.EDIT_HABIT
+import org.isoron.uhabits.acceptance.steps.CommonSteps.Screen.LIST_HABITS
 import org.isoron.uhabits.acceptance.steps.CommonSteps.chooseYesOrNoHabitToBuild
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
+import org.isoron.uhabits.acceptance.steps.CommonSteps.longClickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.verifyShowsScreen
+import org.isoron.uhabits.acceptance.steps.EditHabitSteps.clickSave
 import org.isoron.uhabits.acceptance.steps.EditHabitSteps.openMore
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.ADD
+import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.MenuItem.EDIT
 import org.isoron.uhabits.acceptance.steps.ListHabitsSteps.clickMenu
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +59,26 @@ class EditorMoreGroupTest : BaseUserInterfaceTest() {
         Espresso.onView(ViewMatchers.withId(R.id.moreHeader))
             .perform(ViewActions.scrollTo(), ViewActions.click())
         visibility(R.id.moreContent, ViewMatchers.Visibility.GONE)
+    }
+
+    @Test
+    fun shouldKeepMoreCollapsedWhenEditingHabitWithNotes() {
+        launchApp()
+        longClickText("Track time")
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        openMore()
+        Espresso.onView(ViewMatchers.withId(R.id.notesInput))
+            .perform(ViewActions.scrollTo(), ViewActions.replaceText("Some notes"), ViewActions.closeSoftKeyboard())
+        clickSave()
+        verifyShowsScreen(LIST_HABITS)
+
+        // Reopening the editor does not expand the group, although notes are set (#551)
+        longClickText("Track time")
+        clickMenu(EDIT)
+        verifyShowsScreen(EDIT_HABIT)
+        visibility(R.id.moreContent, ViewMatchers.Visibility.GONE)
+        moreStateIs(R.string.more_collapsed)
     }
 
     private fun moreStateIs(resId: Int) {
