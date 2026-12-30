@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import org.isoron.uhabits.R
+import org.isoron.uhabits.utils.requestFocusWithKeyboard
 
 /**
  * Multi-select of the existing categories with a "New category" row below them (see #418, #461). Names of
@@ -84,6 +85,7 @@ private fun showNewCategoryPrompt(
             }
         }
         .show()
+    input.requestFocusWithKeyboard()
 }
 
 /**
