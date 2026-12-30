@@ -5,6 +5,7 @@ import org.isoron.platform.io.StepResult
 import org.isoron.platform.io.queryLong
 import org.isoron.platform.io.run
 import org.isoron.uhabits.core.models.Category
+import org.isoron.uhabits.core.models.OtherCategory
 import org.isoron.uhabits.core.models.StreakDisplay
 
 class CategoryRepository(private val db: Database) {
@@ -18,6 +19,14 @@ class CategoryRepository(private val db: Database) {
 
     private val updateStmt by lazy {
         db.prepareStatement("UPDATE categories SET name=?, position=?, collapsed=?, show_streak=? WHERE id=?")
+    }
+
+    private val findOtherStmt by lazy {
+        db.prepareStatement("SELECT name, position FROM uncategorized_category WHERE id = 1")
+    }
+
+    private val updateOtherStmt by lazy {
+        db.prepareStatement("INSERT OR REPLACE INTO uncategorized_category(id, name, position) VALUES (1, ?, ?)")
     }
 
     private val deleteStmt by lazy {
@@ -112,6 +121,20 @@ class CategoryRepository(private val db: Database) {
         deleteLinksByHabitStmt.reset()
         deleteLinksByHabitStmt.bindLong(1, habitId)
         deleteLinksByHabitStmt.step()
+    }
+
+    /** The name and position of the built-in "Other" category; the defaults when it was never changed (see #547). */
+    fun findOther(): OtherCategory {
+        findOtherStmt.reset()
+        if (findOtherStmt.step() != StepResult.ROW) return OtherCategory()
+        return OtherCategory(findOtherStmt.getText(0), findOtherStmt.getInt(1))
+    }
+
+    fun updateOther(other: OtherCategory) {
+        updateOtherStmt.reset()
+        updateOtherStmt.bindText(1, other.name)
+        updateOtherStmt.bindInt(2, other.position)
+        updateOtherStmt.step()
     }
 
     fun execSQL(sql: String) = db.run(sql)

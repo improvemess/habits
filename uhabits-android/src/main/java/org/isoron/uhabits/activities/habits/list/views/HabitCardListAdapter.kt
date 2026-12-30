@@ -138,9 +138,9 @@ class HabitCardListAdapter(
         notifyDataSetChanged()
     }
 
-    /** Whether the row is a real category that can be dragged: not the virtual "Uncategorized" one. */
+    /** Whether the row is a category header that can be dragged, the "Other" one too (see #547). */
     fun isMovableCategoryAt(position: Int): Boolean =
-        categoryMoveMode && (rows.getOrNull(position) as? Row.Category)?.uncategorized == false
+        categoryMoveMode && rows.getOrNull(position) is Row.Category
 
     /** The new order of the shown categories after a drag, or null if it did not move. */
     fun onCategoryDragEnd(): List<String>? {
@@ -149,7 +149,7 @@ class HabitCardListAdapter(
         draggedCategory = null
         dragMoved = false
         if (!moved) return null
-        return rows.filterIsInstance<Row.Category>().filter { !it.uncategorized }.map { it.title }
+        return rows.filterIsInstance<Row.Category>().map { it.title }
     }
 
     override fun clearSelection() {
@@ -200,8 +200,8 @@ class HabitCardListAdapter(
                 habits.filter { header.id in it.categoryIds }
             }
             if (members.isEmpty()) return@forEach
-            val title = if (header.isUncategorized) "" else header.name
-            built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed || categoryMoveMode, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized))
+            val title = if (header.isUncategorized) "" else header.name // "Other" is identified by an empty title
+            built.add(Row.Category(CATEGORY_ID_BASE + header.id, title, header.collapsed || categoryMoveMode, header.progress, historyCard(header.progress), header.streakDisplay, header.score, header.isUncategorized, if (header.isUncategorized) header.name else ""))
             if (!header.collapsed && !categoryMoveMode) {
                 members.forEach { built.add(Row.Habit(it, header.id)) }
             }
@@ -209,7 +209,7 @@ class HabitCardListAdapter(
         return built
     }
 
-    /** The name of the virtual category is never stored: it is looked up in the app language when the row is shown. */
+    /** Without a custom name (see #547) the name of the virtual category is looked up in the app language when the row is shown. */
     private fun uncategorizedTitle(context: Context): String = context.getString(R.string.uncategorized)
 
     /** Whether the row is the header of the virtual "Uncategorized" category (see #411). */
@@ -345,7 +345,7 @@ class HabitCardListAdapter(
                 val category = CategoryRowState(row.collapsed, row.progress.streak, row.progress.today == CategoryDay.DONE, row.streakDisplay, row.score)
                 listView!!.bindCategoryView(
                     holder as HabitCardViewHolder,
-                    HabitCardViewState(row.history.copy(name = if (row.uncategorized) uncategorizedTitle((holder as HabitCardViewHolder).itemView.context) else row.title), categoryMoveMode && !row.uncategorized && row.title == movingCategory, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
+                    HabitCardViewState(row.history.copy(name = if (row.uncategorized) row.customName.ifEmpty { uncategorizedTitle((holder as HabitCardViewHolder).itemView.context) } else row.title), categoryMoveMode && row.title == movingCategory, st.checkmarkCount, readOnly = true, category = category, shape = shapeAt(position))
                 )
             }
         }
@@ -513,7 +513,9 @@ sealed class Row {
         val streakDisplay: StreakDisplay = StreakDisplay.STREAK,
         val score: Double = 0.0,
         /** The virtual "Uncategorized" header (see #411): not a real category, so no menu and no name. */
-        val uncategorized: Boolean = false
+        val uncategorized: Boolean = false,
+        /** The name the user gave to the "Other" header; empty for the default, which is localized (see #547). */
+        val customName: String = ""
     ) : Row()
 }
 

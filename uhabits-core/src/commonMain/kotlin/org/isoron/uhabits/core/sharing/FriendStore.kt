@@ -185,6 +185,11 @@ class FriendStore(private val db: Database) {
         db.run("DELETE FROM FriendShares WHERE id = ?") { bindLong(1, id) }
     }
 
+    /** Forgets every followed habit that came through [friendshipId], e.g. after the friend was removed. */
+    fun deleteFriendship(serverUrl: String, friendshipId: String) {
+        findAll().filter { it.serverUrl == serverUrl && it.friendshipId == friendshipId }.forEach { delete(it.id) }
+    }
+
     /** Forgets all followed habits and their entries, e.g. when all data is deleted. */
     fun clear() {
         db.run("DELETE FROM FriendEntries")

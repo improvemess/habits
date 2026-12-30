@@ -28,11 +28,13 @@ import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.commands.DeleteCategoryCommand
 import org.isoron.uhabits.core.commands.RenameCategoryCommand
+import org.isoron.uhabits.core.commands.RenameOtherCategoryCommand
 import org.isoron.uhabits.core.commands.ReorderCategoriesCommand
 import org.isoron.uhabits.core.commands.ReorderHabitCommand
 import org.isoron.uhabits.core.commands.ReorderTarget
 import org.isoron.uhabits.core.commands.ToggleCategoryCollapsedCommand
 import org.isoron.uhabits.core.models.Amount
+import org.isoron.uhabits.core.models.Category
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
@@ -188,6 +190,28 @@ open class ListHabitsBehavior(
         }
     }
 
+    /** Long press on the "Other" header: its settings and moving, but no deleting (see #547). */
+    open fun onOtherCategoryMenu() {
+        screen.showOtherCategoryMenu { action ->
+            when (action) {
+                CategoryAction.SETTINGS -> onOtherCategorySettings()
+                CategoryAction.MOVE -> screen.startCategoryMove("")
+                CategoryAction.DELETE -> {}
+            }
+        }
+    }
+
+    /** The name of the "Other" category; an empty name brings back the default one (see #547). */
+    open fun onOtherCategorySettings() {
+        val taken = habitList.categories.getAll().map { it.name }
+        screen.showOtherCategorySettingsDialog(habitList.categories.getOther().name, taken) { name ->
+            val newName = name.trim()
+            if (taken.none { it.equals(newName, ignoreCase = true) }) {
+                commandRunner.run(RenameOtherCategoryCommand(habitList, newName))
+            }
+        }
+    }
+
     /** One dialog for everything that belongs to the category itself: name and streak display (see #489). */
     open fun onCategorySettings(category: String) {
         val existing = habitList.categories.getByName(category) ?: return
@@ -210,10 +234,16 @@ open class ListHabitsBehavior(
      * their place: the shown ones just swap among the places they occupied.
      */
     open fun onCategoriesReordered(names: List<String>) {
-        val shown = names.mapNotNull { habitList.categories.getByName(it) }
+        val categories = habitList.categories
+        val real = categories.getAll()
+        // null stands for the built-in "Other" category (see #547)
+        val full = real.toMutableList<Category?>()
+        full.add(categories.getOther().position.coerceIn(0, real.size), null)
+        val shown = names.filter { it.isEmpty() || categories.getByName(it) != null }.map { if (it.isEmpty()) null else categories.getByName(it) }
+        val shownSet = shown.toSet()
         val remaining = shown.iterator()
-        val order = habitList.categories.getAll().map { if (it in shown) remaining.next() else it }
-        commandRunner.run(ReorderCategoriesCommand(habitList, order))
+        val order = full.map { if (it in shownSet) remaining.next() else it }
+        commandRunner.run(ReorderCategoriesCommand(habitList, order.filterNotNull(), order.indexOf(null)))
     }
 
     /**
@@ -288,6 +318,12 @@ open class ListHabitsBehavior(
 
     interface Screen {
         fun showCategoryMenu(name: String, onAction: (CategoryAction) -> Unit)
+
+        /** The menu of the "Other" category: [CategoryAction.SETTINGS] and [CategoryAction.MOVE] (see #547). */
+        fun showOtherCategoryMenu(onAction: (CategoryAction) -> Unit)
+
+        /** The name dialog of the "Other" category; [name] is empty for the default. [onSaved] gets the new name (see #547). */
+        fun showOtherCategorySettingsDialog(name: String, takenNames: List<String>, onSaved: (String) -> Unit)
 
         /**
          * One dialog for the name and the streak display of a category (see #489). [takenNames] are

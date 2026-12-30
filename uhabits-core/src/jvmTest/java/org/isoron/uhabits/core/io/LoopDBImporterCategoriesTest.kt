@@ -9,6 +9,8 @@ import org.isoron.platform.io.querySingle
 import org.isoron.platform.io.run
 import org.isoron.uhabits.core.BaseUnitTest
 import org.isoron.uhabits.core.DATABASE_VERSION
+import org.isoron.uhabits.core.database.CategoryRepository
+import org.isoron.uhabits.core.models.OtherCategory
 import org.isoron.uhabits.core.sharing.InboundWriteStore
 import org.isoron.uhabits.core.sharing.JointHabitStore
 import org.isoron.uhabits.core.sharing.OwnerIdentityStore
@@ -57,6 +59,29 @@ class LoopDBImporterCategoriesTest : BaseUnitTest() {
     fun testBackupWithoutCategoriesImportsFine() = runTest {
         importBackup(version = DATABASE_VERSION) { _, _ -> }
         assertEquals(emptyList(), habitList.getByUUID(uuid)!!.categories)
+    }
+
+    @Test
+    fun testOtherCategoryNameAndPositionRoundTrip() = runTest {
+        importBackup(version = DATABASE_VERSION) { db, _ ->
+            CategoryRepository(db).updateOther(OtherCategory("Misc", 2))
+        }
+        assertEquals(OtherCategory("Misc", 2), habitList.categories.getOther())
+    }
+
+    @Test
+    fun testBackupFromBeforeTheOtherCategoryKeepsTheDefaults() = runTest {
+        importBackup(version = 66) { _, _ -> }
+        assertEquals(OtherCategory(), habitList.categories.getOther())
+    }
+
+    @Test
+    fun testImportKeepsTheOtherCategoryOfAUsedApp() = runTest {
+        habitList.categories.updateOther(OtherCategory("Mine", 1))
+        importBackup(version = DATABASE_VERSION) { db, _ ->
+            CategoryRepository(db).updateOther(OtherCategory("Misc", 2))
+        }
+        assertEquals(OtherCategory("Mine", 1), habitList.categories.getOther())
     }
 
     private suspend fun importBackup(version: Int, prepare: (Database, Long) -> Unit) {

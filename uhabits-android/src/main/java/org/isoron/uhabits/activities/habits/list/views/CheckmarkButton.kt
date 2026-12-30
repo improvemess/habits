@@ -164,15 +164,8 @@ class CheckmarkButtonView(
                 isBridged -> state.color
                 else -> when (state.value) {
                     YES_MANUAL, YES_AUTO, SKIP -> state.color
-                    NO -> {
-                        if (state.isNegative) {
-                            NEGATIVE_RED
-                        } else if (state.beforeCreation) {
-                            mediumContrastColor
-                        } else {
-                            lowContrastColor
-                        }
-                    }
+                    // Grey for negative habits too: red clashes with red habit colors
+                    NO -> if (state.beforeCreation) mediumContrastColor else lowContrastColor
                     else -> lowContrastColor
                 }
             }

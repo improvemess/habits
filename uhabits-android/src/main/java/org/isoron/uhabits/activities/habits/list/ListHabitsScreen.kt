@@ -42,6 +42,7 @@ import org.isoron.uhabits.activities.common.dialogs.ConfirmDeleteDialog
 import org.isoron.uhabits.activities.common.dialogs.NumberDialog
 import org.isoron.uhabits.activities.common.dialogs.showCategoryChooserDialog
 import org.isoron.uhabits.activities.common.dialogs.showCategorySettingsDialog
+import org.isoron.uhabits.activities.common.dialogs.showOtherCategorySettingsDialog
 import org.isoron.uhabits.activities.habits.edit.HabitTypeDialog
 import org.isoron.uhabits.activities.habits.list.views.HabitCardListAdapter
 import org.isoron.uhabits.activities.habits.list.views.toShortString
@@ -397,6 +398,22 @@ class ListHabitsScreen(
             }
             .show()
     }
+
+    override fun showOtherCategoryMenu(onAction: (CategoryAction) -> Unit) {
+        val entries = listOf(
+            R.string.settings to CategoryAction.SETTINGS,
+            R.string.move_category to CategoryAction.MOVE
+        )
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.uncategorized)
+            .setItems(entries.map { activity.getString(it.first) }.toTypedArray()) { _, which ->
+                onAction(entries[which].second)
+            }
+            .show()
+    }
+
+    override fun showOtherCategorySettingsDialog(name: String, takenNames: List<String>, onSaved: (String) -> Unit) =
+        showOtherCategorySettingsDialog(activity, name, takenNames, onSaved)
 
     override fun showCategorySettingsDialog(
         name: String,

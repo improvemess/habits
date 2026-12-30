@@ -26,7 +26,6 @@ import android.widget.TextView
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.common.views.RingView
-import org.isoron.uhabits.activities.habits.list.views.NEGATIVE_RED
 import org.isoron.uhabits.activities.habits.list.views.toShortString
 import org.isoron.uhabits.core.models.DurationFormat
 import org.isoron.uhabits.core.models.Entry.Companion.NO
@@ -99,7 +98,7 @@ class CheckmarkWidgetView : HabitWidgetView {
                 }
                 NO, UNKNOWN -> {
                     bgColor = res.getColor(R.attr.cardBgColor)
-                    fgColor = if (isNegative && entryState == NO) NEGATIVE_RED else res.getColor(R.attr.contrast60)
+                    fgColor = res.getColor(R.attr.contrast60)
                 }
                 else -> {
                     bgColor = res.getColor(R.attr.cardBgColor)
