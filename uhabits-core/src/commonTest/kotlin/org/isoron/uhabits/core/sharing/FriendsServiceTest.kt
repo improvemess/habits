@@ -196,6 +196,27 @@ class FriendsServiceTest {
     }
 
     @Test
+    fun testRemovingAFriendForgetsOnlyTheirHabits() = runTest {
+        init()
+        val redemption = { id: String -> Redemption(id, "reader-$id", "rt_$id", "active") }
+        val theirs = store.insert(server, redemption("s1"), key, 1, friendshipId = "fs-1")
+        val theirsHeld = store.insert(server, Redemption("s2", "reader-s2", "rt_s2", "held"), key, 1, friendshipId = "fs-1")
+        val other = store.insert(server, redemption("s3"), key, 1, friendshipId = "fs-2")
+        val link = store.insert(server, redemption("s4"), key, 1)
+        store.setEntry(theirs.id, today, Entry.YES_MANUAL)
+        store.setEntry(other.id, today, Entry.YES_MANUAL)
+
+        store.deleteFriendship(server, "fs-1")
+
+        assertNull(store.findById(theirs.id))
+        assertNull(store.findById(theirsHeld.id))
+        assertTrue(store.entries(theirs.id).isEmpty())
+        assertEquals(listOf(other.id, link.id), store.findAll().map { it.id })
+        assertEquals(1, store.entries(other.id).size)
+        assertTrue(service.friendShares().none { it.friendshipId == "fs-1" })
+    }
+
+    @Test
     fun testLeaveForgetsEvenOffline() = runTest {
         init()
         api.shareContents["share-of-c1"] = content(today to yes)
